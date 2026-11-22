@@ -214,13 +214,10 @@ export class SmoothDrivingController {
         ui.motionBorder.style.setProperty('--motion-duration', level > (this.paintedLevel ?? 0) ? '120ms' : '1s');
         this.paintedLevel = level;
       }
-      const colours = [[120,.35],[60,.5],[40,.65],[0,.8]];
-      const [hue, opacity] = colours[this.latest.spillLevel];
-      ui.motionBorder.style.setProperty('--motion-hue', String(hue));
-      ui.motionBorder.style.setProperty('--motion-opacity', String(opacity));
+      ui.motionBorder.dataset.level = String(level);
     } else {
       this.paintedLevel = null;
-      ui.motionBorder.style.setProperty('--motion-opacity','.24');
+      delete ui.motionBorder.dataset.level;
     }
   }
 }
