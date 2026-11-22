@@ -313,6 +313,6 @@ body:has(.drive-panel:not([hidden])) .road-heading.transition-heading span{displ
 
 .status-detail{display:flex;align-items:baseline;gap:8px;min-width:0}
 .status-detail #signalSupport{flex:1;min-width:0}
-#unevenMotion{flex:0 0 94px;font-size:13px;font-weight:800;white-space:nowrap;color:#ffd166;visibility:hidden}
-#unevenMotion.visible{visibility:visible}
+#unevenMotion{display:none;flex:none;font-size:13px;font-weight:800;white-space:nowrap;color:#ffd166}
+#unevenMotion.visible{display:inline}
 :root[data-theme="light"] #unevenMotion{color:#794a00}
