@@ -198,18 +198,20 @@ body:has(.drive-panel:not([hidden])) .road-heading.transition-heading span{displ
   pointer-events:none;
   border:var(--motion-width,5px) solid var(--motion-edge,#61d884);
   border-radius:12px;
-  box-shadow:inset 0 0 8px var(--motion-glow,#61d88424);
+  box-shadow:
+    inset 0 0 8px var(--motion-glow,#61d88440),
+    inset 0 0 var(--motion-halo,18px) var(--motion-glow,#61d88440);
   transition:border-width var(--motion-duration,120ms) linear,
     border-color var(--motion-duration,120ms) linear,
     box-shadow var(--motion-duration,120ms) linear;
 }
-.motion-border[data-level="1"]{--motion-width:6px;--motion-edge:#eed842;--motion-glow:#eed84228}
-.motion-border[data-level="2"]{--motion-width:8px;--motion-edge:#ffac28;--motion-glow:#ffac2833}
-.motion-border[data-level="3"]{--motion-width:10px;--motion-edge:#ff4b48;--motion-glow:#ff4b483d}
-:root[data-theme="light"] .motion-border{--motion-edge:#218344;--motion-glow:#21834424}
-:root[data-theme="light"] .motion-border[data-level="1"]{--motion-edge:#ad7900;--motion-glow:#ad790028}
-:root[data-theme="light"] .motion-border[data-level="2"]{--motion-edge:#c76400;--motion-glow:#c7640033}
-:root[data-theme="light"] .motion-border[data-level="3"]{--motion-edge:#d71d29;--motion-glow:#d71d293d}
+.motion-border[data-level="1"]{--motion-halo:22px;--motion-width:6px;--motion-edge:#eed842;--motion-glow:#eed84258}
+.motion-border[data-level="2"]{--motion-halo:28px;--motion-width:8px;--motion-edge:#ffac28;--motion-glow:#ffac286b}
+.motion-border[data-level="3"]{--motion-halo:34px;--motion-width:10px;--motion-edge:#ff4b48;--motion-glow:#ff4b4880}
+:root[data-theme="light"] .motion-border{--motion-edge:#32b65b;--motion-glow:#32b65b36}
+:root[data-theme="light"] .motion-border[data-level="1"]{--motion-edge:#e9c900;--motion-glow:#e9c90049}
+:root[data-theme="light"] .motion-border[data-level="2"]{--motion-edge:#f99012;--motion-glow:#f9901259}
+:root[data-theme="light"] .motion-border[data-level="3"]{--motion-edge:#f53646;--motion-glow:#f536466b}
 .motion-border.neutral{transition:none;border:4px solid hsl(145 8% 55% / .42);box-shadow:none}
 :root[data-theme="light"] .smooth-driving-section{background:#eef5eb;border-color:#b2c4ae}
 :root[data-theme="light"] .motion-border-control,:root[data-theme="light"] #motionStatus{color:#29442c}

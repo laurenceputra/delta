@@ -101,7 +101,7 @@ test('Smooth Driving defaults on, uses parked permission and works without recor
     for (const theme of ['light', 'dark']) {
       await page.locator('#themeSelect').selectOption(theme);
       await samples(page, 12, {x:4,y:0,z:0}, 140, undefined, {x:4,y:0,z:9.81});
-      const expected = theme === 'light' ? 'rgb(215, 29, 41)' : 'rgb(255, 75, 72)';
+      const expected = theme === 'light' ? 'rgb(245, 54, 70)' : 'rgb(255, 75, 72)';
       await page.waitForFunction(colour => getComputedStyle(document.querySelector('#motionBorder')).borderTopColor === colour, expected);
     }
     assert.equal(await page.locator('#unevenMotion').textContent(), 'Uneven motion');
