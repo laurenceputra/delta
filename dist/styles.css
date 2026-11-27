@@ -191,28 +191,42 @@ body:has(.drive-panel:not([hidden])) .road-heading.transition-heading span{displ
 #motionStatus{color:#d5e4d3;font-weight:700}
 #motionSummary{color:#abbfae}
 
+@property --motion-edge {
+  syntax:"<color>";
+  inherits:false;
+  initial-value:#61d88460;
+}
+@property --motion-depth {
+  syntax:"<length>";
+  inherits:false;
+  initial-value:16px;
+}
 .motion-border {
   position:fixed;
-  inset:calc(env(safe-area-inset-top) + 5px) calc(env(safe-area-inset-right) + 5px) calc(env(safe-area-inset-bottom) + 5px) calc(env(safe-area-inset-left) + 5px);
+  inset:0;
   z-index:4;
   pointer-events:none;
-  border:var(--motion-width,5px) solid var(--motion-edge,#61d884);
-  border-radius:12px;
-  box-shadow:
-    inset 0 0 8px var(--motion-glow,#61d88440),
-    inset 0 0 var(--motion-halo,18px) var(--motion-glow,#61d88440);
-  transition:border-width var(--motion-duration,120ms) linear,
-    border-color var(--motion-duration,120ms) linear,
-    box-shadow var(--motion-duration,120ms) linear;
+  background-image:
+    linear-gradient(to bottom,var(--motion-edge),transparent var(--motion-depth)),
+    linear-gradient(to top,var(--motion-edge),transparent var(--motion-depth)),
+    linear-gradient(to right,var(--motion-edge),transparent var(--motion-depth)),
+    linear-gradient(to left,var(--motion-edge),transparent var(--motion-depth));
+  transition:--motion-edge var(--motion-duration,120ms) linear,
+    --motion-depth var(--motion-duration,120ms) linear;
 }
-.motion-border[data-level="1"]{--motion-halo:22px;--motion-width:6px;--motion-edge:#eed842;--motion-glow:#eed84258}
-.motion-border[data-level="2"]{--motion-halo:28px;--motion-width:8px;--motion-edge:#ffac28;--motion-glow:#ffac286b}
-.motion-border[data-level="3"]{--motion-halo:34px;--motion-width:10px;--motion-edge:#ff4b48;--motion-glow:#ff4b4880}
-:root[data-theme="light"] .motion-border{--motion-edge:#32b65b;--motion-glow:#32b65b36}
-:root[data-theme="light"] .motion-border[data-level="1"]{--motion-edge:#e9c900;--motion-glow:#e9c90049}
-:root[data-theme="light"] .motion-border[data-level="2"]{--motion-edge:#f99012;--motion-glow:#f9901259}
-:root[data-theme="light"] .motion-border[data-level="3"]{--motion-edge:#f53646;--motion-glow:#f536466b}
-.motion-border.neutral{transition:none;border:4px solid hsl(145 8% 55% / .42);box-shadow:none}
+.motion-border[data-level="1"]{--motion-depth:22px;--motion-edge:#eed842b8}
+.motion-border[data-level="2"]{--motion-depth:30px;--motion-edge:#ffac28e0}
+.motion-border[data-level="3"]{--motion-depth:38px;--motion-edge:#ff4b48f5}
+:root[data-theme="light"] .motion-border{--motion-edge:#32b65b60}
+:root[data-theme="light"] .motion-border[data-level="1"]{--motion-edge:#e9c900b8}
+:root[data-theme="light"] .motion-border[data-level="2"]{--motion-edge:#f99012e0}
+:root[data-theme="light"] .motion-border[data-level="3"]{--motion-edge:#f53646f5}
+.motion-border.neutral,
+:root[data-theme="light"] .motion-border.neutral{
+  --motion-depth:9px;
+  --motion-edge:hsl(145 8% 55% / .42);
+  transition:none;
+}
 :root[data-theme="light"] .smooth-driving-section{background:#eef5eb;border-color:#b2c4ae}
 :root[data-theme="light"] .motion-border-control,:root[data-theme="light"] #motionStatus{color:#29442c}
 :root[data-theme="light"] #motionSummary{color:#526c55}

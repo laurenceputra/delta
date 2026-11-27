@@ -97,12 +97,16 @@ test('Smooth Driving defaults on, uses parked permission and works without recor
     const panelTop = await page.locator('#drivePanel').evaluate(node => node.getBoundingClientRect().top);
     await samples(page, 12, {x:4,y:0,z:0}, 140, undefined, {x:4,y:0,z:9.81});
     assert.equal(await border.getAttribute('data-level'), '3');
-    await page.waitForFunction(() => getComputedStyle(document.querySelector('#motionBorder')).borderTopWidth === '10px');
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('#motionBorder')).getPropertyValue('--motion-depth').trim() === '38px');
+    const viewport = page.viewportSize();
+    assert.deepEqual(await border.boundingBox(), {x:0, y:0, width:viewport.width, height:viewport.height});
+    assert.equal(await border.evaluate(node => getComputedStyle(node).borderTopWidth), '0px');
+    assert.equal(await border.evaluate(node => (getComputedStyle(node).backgroundImage.match(/linear-gradient/g) || []).length), 4);
     for (const theme of ['light', 'dark']) {
       await page.locator('#themeSelect').selectOption(theme);
       await samples(page, 12, {x:4,y:0,z:0}, 140, undefined, {x:4,y:0,z:9.81});
-      const expected = theme === 'light' ? 'rgb(245, 54, 70)' : 'rgb(255, 75, 72)';
-      await page.waitForFunction(colour => getComputedStyle(document.querySelector('#motionBorder')).borderTopColor === colour, expected);
+      const expected = theme === 'light' ? '245, 54, 70' : '255, 75, 72';
+      await page.waitForFunction(colour => getComputedStyle(document.querySelector('#motionBorder')).backgroundImage.includes(colour), expected);
     }
     assert.equal(await page.locator('#unevenMotion').textContent(), 'Uneven motion');
     assert.ok(await support.evaluate(node => node.clientWidth) < quietWidth,
