@@ -28,9 +28,9 @@ const tiltRate = (rotation, gravity) => {
   return Math.sqrt(Math.max(0, magnitude(cartesian) ** 2 - alongGravity ** 2));
 };
 
-const SPILL_THRESHOLDS_G = [0.10, 0.8 / 3, 1 / 3];
+const SPILL_THRESHOLDS_G = [0.15, 0.8 / 3, 1 / 3];
 
-const SPILL_HOLD_MS = [300, 200, 150];
+const SPILL_HOLD_MS = [300, 400, 150];
 
 export class SpillRisk {
   reset() {

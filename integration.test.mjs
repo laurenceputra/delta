@@ -824,7 +824,7 @@ test('CTE outage holds one delta then reconstructs exact full-session pace after
   tracker.update(fix(100, 0));
   const before = tracker.update(fix(150, 2000));
   assert.equal(before.deltaStatus, 'live');
-  assert.ok(Math.abs(before.deltaSeconds - (2 - 50 / (50 / 3.6))) < .05);
+  assert.ok(Math.abs(before.deltaSeconds - (2 - 50 / (80 / 3.6))) < .05);
   const held = tracker.invalidate('Tunnel GPS unavailable');
   assert.equal(held.deltaStatus, 'held');
   assert.equal(held.deltaSeconds, null);
@@ -839,7 +839,7 @@ test('CTE outage holds one delta then reconstructs exact full-session pace after
   assert.equal(recovered.deltaStatus, 'live');
   assert.equal(recovered.entryTime, base);
   assert.equal(recovered.elapsedSeconds, 23);
-  assert.ok(Math.abs(recovered.deltaSeconds - (23 - 450 / (50 / 3.6))) < .05);
+  assert.ok(Math.abs(recovered.deltaSeconds - (23 - 450 / (80 / 3.6))) < .05);
 });
 
 test('duplicate fixes and repeated outage errors cannot count elapsed time twice', () => {
@@ -865,7 +865,7 @@ test('duplicate fixes and repeated outage errors cannot count elapsed time twice
   assert.equal(bad.lastValidDeltaSeconds, before.deltaSeconds);
   tracker.update(fix(500, 22000));
   const recovered = tracker.update(fix(550, 23000));
-  assert.ok(Math.abs(recovered.deltaSeconds - (23 - 450 / (50 / 3.6))) < .05);
+  assert.ok(Math.abs(recovered.deltaSeconds - (23 - 450 / (80 / 3.6))) < .05);
 });
 
 test('two CTE outages reconstruct once each from the original entry anchor', () => {
@@ -887,7 +887,7 @@ test('two CTE outages reconstruct once each from the original entry anchor', () 
   assert.equal(second.deltaStatus, 'live');
   assert.equal(second.entryTime, base);
   assert.equal(second.elapsedSeconds, 43);
-  assert.ok(Math.abs(second.deltaSeconds - (43 - 750 / (50 / 3.6))) < .05);
+  assert.ok(Math.abs(second.deltaSeconds - (43 - 750 / (80 / 3.6))) < .05);
 });
 
 test('unproven ramp candidate preserves session despite six-second hold', () => {
@@ -1392,5 +1392,23 @@ test('SLE westbound exit forecasts use the same mainline route as their distance
     assert.ok(path, 'each displayed exit has an unambiguous mainline path');
     assert.ok(tracker.gapReference(path, 0, atM) > 0);
     assert.ok(Math.abs(tracker.pathTravel(path, 0, atM) - distanceM) < 1);
+  }
+});
+
+test('southbound CTE tunnel gaps use inferred 80 km/h without replacing the imported tags', () => {
+  const tracker = new Tracker(layered);
+  const first = byId.get('osm-way-16894437');
+  let road = first;
+  for (let i = 0; i < 9; i++) {
+    assert.equal(road.speedLimit, null);
+    assert.equal(road.inferredSpeedLimit, 80);
+    assert.equal(road.inferredSpeedLimitMethod, 'opposite-carriageway');
+    road = byId.get(road.nextRoadIds[0]);
+  }
+  assert.equal(road.speedLimit, 80);
+  const exits = tracker.upcomingExits(first, 0);
+  for (const {path, atM, distanceM} of exits) {
+    assert.ok(path);
+    assert.ok(Math.abs(tracker.gapReference(path, 0, atM) - distanceM / (80/3.6)) < .1);
   }
 });

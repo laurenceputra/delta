@@ -336,3 +336,7 @@ body:has(.drive-panel:not([hidden])) .road-heading.transition-heading span{displ
 #unevenMotion{display:none;flex:none;font-size:13px;font-weight:800;white-space:nowrap;color:#ffd166}
 #unevenMotion.visible{display:inline}
 :root[data-theme="light"] #unevenMotion{color:#794a00}
+
+body:has(.drive-panel:not([hidden])) .exit-list .exit-name.has-reference{display:block}
+.exit-caption,.exit-reference{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exit-reference{font-size:.72em;font-weight:600;line-height:1.05}

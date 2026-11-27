@@ -37,7 +37,7 @@ The Sites deployment remains public; the upload API and analysis tools have sepa
 
 The border is on by default. Use **Show Smooth Driving border** in Settings to switch it off on this device. Motion access may require permission during parked setup. The border stays neutral while the phone learns its mounted orientation or checks sensor stability.
 
-The colour estimates how close water in a nearly full reference cup would get to spilling. Filtered horizontal force must stay above each threshold for 300 ms. Yellow begins at 0.10 g, amber at about 0.267 g, and red at about 0.333 g. Vertical bumps are counted separately. Diagnostics are opt-in and include motion samples when Smooth Driving is active.
+The colour estimates how close water in a nearly full reference cup would get to spilling. Yellow starts at 0.15 g for 300 ms, amber at about 0.267 g for 400 ms, and red at about 0.333 g for 150 ms. Vertical bumps are counted separately. Diagnostics are opt-in and include motion samples when Smooth Driving is active.
 
 Uploads pack the small, crash-safe local chunks into groups capped at **1 MiB compressed and 8 MiB expanded**, with two concurrent requests, bounded timeouts/retries, verified-byte progress and checksum-based resume. Original local chunks remain until completed server verification. Packing metadata is retained without storing a second payload copy; the upload key is never saved. Analyst reads page events and compressed bytes to keep responses bounded.
 

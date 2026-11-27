@@ -78,18 +78,24 @@ function timestampMs(value) {
   return NaN;
 }
 
-function limitAt(road, at) {
-  const zones = road.speedLimits || [];
-  const zone = zones.find(z => at >= (z.fromM ?? z.startM ?? 0) && at < (z.toM ?? z.endM ?? Infinity));
+function taggedLimitAt(road, at) {
+  const zone = (road.speedLimits || []).find(z =>
+    at >= (z.fromM ?? z.startM ?? 0) && at < (z.toM ?? z.endM ?? Infinity));
   const value = zone ? (zone.limitKmh ?? zone.speedKmh) : (road.limitKmh ?? road.speedLimitKmh ?? road.speedLimit);
-  return Number.isFinite(value) && value > 0 && value <= 90 ? value : 50;
+  return Number.isFinite(value) && value > 0 && value <= 90 ? value : null;
+}
+
+function limitAt(road, at) {
+  return taggedLimitAt(road, at) ?? road.inferredSpeedLimit ?? 50;
+}
+
+function limitSourceAt(road, at) {
+  return taggedLimitAt(road, at) != null ? 'OSM maxspeed tag' :
+    road.inferredSpeedLimit != null ? 'Inferred reference' : 'Assumed 50 km/h reference';
 }
 
 function limitAssumedAt(road, at) {
-  const zones = road.speedLimits || [];
-  const zone = zones.find(z => at >= (z.fromM ?? z.startM ?? 0) && at < (z.toM ?? z.endM ?? Infinity));
-  const value = zone ? (zone.limitKmh ?? zone.speedKmh) : (road.limitKmh ?? road.speedLimitKmh ?? road.speedLimit);
-  return !(Number.isFinite(value) && value > 0 && value <= 90);
+  return limitSourceAt(road, at) === 'Assumed 50 km/h reference';
 }
 
 function referenceAssumedOn(road, fromM, toM) {
@@ -305,6 +311,7 @@ export class Tracker {
     this.visualSpeedKmh = null;
     this.visualLimitKmh = null;
     this.visualLimitAssumed = false;
+    this.visualLimitSource = null;
     this.previousDelta = null;
     this.localEvidenceMs = 0;
     this.lastReliableLocal = null;
@@ -511,9 +518,11 @@ export class Tracker {
     if (visualSource?.id === road.id && reliable) {
       this.visualLimitKmh = limitAt(road, selected.match.alongM);
       this.visualLimitAssumed = limitAssumedAt(road, selected.match.alongM);
+      this.visualLimitSource = limitSourceAt(road, selected.match.alongM);
     } else if (this.visualRoad && this.visualRoad.id !== road.id) {
       this.visualLimitKmh = null;
       this.visualLimitAssumed = false;
+      this.visualLimitSource = null;
     }
   }
 
@@ -566,6 +575,7 @@ export class Tracker {
     this.visualSpeedKmh = speedKmh;
     this.visualLimitKmh = limitAt(selected.road, selected.match.alongM);
     this.visualLimitAssumed = limitAssumedAt(selected.road, selected.match.alongM);
+    this.visualLimitSource = limitSourceAt(selected.road, selected.match.alongM);
     this.gpsStatus = 'fresh';
     this.lastTime = time;
     this.lastAcceptedFixAt = Date.now();
@@ -591,8 +601,7 @@ export class Tracker {
       visualSpeedKmh: state.status === 'stale' ? null : this.visualSpeedKmh,
       visualLimitKmh: state.status === 'stale' ? null : this.visualLimitKmh,
       visualLimitAssumed: this.visualLimitAssumed,
-      visualLimitSource: this.visualLimitKmh == null ? null :
-        this.visualLimitAssumed ? 'Assumed 50 km/h reference' : 'OSM maxspeed tag',
+      visualLimitSource: this.visualLimitKmh == null ? null : this.visualLimitSource,
       previousDelta: this.previousDelta, completedSession: this.completedSession,
       entryTimingAnchorAt: this.entryTimingAnchorAt,
       entryTimingSource: this.entryTimingSource,
@@ -1430,7 +1439,7 @@ export class Tracker {
         name: road.name || road.ref || 'Unnamed road', direction: road.destination || '',
         kind: road.highway === 'motorway_link' ? 'ramp' : 'local', isExpressway: false },
         speedKmh, limitKmh: limitAt(road, match.alongM), limitAssumed: limitAssumedAt(road, match.alongM),
-        limitSource: limitAssumedAt(road, match.alongM) ? 'Assumed 50 km/h reference' : 'OSM maxspeed tag',
+        limitSource: limitSourceAt(road, match.alongM),
         matchedDistanceM: match.distanceM, alongM: match.alongM,
         confidence: accuracy > 30 || match.distanceM > 30 ? 'low' : 'medium',
         completedSession: this.completedSession, rampTransition: this.rampTransition,
@@ -1506,17 +1515,18 @@ export class Tracker {
     const exits = this.upcomingExits(road, match.alongM).map(({ exit: e, distanceM: distance, atM, path }) => {
         const reference = path ? this.gapReference(path, match.alongM, atM) : null;
         const referenceAssumed = path ? this.pathAssumed(path, match.alongM, atM) : null;
+        const referenceInferred = path?.some(segment => segment.inferredSpeedLimit != null) ?? false;
         const forecastSeconds = path && Number.isFinite(speedMps) && speedMps > 1 ? distance / speedMps : null;
         const projectedDeltaSeconds = deltaSeconds != null && forecastSeconds != null && reference != null ?
           deltaSeconds + forecastSeconds - reference : null;
         return { name: e.name || e.label || 'Unnamed exit', number: e.number ?? null,
-          distanceM: distance, projectedDeltaSeconds, forecast: true, referenceAssumed, routeUncertain: reference == null };
+          distanceM: distance, projectedDeltaSeconds, forecast: true, referenceAssumed, referenceInferred, routeUncertain: reference == null };
       });
     this.state = {
       status: 'tracking', reason: inTunnel ? 'Tunnel: GPS confidence reduced' : null,
       confidence, road: this.roadView(road),
       speedKmh, limitKmh, limitAssumed: limitAssumedAt(road, match.alongM),
-      limitSource: limitAssumedAt(road, match.alongM) ? 'Assumed 50 km/h reference' : 'OSM maxspeed tag',
+      limitSource: limitSourceAt(road, match.alongM),
       limitUncertain: this.limitUncertain(road, match.alongM, accuracy),
       cumulativeReferenceAssumed: this.cumulativeReferenceAssumed,
       reconstructionStatus: this.reconstructionStatus, deltaSeconds,
@@ -1543,6 +1553,7 @@ export class Tracker {
         this.visualRoad = this.roadView(road);
         this.visualLimitKmh = limitAt(road, match.alongM);
         this.visualLimitAssumed = limitAssumedAt(road, match.alongM);
+        this.visualLimitSource = limitSourceAt(road, match.alongM);
         this.visualCandidate = null;
       }
       this.sessionId ??= `session-${this.nextSessionId++}`;
