@@ -9,7 +9,7 @@ export function motionPauseDetails(reason) {
     'background':['App was in the background. Feedback resumes automatically when the app is visible and sensor readings return.','automatic'],
     'sensor-outlier':['An extreme sensor reading was rejected. Feedback resumes automatically after two clean readings.','automatic'],
     'checking-stability':['Checking stability. Feedback resumes automatically after stable readings.','automatic'],
-    'needs-calibration':['Setup required when parked. Restart setup while parked.','recalibrate']
+    'needs-calibration':['Waiting for the phone to settle. Setup restarts automatically when stationary.','recalibrate']
   };
   const [message,recovery]=details[reason]||['Sensor data is unavailable. Recalibrate while parked if readings do not return.','unknown'];
   return {reason,message,recovery};
@@ -187,6 +187,7 @@ export class SmoothDrivingController {
     ui.motionCalibrateButton.hidden = !this.enabled;
     let message = ui.motionBorderToggle.checked ? this.message : 'Smooth Driving is off.';
     let feedbackReason = null;
+    if (this.enabled && this.latest?.status === 'calibration') message = 'Learning sensor orientation. Keep the phone mounted.';
     if (feedbackActive) message = this.model.gravityBaseline ? 'Motion feedback active.' : 'Sensor orientation unavailable. Restart setup while parked.';
     else if (this.enabled && this.latest?.status !== 'calibration') {
       feedbackReason = this.feedbackReason();

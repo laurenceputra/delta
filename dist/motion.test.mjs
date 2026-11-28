@@ -151,20 +151,28 @@ test('a gap during stability checking restarts the full stable interval', () => 
   assert.equal(motion.update(fixed(4700, { speedKmh: 45 })).status, 'ready');
 });
 
-test('persistent shifted mount requires explicit setup even when parked is declared', () => {
+test('shifted mount waits for a verified stop and restarts setup automatically', () => {
   const motion = ready();
   const shifted = [4, 0, 8.95];
   for (let time = 2100; time <= 4500; time += 100)
-    motion.update(fixed(time, { gravity: shifted, parked: true }));
+    motion.update(fixed(time, { gravity: shifted, parked: true, speedKmh: 40 }));
   assert.equal(motion.status, 'paused');
   assert.equal(motion.reason, 'needs-calibration');
   assert.equal(motion.snapshot().severity, 0);
   assert.equal(motion.snapshot().diagnostic.transition.kind, 'setup-required');
   assert.ok(motion.snapshot().diagnostic.transition.durationMs >= 2000);
   for (let time = 4600; time <= 7000; time += 100)
-    assert.equal(motion.update(fixed(time, { parked: true })).reason,
+    assert.equal(motion.update(fixed(time, { gravity: shifted, speedKmh: 0, gpsFresh: false })).reason,
       'needs-calibration');
-  assert.equal(motion.calibrate().status, 'calibration');
+  for (let time = 7100; time <= 9100; time += 100)
+    motion.update(fixed(time, { gravity: shifted, speedKmh: 0, gpsFix: {speed: 0} }));
+  assert.equal(motion.status, 'calibration');
+  assert.equal(motion.snapshot().diagnostic.transition.kind, 'automatic-setup-started');
+  assert.equal(motion.forwardAxis, null);
+  for (let time = 9200; time <= 12200; time += 100)
+    motion.update(fixed(time, { gravity: shifted, speedKmh: 0, gpsFix: {speed: 0} }));
+  assert.equal(motion.status, 'ready');
+
 });
 
 test('gravity-only transient shift pauses before false jerk, then auto recovers', () => {

@@ -95,6 +95,7 @@ export class MotionSmoothness {
     this.gravityShift = null;
     this.tiltCandidate = null;
     this.stableSince = null;
+    this.parkedPose = null;
     this.transition = null;
     this.forwardAxis = null;
     this.axisEvidence = [];
@@ -150,17 +151,20 @@ export class MotionSmoothness {
       rotationMagnitude: rounded(rotationMagnitude), gravityAngleDeg: rounded(gravityAngleDeg),
       tiltRateDegS: rounded(tiltRateDegS) };
 
-    if (this.status === 'unavailable' || this.reason === 'needs-calibration')
+    if (this.status === 'unavailable')
       return this.snapshot(diagnostic);
+    const checkingMount = ['checking-stability', 'needs-calibration'].includes(this.reason);
     if (!Number.isFinite(time)) {
-      if (this.status !== 'calibration') this.pause('sensor-gap');
+      this.parkedPose = null;
+      this.stableSince = null;
+      if (this.status !== 'calibration' && !checkingMount) this.pause('sensor-gap');
       return this.snapshot(diagnostic);
     }
     const dtMs = this.lastTime == null ? null : time - this.lastTime;
     diagnostic.dtMs = rounded(dtMs);
     if (dtMs != null && (dtMs <= 0 || dtMs > 500)) {
       if (this.status === 'calibration') this.calibration = [];
-      else if (this.reason === 'checking-stability') this.stableSince = null;
+      else if (checkingMount) { this.stableSince = null; this.parkedPose = null; }
       else this.pause('sensor-gap');
     }
     this.lastTime = time;
@@ -168,7 +172,7 @@ export class MotionSmoothness {
       return this.updateCalibration({ time, acceleration, includingGravity, gravityEstimate,
         rotationMagnitude, orientation, speedKmh, gpsFresh, diagnostic });
     if (!raw) {
-      if (this.reason === 'checking-stability') this.stableSince = null;
+      if (checkingMount) { this.stableSince = null; this.parkedPose = null; }
       else this.pause('sensor-gap');
       return this.snapshot(diagnostic);
     }
@@ -188,10 +192,28 @@ export class MotionSmoothness {
       if (this.status !== 'paused' && time - this.gravityShift.since >= 250)
         this.enterStabilityCheck(time, diagnostic, 'gravity-shift');
     } else this.gravityShift = null;
-    if (this.reason === 'checking-stability') {
+    if (checkingMount || this.reason === 'checking-stability') {
       const stable = gravityAngleDeg != null && gravityAngleDeg <= 8 &&
         (tiltRateDegS == null || tiltRateDegS < 12) && magnitude(raw) < 30;
       this.stableSince = stable ? this.stableSince ?? time : null;
+      // The parked acknowledgement stays true during a drive. Require fresh
+      // measured speed and a quiet, consistent new pose before restarting.
+      const gpsSpeed = input.gpsFix?.speed;
+      const stationary = gpsFresh && speedKmh >= 0 && speedKmh <= 1 &&
+        Number.isFinite(gpsSpeed) && gpsSpeed >= 0 && gpsSpeed <= 1/3.6;
+      const quiet = gravityEstimate && magnitude(gravityEstimate) >= 7.5 &&
+        magnitude(gravityEstimate) <= 11.5 && (!acceleration || magnitude(acceleration) < 0.5) &&
+        (rotationMagnitude == null || rotationMagnitude < 8);
+      if (stationary && quiet && !stable) {
+        if (!this.parkedPose || angle(this.parkedPose.gravity, gravityEstimate) > 3)
+          this.parkedPose = { time, gravity: gravityEstimate };
+        if (time - this.parkedPose.time >= 2000) {
+          this.calibrate();
+          this.transition = { at: time, kind: 'automatic-setup-started' };
+          this.lastTime = time;
+          return this.snapshot(diagnostic);
+        }
+      } else this.parkedPose = null;
       if (stable && time - this.stableSince >= 1000) {
         this.status = 'ready';
         this.reason = null;
@@ -199,8 +221,7 @@ export class MotionSmoothness {
         this.jerk = null;
         this.transition = { at: time, kind: 'stability-recovered',
           gravityAngleDeg: rounded(gravityAngleDeg), tiltRateDegS: rounded(tiltRateDegS) };
-      } else if (this.gravityShift && time - this.gravityShift.since >= 2000 &&
-          magnitude(raw) < 0.5 && (rotationMagnitude == null || rotationMagnitude < 8)) {
+      } else if (this.reason !== 'needs-calibration' && this.gravityShift && time - this.gravityShift.since >= 2000) {
         const durationMs = time - this.gravityShift.since;
         this.pause('needs-calibration');
         this.transition = { at: time, kind: 'setup-required', durationMs,
