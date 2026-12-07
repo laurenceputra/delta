@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Tracker, sampleAt, distanceM } from './engine.js';
+import { approachLimit, forecastErp, lowerAverage, nextGantry, quoteWindow, rateAt } from './erp.js';
+import { CTE_SNAPSHOT as snapshot, LIVE_ERP_ENABLED } from './erp-snapshot.js';
+
+const sgt = (clock, day='2026-12-08') => Date.parse(day+'T'+clock+'+08:00');
+const rate = (key, time, vehicle='car') => rateAt(snapshot, key, vehicle, time);
+
+test('pinned LTA columns, half-open cutoffs, vehicle multipliers, and unavailable rates', () => {
+  const cutoff=sgt('08:35:00');
+  assert.deepEqual(['31,33,34','68','35'].map(key => [rate(key,cutoff-1),rate(key,cutoff)]),
+    [[350,400],[400,500],[300,300]]);
+  const evening=sgt('17:55:00');
+  assert.deepEqual(['46,67','51'].map(key => [rate(key,evening-1),rate(key,evening)]),[[400,350],[100,50]]);
+  assert.deepEqual(['car','motorcycle','heavy','veryHeavy'].map(v => rate('46,67',evening,v)),[350,175,525,700]);
+  assert.equal(rate('51',sgt('18:00:00')),null);
+  assert.equal(rate('51',sgt('18:00:00','2026-12-25')),0);
+  assert.equal(rate('46,67',sgt('18:00:00','2026-12-12')),0);
+  assert.equal(rate('46,67',sgt('18:00:00','2026-12-13')),0);
+  for (const eve of ['2026-12-24','2026-12-31']) {
+    assert.equal(rate('35',sgt('13:00:00',eve)-1),null);
+    assert.equal(rate('35',sgt('13:00:00',eve)),0);
+  }
+  assert.equal(rate('46,67',sgt('18:00:00','2027-01-01')),null);
+  assert.equal(rate('46,67',sgt('18:00:00','2026-11-22')),null);
+  assert.equal(rate('unknown',sgt('18:00:00','2026-12-25')),null);
+  assert.equal(rate('35',cutoff,'toString'),null);
+  assert.equal(LIVE_ERP_ENABLED,false);
+  assert.equal(snapshot.reviewStatus,'pilot-only');
+});
+
+test('the arrival window includes an exact cutoff and rejects any unknown band', () => {
+  const time=sgt('17:55:00');
+  assert.deepEqual(quoteWindow(snapshot,'46,67','car',time-1,time),{
+    min:350,max:400,changes:[{time,before:400,after:350}],
+  });
+  assert.equal(quoteWindow(snapshot,'51','car',sgt('17:59:00'),sgt('18:00:00')),null);
+});
+
+const road = (id, lengthM=3000, rest={}) => ({ id, lengthM, ref:'CTE', direction:'N',
+  speedLimit:90,speedLimitSource:'OSM maxspeed tag', ...rest });
+const state = (id, alongM=0) => ({ status:'tracking', confidence:'high', gpsStatus:'fresh',
+  acceptedFix:true, alongM, road:{id} });
+function graph(roads, edges={}) {
+  const byId=new Map(roads.map(r=>[r.id,r]));
+  return { byId, isMainline:r=>!r.ramp, successors:r=>(edges[r.id]||[]).map(id=>byId.get(id)), pathEntryAt:()=>0 };
+}
+
+test('next directed mainline gantry, earlier exit, no ambiguous continuation or weak match', () => {
+  const a=road('a',100,{exits:[{atM:50}]}), b=road('b'), c=road('c',3000,{ramp:true});
+  const gantries=[{roadId:'b', atM:240, direction:'N'}, {roadId:'a', atM:40, direction:'S'}];
+  const t=graph([a,b,c],{a:['b','c']});
+  assert.equal(nextGantry(t,state('a'),gantries,5).distanceM,340);
+  assert.equal(nextGantry(t,state('a'),gantries,5).exitFirst,true);
+  assert.equal(nextGantry(t,state('a',60),gantries,5).exitFirst,false);
+  assert.equal(nextGantry(t,state('b',244),gantries,5),null);
+  assert.equal(nextGantry(t,{...state('a'),gpsStatus:'weak'},gantries,5),null);
+  assert.equal(nextGantry(graph([a,b,road('c')],{a:['b','c']}),state('a'),gantries,5),null);
+});
+
+test('snapshot candidates land on intended directed segments of the real road graph', () => {
+  const tracker=new Tracker(JSON.parse(readFileSync(new URL('./data/roads.json',import.meta.url))));
+  for (const gantry of snapshot.gantries) {
+    const way=tracker.byId.get(gantry.roadId);
+    const point=sampleAt(way,gantry.atM);
+    assert.ok(distanceM([point.latitude,point.longitude],[gantry.coordinate[1],gantry.coordinate[0]]) < 1);
+    assert.equal(way.direction,gantry.direction);
+    const ahead=nextGantry(tracker,state(way.id,gantry.atM-15),snapshot.gantries,5);
+    assert.equal(ahead?.gantry,gantry);
+    assert.notEqual(nextGantry(tracker,state(way.id,gantry.atM+15),snapshot.gantries,5)?.gantry,gantry);
+  }
+});
+
+test('both horizons apply, including equality, and the two-minute layout cutoff is exact', () => {
+  function get(distance,speedKmh) {
+    const tracker=graph([road('a',20000)]);
+    return forecastErp({snapshot:{...snapshot, gantries:[{roadId:'a', atM:distance, direction:'N',rateKey:'35'}]},
+      tracker,state:state('a'),accuracyM:5,now:sgt('08:15:00'),speedKmh,vehicle:'car'});
+  }
+  assert.equal(get(10000,40).etaSeconds,900);
+  assert.equal(get(10001,90),null);
+  assert.equal(get(10000,39.99),null);
+  assert.equal(get(3000,90).close,true);
+  assert.equal(get(3001,90).close,false);
+});
+
+test('80 km/h eligible and 79 rejected on a confirmed 90 approach after rounding', () => {
+  const path=[{road:road('a')},{road:road('b')}];
+  assert.equal(approachLimit(path),90);
+  assert.equal(approachLimit([...path,{road:road('c',100,{speedLimit:80})}]),null);
+  assert.equal(approachLimit([{road:road('c',100,{speedLimitSource:'inferred'})}]),null);
+  const now=sgt('17:53:20'), time=now+100_000, accuracyM=5;
+  const options={now, accuracyM, speedKmh:90, limitKmh:90,
+    cutoff:{time,before:400,after:350}, traffic:{reliable:true,observedAt:now-1000,safeMinimumKmh:75},
+    rateAtArrival:t=>t>=time?350:400};
+  const at = kmh => kmh*110_000/3600+accuracyM;
+  assert.equal(lowerAverage({...options,distanceM:at(80.5)}),80);
+  assert.equal(lowerAverage({...options,distanceM:at(79.99)}),null);
+  assert.equal(lowerAverage({...options,distanceM:at(80.5),traffic:null}),null);
+  assert.equal(lowerAverage({...options,distanceM:at(80.5),traffic:{...options.traffic,observedAt:now-30_001}}),null);
+  assert.equal(lowerAverage({...options,distanceM:at(80.5),speedKmh:80}),null);
+  assert.equal(lowerAverage({...options,distanceM:at(80.5),rateAtArrival:()=>400}),null);
+});

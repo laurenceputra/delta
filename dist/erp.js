@@ -1,0 +1,140 @@
+import { roadLengthM } from './engine.js';
+
+export const VEHICLE_CLASSES = {
+  car: { label: 'Passenger car / taxi / light goods vehicle', factor: 1 },
+  motorcycle: { label: 'Motorcycle', factor: 0.5 },
+  heavy: { label: 'Heavy goods vehicle / small bus', factor: 1.5 },
+  veryHeavy: { label: 'Very heavy goods vehicle / big bus', factor: 2 },
+};
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+const SGT_OFFSET = 8 * 60 * MINUTE;
+const HORIZON_SECONDS = 15 * 60;
+const HORIZON_M = 10_000;
+const CLOSE_SECONDS = 120;
+const BUFFER_MS = 10_000;
+
+function singaporeDay(time) {
+  const day = Math.floor((time + SGT_OFFSET) / DAY) * DAY;
+  const local = new Date(day);
+  return { start: day - SGT_OFFSET, date: local.toISOString().slice(0, 10), weekday: local.getUTCDay() };
+}
+
+export function rateAt(snapshot, key, vehicle, time) {
+  const factor = Object.hasOwn(VEHICLE_CLASSES, vehicle) ? VEHICLE_CLASSES[vehicle].factor : null;
+  if (!Number.isFinite(time) || !factor || !Object.hasOwn(snapshot.weekday, key)) return null;
+  const { start, date, weekday } = singaporeDay(time);
+  if (date < snapshot.from || date > snapshot.through) return null;
+  const minute = (time - start) / MINUTE;
+  if (weekday === 0 || weekday === 6 || snapshot.holidays.includes(date) ||
+      (snapshot.shortEves.includes(date) && minute >= 780)) return 0;
+  const cell = snapshot.weekday[key].find(([from, to]) => minute >= from && minute < to);
+  return Number.isInteger(cell?.[2]) && cell[2] >= 0 ? Math.round(cell[2] * factor) : null;
+}
+
+export function quoteWindow(snapshot, key, vehicle, earliest, latest) {
+  if (!Number.isFinite(earliest) || !Number.isFinite(latest) || latest < earliest ||
+      latest - earliest > HORIZON_SECONDS * 1000) return null;
+  const values = [rateAt(snapshot, key, vehicle, earliest)];
+  const changes = [];
+  for (let time = (Math.floor(earliest / MINUTE) + 1) * MINUTE; time <= latest; time += MINUTE) {
+    const cents = rateAt(snapshot, key, vehicle, time);
+    if (cents !== values.at(-1)) {
+      changes.push({ time, before: values.at(-1), after: cents });
+      values.push(cents);
+    }
+  }
+  if (values.includes(null)) return null;
+  return { min: Math.min(...values), max: Math.max(...values), changes };
+}
+
+// Run down a unique CTE mainline continuation only. Ramps and any mainline fork end the search.
+export function nextGantry(tracker, state, gantries, accuracyM) {
+  if (state?.status !== 'tracking' || state.confidence !== 'high' ||
+      state.gpsStatus !== 'fresh' || state.inTunnel || state.provisional ||
+      state.acceptedFix !== true || !Number.isFinite(state.alongM) ||
+      !Number.isFinite(accuracyM) || accuracyM <= 0 || accuracyM > 20) return null;
+  let road = tracker.byId.get(state.road?.id), entry = state.alongM, base = 0;
+  const seen = new Set(), path = [];
+  let firstExit = Infinity;
+  while (road?.ref === 'CTE' && tracker.isMainline(road) && !seen.has(road.id) && base <= HORIZON_M) {
+    const length = road.lengthM || roadLengthM(road);
+    if (entry < 0 || entry > length) return null;
+    path.push({ road, entry, end: length });
+    seen.add(road.id);
+    for (const exit of road.exits || []) {
+      const offset = exit.atM ?? exit.offsetM ?? exit.distanceM ?? exit.positionM;
+      const distance = base + offset - entry;
+      if (distance > 0) firstExit = Math.min(firstExit, distance);
+    }
+    const candidates = gantries.filter(g => g.roadId === road.id && g.direction === road.direction &&
+      g.atM >= 0 && g.atM <= length).sort((a, b) => a.atM - b.atM);
+    for (const gantry of candidates) {
+      const distanceM = base + gantry.atM - entry;
+      // A gantry inside position uncertainty might already have been crossed.
+      if (Math.abs(distanceM) <= accuracyM) return null;
+      if (distanceM < 0) continue;
+      if (distanceM > HORIZON_M || candidates.some(g => g !== gantry && g.atM === gantry.atM)) return null;
+      path.at(-1).end = gantry.atM;
+      return { gantry, distanceM, exitFirst: firstExit < distanceM, path };
+    }
+    base += length - entry;
+    const next = tracker.successors(road).filter(r => r.ref === 'CTE' && tracker.isMainline(r));
+    if (next.length !== 1) return null;
+    const pathRoads = [...path.map(p => p.road), next[0]];
+    entry = tracker.pathEntryAt(pathRoads, pathRoads.length - 1, state.alongM);
+    if (!Number.isFinite(entry)) return null;
+    road = next[0];
+  }
+  return null;
+}
+
+// Deliberately conservative with mapped speed zones: all approach segments need
+// an explicit identical limit, and roads with zone overrides are ineligible.
+export function approachLimit(path) {
+  const limits = new Set();
+  for (const { road } of path) {
+    if (road.speedLimits?.length || road.tunnel || road.speedLimitSource !== 'OSM maxspeed tag' ||
+        !Number.isFinite(road.speedLimit) || road.speedLimit <= 0 || road.speedLimit > 90) return null;
+    limits.add(road.speedLimit);
+  }
+  return limits.size === 1 ? [...limits][0] : null;
+}
+
+export function lowerAverage({ now, distanceM, accuracyM, speedKmh, limitKmh, cutoff, traffic, rateAtArrival }) {
+  if (![now, distanceM, accuracyM, speedKmh, limitKmh].every(Number.isFinite) ||
+      accuracyM <= 0 || distanceM <= accuracyM || speedKmh <= 0 || cutoff?.after == null ||
+      cutoff?.before == null || cutoff.after >= cutoff.before || cutoff.time <= now ||
+      distanceM * 3600 / speedKmh > CLOSE_SECONDS * 1000 ||
+      now + distanceM * 3600 / speedKmh >= cutoff.time ||
+      !traffic?.reliable || !Number.isFinite(traffic.observedAt) || traffic.observedAt > now ||
+      now - traffic.observedAt > 30_000 || !Number.isFinite(traffic.safeMinimumKmh) ||
+      traffic.safeMinimumKmh <= 0) return null;
+  const average = Math.floor((distanceM - accuracyM) * 3600 / (cutoff.time + BUFFER_MS - now));
+  if (average >= speedKmh || average > limitKmh || average < limitKmh - 10 ||
+      average < traffic.safeMinimumKmh) return null;
+  const early = now + (distanceM - accuracyM) * 3600 / average;
+  const late = now + (distanceM + accuracyM) * 3600 / average;
+  if (early < cutoff.time + BUFFER_MS || rateAtArrival(early) !== cutoff.after ||
+      rateAtArrival(late) !== cutoff.after) return null;
+  return average;
+}
+
+export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh, vehicle, traffic }) {
+  if (!Number.isFinite(now) || !Number.isFinite(speedKmh) || speedKmh < 10) return null;
+  const next = nextGantry(tracker, state, snapshot.gantries, accuracyM);
+  if (!next) return null;
+  const etaSeconds = next.distanceM * 3.6 / speedKmh;
+  if (etaSeconds > HORIZON_SECONDS) return null;
+  const close = etaSeconds <= CLOSE_SECONDS;
+  const arrive = now + etaSeconds * 1000;
+  // A current-speed estimate, not a prediction of congestion.
+  const uncertainty = Math.max(5000, (etaSeconds * .15 + accuracyM * 3.6 / speedKmh) * 1000);
+  const rates = time => rateAt(snapshot, next.gantry.rateKey, vehicle, time);
+  const price = quoteWindow(snapshot, next.gantry.rateKey, vehicle, Math.max(now, arrive - uncertainty), arrive + uncertainty);
+  const nextChange = price?.changes[0] ?? quoteWindow(snapshot, next.gantry.rateKey, vehicle, arrive, arrive + 120_000)?.changes[0];
+  const average = close && price && nextChange ? lowerAverage({ now, distanceM: next.distanceM, accuracyM,
+    speedKmh, limitKmh: approachLimit(next.path), cutoff: nextChange, traffic, rateAtArrival: rates }) : null;
+  return { ...next, etaSeconds, close, price, nextChange, average };
+}

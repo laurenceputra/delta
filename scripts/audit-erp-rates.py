@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Read the pinned November layout for review only. Never publishes quotes."""
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+DOCUMENTS = {
+    "datamall": "a7b8bb19b5d272e0554a9eb88097742a66bd3390ba46421a1bff10ff65497312",
+    "onemotoring": "6c19e77d6e0b4cc12beb235349576d51248e88d9aa1e36567c7cc3389f211d78",
+}
+CTE = {"31,33,34": 594, "68": 634, "35": 674, "46,67": 712, "51": 750}
+
+
+def minute(value):
+    h, m = map(int, value.split(":"))
+    if h >= 24 or m >= 60:
+        raise ValueError(f"Invalid clock {value}")
+    return h * 60 + m
+
+
+def cells(path, source):
+    if hashlib.sha256(path.read_bytes()).hexdigest() != DOCUMENTS[source]:
+        raise ValueError(f"Unreviewed {source} PDF revision")
+    xml = subprocess.check_output(["pdftotext", "-bbox-layout", path, "-"])
+    pages = ET.fromstring(xml).findall(".//{*}page")
+    if len(pages) != 5:
+        raise ValueError("Expected five pages")
+    result = {}
+    last = None
+    for page in pages[2:4]:
+        words = [(w.text, (float(w.get("xMin")) + float(w.get("xMax"))) / 2,
+                  float(w.get("yMin"))) for w in page.findall(".//{*}word")]
+        for label, center in CTE.items():
+            if sum(t == label and abs(x - center) < 4 and abs(y - 174.9) < .2
+                   for t, x, y in words) != 1:
+                raise ValueError(f"Missing or shifted header {label}")
+        rows = sorted((y, t) for t, x, y in words if 40 < x < 51 and re.fullmatch(r"\d\d:\d\d", t))
+        for y, start in rows:
+            end, = [t for t, x, yy in words if 60 < x < 70 and abs(y - yy) < .2
+                    and re.fullmatch(r"\d\d:\d\d", t)]
+            a, b = minute(start), minute(end)
+            if b <= a or (last is not None and a != last):
+                raise ValueError(f"Missing, duplicate or invalid row near {start}")
+            last = b
+            for label, center in CTE.items():
+                matches = [t for t, x, yy in words if abs(x - center) < 8 and abs(y - yy) < .2]
+                if len(matches) > 1 or matches and not re.fullmatch(r"\$\d+\.\d\d", matches[0]):
+                    raise ValueError(f"Ambiguous cell {label} {start}")
+                # A blank remains null. This audit never infers zero.
+                result.setdefault(label, []).append([a, b, int(matches[0][1:].replace(".", "")) if matches else None])
+    if any(len(rows) != 78 or rows[0][0] != 420 or rows[-1][1] != 1200 for rows in result.values()):
+        raise ValueError("Unexpected table coverage")
+    return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("datamall", type=Path)
+    parser.add_argument("onemotoring", type=Path)
+    args = parser.parse_args()
+    left, right = cells(args.datamall, "datamall"), cells(args.onemotoring, "onemotoring")
+    if left != right:
+        raise SystemExit("LTA PDFs disagree")
+    print(json.dumps(left, indent=2))

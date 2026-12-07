@@ -1,0 +1,38 @@
+# CTE ERP pilot
+
+Local branch only. Live quoting is disabled at the source gate, including on a real CTE drive with good GPS and a valid schedule. The existing demo uses an archived Singapore clock for CTE so reviewers can see a real price transition without location access. Open Settings, choose Change mode, Explore demo, then choose CTE in Settings. At 80 km/h it starts about 3 km upstream, first shows one line, then switches to two lines once ETA reaches two minutes. No parked itinerary or planning flow is added.
+
+## Source access and checks
+
+On 8 December 2026 SGT, this Codex Cloud instance reported the latest published source configuration with unrestricted networking enforced. Both published pages returned HTTP 200, both linked archives downloaded, and both passed `unzip -t`.
+
+- [DataMall static datasets](https://datamall.lta.gov.sg/content/datamall/en/static-data.html)
+- [ERP Rates ZIP](https://datamall.lta.gov.sg/content/dam/datamall/datasets/Facts_Figures/Traffic_and_Trips/ERP%20Rates.zip), SHA-256 `e1fdf3428f2f05aeb8b47b781d8376c273b0d0c235330a89500be83e6be67b2d`.
+- [ERP Gantry ZIP, September 2026](https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/ERPGantry_Sep2026.zip), SHA-256 `6c3fd0a705799caf8b246cf5d5b1cb643afc9c1a431818f53c1b42bee8a76351`.
+- [OneMotoring ERP rules and rates](https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/ERP/ERP.html) independently dates the current PDF 23 November through 31 December 2026 inclusive. The September PDF is a different period and is not assumed to resume in January.
+- [OneMotoring November PDF](https://onemotoring.lta.gov.sg/content/dam/onemotoring/Driving/ERP/ERP_rates_tables/2026.11.21-ERP%20Rates_23%20Nov%20to%2031%20Dec%202026.pdf).
+
+Unzip the Rates archive and run `python3 scripts/audit-erp-rates.py 1PCU_ERP_Rates_Report.pdf official.pdf` with Poppler installed. It accepts only the two audited hashes, checks the page and header positions, reads 78 contiguous half-open time bands across two pages, and compares the five CTE columns cell for cell against the separate OneMotoring PDF. No flattened PDF text is consumed by the app. For example, at exactly 08:35 SGT the 31/33/34 column changes from $3.50 to $4.00, gantry 68 changes from $4.00 to $5.00, and gantry 35 remains $3.00. At 17:55 the 46/67 column changes from $4.00 to $3.50 and gantry 51 from $1.00 to $0.50. Page five lists the base-rate multipliers (0.5 motorcycle, 1 passenger car/taxi/light goods, 1.5 heavy goods/small bus, 2 very heavy goods/big bus). The PCU table does not model exemptions or flat-rate foreign vehicle arrangements.
+
+Blank cells are unknown, as are missing IDs and dates outside this snapshot. Weekend and public holiday closure is explicit. During the covered dates, Christmas is the public holiday and Christmas Eve and New Year's Eve stop at 13:00 SGT. OneMotoring gives inconsistent wording for the Hari Raya eve (Haji in the overview, Puasa in operating hours). Neither eve falls in this snapshot. Confirm with LTA before reusing this rule in a wider calendar.
+
+## Spatial review
+
+GDAL opens the archive shapefile and can reproject it with `ogr2ogr -f GeoJSON -t_srs EPSG:4326 gantry.json ERPGantry_Sep2026/Gantry.shp`. The file has 882 line features with asset/component records, not 882 charge points. CTE road code `CEE00K` has several null/non-matching `GNTRY_NUM` values. Do not equate those IDs or nearest coordinates with the PDF charge IDs.
+
+The snapshot has two provisional review matches. Both use directed CTE mainline geometry, the PDF corridor description and the CTE shapefile, with selected shapefile components intersected against the checked-in graph. Each line intersects just one directed CTE segment. Reproduce with `python3 scripts/audit-erp-geometry.py gantry.json dist/data/roads.json`. They are not certified rate-ID joins.
+
+| Rate column | Pilot candidate | Shapefile record |
+| --- | --- | --- |
+| 35, between Ang Mo Kio Ave 1 and Braddell Rd | Southbound `osm-way-174552484`, 18.89 m | CEE00K, GDMDM20120716-004, E component near 1.35194° N |
+| 46/67, northbound between PIE and Braddell | Northbound mainline candidate `osm-way-406854699`, 87.67 m | CEE00K, GDMDM20141110-003, P feature near 1.33274° N |
+
+Confirm that the mapped assets are the physical charge points, and confirm their rate IDs independently with LTA. Do not assign the 46/67 rate to a PIE ramp or double-count it. Do not show 68 (slip road) or unresolved 31/33/34 and 51. Re-audit geometry when the road graph or gantry release changes. The route lookup stops on ambiguity rather than choosing a branch.
+
+## Sites and refresh
+
+Delta's published Sites project is active, uses a Cloudflare Worker with D1/R2 and MCP, and exposes linked automations. Its existing linked automation is a paused diagnostics cleanup, not an ERP importer. The checked-in Worker has a fetch handler, not an ERP writer or scheduled handler. The hosted runtime has no native Poppler/GDAL/subprocess pipeline. Cloud shell success does not establish that the production Worker can fetch either LTA host. No production probe was deployed and no schedule was created or resumed.
+
+Start with reviewed snapshots. For weekly refresh, have an unattended Linux job fetch the current official links and stage source hashes, PDF cells and geometry for review. Do not auto-approve changed hashes. After review, write a complete versioned snapshot atomically to a narrowly scoped Sites writer backed by D1/R2, or bundle it with a reviewed build. Keep the existing approved version if fetch, parse, review or readback fails, and expire it on schedule. Before enabling a Sites-linked weekly job, verify an unattended run on the intended host (including outbound LTA pulls), authenticated staging write, denied unauthorized write, and readback. Do not accept a schedule record as evidence that the importer works.
+
+Remaining live gates are an authoritative rate/geometry cross-check, a verified authorized writer and importer host if unattended refresh is used, and approval of the reviewed data. Speed guidance additionally needs a fresh and reliable approach traffic signal. Delta has no such feed wired into this pilot. GPS alone does not establish safe traffic conditions, so the UI shows rate/ETA/cutoff without a pace suggestion. The tested eligibility calculation includes a ten-second buffer, checks the displayed integer, and rejects 79 km/h on a 90 km/h approach.
