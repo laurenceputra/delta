@@ -243,3 +243,93 @@ test('connected ECP to KPE transfer keeps numeric current-session Pace through m
     await page.close();
   } finally { await browser.close(); await new Promise(resolve => http.close(resolve)); }
 });
+
+test('CTE simulated ERP keeps three exits and both independent preferences in compact views', { timeout: 90000 }, async () => {
+  const { http, url } = await preview();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
+  try {
+    for (const [width,height] of [[320,568],[390,844],[844,390]]) {
+      const page=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
+      page.setDefaultTimeout(6000);
+      await page.clock.install({ time:new Date('2026-12-08T08:03:00+08:00') });
+      await page.addInitScript(() => {
+        navigator.geolocation.watchPosition = ok => { window.geoOk=ok; return 1; };
+        navigator.geolocation.clearWatch = () => {};
+      });
+      await page.goto(url);
+      await page.waitForFunction(() => document.querySelector('#signalText')?.textContent.includes('Ready'));
+      await page.locator('#parkedButton').click();
+      await page.waitForFunction(() => window.geoOk);
+      await page.evaluate(async () => {
+        const { sampleAt }=await import('./engine.js');
+        const { roads }=await (await fetch('./data/roads.json')).json();
+        const road=roads.find(r=>r.id==='osm-way-583979026');
+        const start=Date.now()-3000;
+        for (const [i,along] of [60,82,104,126].entries()) {
+          const p=sampleAt(road,along);
+          window.geoOk({coords:{...p,accuracy:5,speed:80/3.6},timestamp:start+i*1000});
+        }
+      });
+      assert.equal(await page.locator('#roadRef').textContent(),'CTE');
+      assert.equal(await page.locator('#erpStrip').isVisible(),false,'live ERP is disabled even on CTE');
+      await page.locator('#settingsButton').click();
+      assert.equal(await page.locator('#showErpToggle').isChecked(),true);
+      assert.equal(await page.locator('#showExitsToggle').isChecked(),true);
+      assert.equal(await page.locator('#erpVehicle').inputValue(),'car');
+      await page.locator('#changeModeButton').click();
+      await page.locator('#demoButton').click();
+      await page.locator('#settingsButton').click();
+      await page.locator('#demoRoad').selectOption('CTE');
+      await page.locator('#closeInfoButton').click();
+      await page.clock.runFor(8_000);
+      assert.equal(await page.locator('#erpStrip').isVisible(),true);
+      assert.equal(await page.locator('#erpDetail').isVisible(),false);
+      assert.equal(await page.locator('#erpSummary').evaluate(el => el.getBoundingClientRect().height),17,'far panel has one line');
+      await page.clock.runFor(20_000);
+      const strip = page.locator('#erpStrip');
+      assert.match(await strip.innerText(),/If you stay on CTE · \$2.00–\$3.00/);
+      assert.match(await strip.innerText(),/08:05 SGT/);
+      assert.equal(await page.locator('#erpDetail').isVisible(),true,'close panel has two lines');
+      for (const view of ['everyday','pace']) {
+        await page.locator('#'+view+'ViewButton').click();
+        const layout=await snapshot(page);
+        assert.equal(layout.rows,3);
+        assert.ok(layout.lastRowBottom<=height,JSON.stringify({width,height,view,layout}));
+        assert.ok(Number(layout.speed)>0);
+        assert.equal(layout.deltaVisible,view==='pace');
+        await page.evaluate(() => document.fonts.ready);
+        const placement=await page.evaluate(() => {
+          const rect = selector => document.querySelector(selector).getBoundingClientRect();
+          const line = document.querySelector('#erpSummary');
+          const detail = document.querySelector('#erpDetail');
+          return { below:rect('#erpStrip').top===rect('.session-strip').bottom,
+            lines:[line.getBoundingClientRect().height,detail.getBoundingClientRect().height],
+            visibleRows:[...document.querySelectorAll('#exitList li')].map(el=>el.getBoundingClientRect().height) };
+        });
+        assert.equal(placement.below,true);
+        assert.deepEqual(placement.lines,[17,17],JSON.stringify({width,height,view,placement}));
+        assert.ok(placement.visibleRows.every(h=>h>=16),JSON.stringify({width,height,view,placement}));
+      }
+      await page.locator('#settingsButton').click();
+      await page.locator('#showExitsToggle').uncheck();
+      assert.equal(await page.locator('#exitsCard').isVisible(),false);
+      assert.match(await strip.innerText(),/If you stay on CTE/,'earlier exit wording survives hidden exits');
+      await page.locator('#erpVehicle').selectOption('motorcycle');
+      assert.match(await strip.innerText(),/\$1.00–\$1.50/);
+      await page.locator('#showErpToggle').uncheck();
+      await page.locator('#showExitsToggle').check();
+      assert.equal(await strip.isVisible(),false);
+      assert.equal(await page.locator('#exitsCard').isVisible(),true);
+      await page.reload();
+      await page.locator('#parkedButton').click();
+      await page.locator('#settingsButton').click();
+      assert.equal(await page.locator('#showErpToggle').isChecked(),false);
+      assert.equal(await page.locator('#showExitsToggle').isChecked(),true);
+      assert.equal(await page.locator('#erpVehicle').inputValue(),'motorcycle');
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    await new Promise(resolve => http.close(resolve));
+  }
+});
