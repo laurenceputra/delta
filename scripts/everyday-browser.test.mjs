@@ -248,7 +248,7 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
   const { http, url } = await preview();
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
-    for (const [width,height] of [[320,568],[390,844],[844,390]]) {
+    for (const [width,height] of [[320,568],[390,844],[844,390],[1180,757]]) {
       const page=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
       page.setDefaultTimeout(6000);
       await page.clock.install({ time:new Date('2026-12-08T08:03:00+08:00') });
@@ -314,6 +314,27 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       await page.locator('#showExitsToggle').uncheck();
       assert.equal(await page.locator('#exitsCard').isVisible(),false);
       assert.match(await strip.innerText(),/If you stay on CTE/,'earlier exit wording survives hidden exits');
+      if (width === 1180) {
+        await page.locator('#closeInfoButton').click();
+        const bounds = await page.evaluate(() => {
+          const card=document.querySelector('.drive-details');
+          const last=document.querySelector('#updatedValue');
+          const rect=el=>el.getBoundingClientRect();
+          return {bottom:rect(last).bottom,cardBottom:rect(card).bottom,
+            footerTop:rect(document.querySelector('footer')).top,scroll:card.scrollHeight,client:card.clientHeight};
+        });
+        assert.ok(bounds.bottom<=bounds.cardBottom && bounds.cardBottom<=bounds.footerTop &&
+          bounds.scroll<=bounds.client+1, JSON.stringify(bounds));
+        await page.locator('#settingsButton').click();
+      }
+      await page.locator('#showExitsToggle').check();
+      await page.locator('#closeInfoButton').click();
+      assert.equal(await page.locator('#exitList li').count(),3);
+      for (const delta of await page.locator('#exitList .exit-delta').all()) {
+        assert.equal(await delta.isVisible(),true,'Pace shows the exit projection after restoring exits');
+        assert.match(await delta.innerText(),/s proj\.$/);
+      }
+      await page.locator('#settingsButton').click();
       await page.locator('#erpVehicle').selectOption('motorcycle');
       assert.match(await strip.innerText(),/\$1.00–\$1.50/);
       await page.locator('#showErpToggle').uncheck();
