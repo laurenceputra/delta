@@ -4,7 +4,7 @@ import { DiagnosticsRecorder } from './diagnostics.js';
 import { formatDelta, speedTone, deltaTone, SpeedWarning } from './readings.js';
 import { SmoothDrivingController } from './motion-controller.js';
 import { forecastErp, VEHICLE_CLASSES } from './erp.js';
-import { CTE_SNAPSHOT, LIVE_ERP_ENABLED } from './erp-snapshot.js';
+import { ERP_SNAPSHOT, LIVE_ERP_ENABLED } from './erp-snapshot.js';
 const speedWarningState = new SpeedWarning();
 function readingTone(element,tone){for(const name of ['good','caution','danger','neutral'])element.classList.toggle(`reading-${name}`,name===tone);}
 
@@ -122,9 +122,9 @@ function initForecastSettings() {
   update();
 }
 function renderErp(state,fix) {
-  const enabled = mode==='demo' || mode==='live' && LIVE_ERP_ENABLED && CTE_SNAPSHOT.reviewStatus==='approved';
+  const enabled = mode==='demo' || mode==='live' && LIVE_ERP_ENABLED && ERP_SNAPSHOT.reviewStatus==='approved';
   const forecast = enabled && ui.showErpToggle.checked && fix && tracker &&
-    forecastErp({snapshot:CTE_SNAPSHOT, tracker, state, accuracyM:fix.accuracy, now:fix.timestamp,
+    forecastErp({snapshot:ERP_SNAPSHOT, tracker, state, accuracyM:fix.accuracy, now:fix.timestamp,
       speedKmh:state?.speedKmh, vehicle:ui.erpVehicle.value});
   ui.erpStrip.hidden = !forecast;
   if (!forecast) return;
@@ -134,7 +134,7 @@ function renderErp(state,fix) {
     money(price.min)+'–'+money(price.max) : 'rate unavailable';
   const eta = close ? fmtTime(Math.ceil(etaSeconds)) : '~'+Math.ceil(etaSeconds/60)+'m';
   const time = nextChange ? erpTime.format(nextChange.time) : '';
-  ui.erpSummary.textContent = (exitFirst?'If you stay on CTE':'CTE ERP ahead')+' · '+cost+' · '+eta+
+  ui.erpSummary.textContent = (exitFirst?'If you stay on '+forecast.ref:forecast.ref+' ERP ahead')+' · '+cost+' · '+eta+
     (!close&&time?' · '+time:'');
   ui.erpDetail.hidden = !close;
   ui.erpDetail.textContent = average ? 'Optional '+average+' km/h average · cheaper at '+time :
@@ -246,7 +246,7 @@ function populateDemo(){const refs=[...new Set(roadList().map(r=>r.ref).filter(B
 function updateDemoDirections(){const chains=buildDemoChains(ui.demoRoad.value);ui.demoDirection.replaceChildren(...chains.map((chain,i)=>new Option(`${{N:'Northbound',S:'Southbound',E:'Eastbound',W:'Westbound'}[chain.demoDirection]||'Direction'} · ${Math.round(chain.reduce((n,r)=>n+roadLengthM(r),0)/1000)} km`,String(i))));ui.demoDirection._chains=chains;selectDemoRoad();}
 function selectDemoRoad(){demoChain=ui.demoDirection._chains?.[Number(ui.demoDirection.value)]||[];demoRoad=demoChain[0]||null;demoDistance=0;demoClock=Date.now();
   if (ui.demoRoad.value==='CTE') {
-    const gantry=CTE_SNAPSHOT.gantries.find(g=>demoChain.some(r=>r.id===g.roadId));
+    const gantry=ERP_SNAPSHOT.gantries.find(g=>demoChain.some(r=>r.id===g.roadId));
     if (gantry) {
       const index=demoChain.findIndex(r=>r.id===gantry.roadId);
       demoDistance=Math.max(0,demoChain.slice(0,index).reduce((m,r)=>m+roadLengthM(r),gantry.atM)-3000);

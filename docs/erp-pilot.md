@@ -49,3 +49,16 @@ The sections above record the original demo review. The [official OneMotoring ER
 | 51 | CTE Northbound before exit to PIE | Northbound chain, locally eastbound `osm-way-652553047`, 58.41 m | 3.5 m |
 
 The map explicitly identifies 33, 34, 67 and 68 as approaches or slip roads. Those are not used as live charge locations. The 46/67 and 31/33/34 group rates apply to their mapped mainline members without creating duplicated charge points. This release covers only the listed CTE mainline locations and only through 31 December 2026 SGT. The strip turns off outside the dated schedule. No live traffic advice or automated refresh is enabled.
+
+## Expressway expansion review
+
+The November/December LTA weekday expressway table covers **28 IDs across 19 columns**. The revised bbox audit checks all 19 gantry-number columns on both pages and rejects unassigned expressway prices. Both pinned PDFs produced identical cells for all 78 time bands. An empty column, including BKE/ECP/MCE columns in this period, is unknown rather than an inferred zero. Explicit weekend and holiday closures still apply. The same 31 December expiry remains in force.
+
+The expressway snapshot has 26 directed mappings across AYE, BKE, CTE, ECP, KPE, MCE and PIE (15 mainline, 11 ramp). Mainline lookahead follows only a unique continuation on the same expressway. A ramp quote requires a fresh fix already on that mapped ramp and confirmed ramp-transition evidence. We never pick a future exit for the driver or treat a ramp gantry as a mainline charge. Short ramps or GPS gaps can mean no quote. The CTE demo remains available with the archived clock.
+
+| Gantry excluded | Reason |
+| --- | --- |
+| 45, PIE slip road to Bendemeer Road | The official pin falls beside the Woodsville Flyover used by gantry 32. The correct directed slip-road alignment still needs independent confirmation. |
+| 73, ECP eastbound before exit to KPE | The official rate-column label says before the exit, but its pin lands on the mapped ECP-to-KPE link. Do not infer which carriageway from nearest distance. |
+
+Scope is the expressway group of the dated rate table. Cordon gantries labelled next to expressway exits but listed under the CBD or Orchard tables remain part of the later urban expansion. No automated source refresh or speed suggestions were enabled.

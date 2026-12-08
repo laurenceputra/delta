@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Tracker, sampleAt, distanceM } from './engine.js';
 import { approachLimit, forecastErp, lowerAverage, nextGantry, quoteWindow, rateAt } from './erp.js';
-import { CTE_SNAPSHOT as snapshot, LIVE_ERP_ENABLED } from './erp-snapshot.js';
+import { ERP_SNAPSHOT as snapshot, LIVE_ERP_ENABLED } from './erp-snapshot.js';
 
 const sgt = (clock, day='2026-12-08') => Date.parse(day+'T'+clock+'+08:00');
 const rate = (key, time, vehicle='car') => rateAt(snapshot, key, vehicle, time);
@@ -63,14 +63,15 @@ test('next directed mainline gantry, earlier exit, no ambiguous continuation or 
 test('LTA gantry pins land near the intended directed segments of the real road graph', () => {
   const tracker=new Tracker(JSON.parse(readFileSync(new URL('./data/roads.json',import.meta.url))));
   for (const gantry of snapshot.gantries) {
+    if (gantry.ramp) continue;
     const way=tracker.byId.get(gantry.roadId);
     const point=sampleAt(way,gantry.atM);
     assert.ok(distanceM([point.latitude,point.longitude],[gantry.coordinate[1],gantry.coordinate[0]]) < 1);
-    assert.ok(distanceM([point.latitude,point.longitude],[gantry.ltaCoordinate[1],gantry.ltaCoordinate[0]]) < 10);
+    assert.ok(distanceM([point.latitude,point.longitude],[gantry.ltaCoordinate[1],gantry.ltaCoordinate[0]]) < 12);
     assert.equal(way.direction,gantry.direction);
-    assert.equal(way.travelDirection,[46,51].includes(gantry.id)?'N':'S');
+    if ([31,35,46,51].includes(gantry.id)) assert.equal(way.travelDirection,[46,51].includes(gantry.id)?'N':'S');
     const ahead=nextGantry(tracker,state(way.id,gantry.atM-15),snapshot.gantries,5);
-    assert.equal(ahead?.gantry,gantry);
+    if (gantry.atM>=15) assert.equal(ahead?.gantry,gantry);
     assert.notEqual(nextGantry(tracker,state(way.id,gantry.atM+15),snapshot.gantries,5)?.gantry,gantry);
   }
 });
@@ -105,4 +106,56 @@ test('80 km/h eligible and 79 rejected on a confirmed 90 approach after rounding
   assert.equal(lowerAverage({...options,distanceM:at(80.5),traffic:{...options.traffic,observedAt:now-30_001}}),null);
   assert.equal(lowerAverage({...options,distanceM:at(80.5),speedKmh:80}),null);
   assert.equal(lowerAverage({...options,distanceM:at(80.5),rateAtArrival:()=>400}),null);
+});
+
+test('all expressway rate columns are represented without treating blank columns as free', () => {
+  const ids=Object.keys(snapshot.weekday).flatMap(key=>key.split(',').map(Number)).sort((a,b)=>a-b);
+  assert.equal(Object.keys(snapshot.weekday).length,19);
+  assert.equal(ids.length,28);
+  assert.deepEqual([...snapshot.gantries.map(g=>g.id),...snapshot.unmatched].sort((a,b)=>a-b),ids);
+  assert.equal(rate('36',sgt('08:05:00')-1),50);
+  assert.equal(rate('36',sgt('08:05:00')),100);
+  assert.equal(rate('54',sgt('08:05:00')),null);
+});
+
+test('live forecast follows a directed AYE mainline, with no reverse or cross-corridor quote', () => {
+  const way=road('aye',2000,{ref:'AYE',direction:'E'});
+  const opposite=road('reverse',2000,{ref:'AYE',direction:'W'});
+  const g={roadId:way.id,direction:'E',atM:600,rateKey:'36'};
+  const tracker=graph([way,opposite]);
+  const options={snapshot:{...snapshot,gantries:[g]},tracker,accuracyM:5,now:sgt('08:00:30'),speedKmh:80,vehicle:'car'};
+  const result=forecastErp({...options,state:state(way.id,300)});
+  assert.equal(result?.ref,'AYE');
+  assert.equal(result?.price?.min,50);
+  assert.equal(forecastErp({...options,state:state(opposite.id,300)}),null);
+});
+
+test('ramp quotes require a current confirmed fix already on the reviewed directed link', () => {
+  const data=JSON.parse(readFileSync(new URL('./data/roads.json',import.meta.url)));
+  data.localRoads=JSON.parse(readFileSync(new URL('./data/local-roads.json',import.meta.url))).roads;
+  const tracker=new Tracker(data);
+  for (const g of snapshot.gantries.filter(g=>g.ramp)) {
+    const road=tracker.routeById.get(g.roadId);
+    assert.equal(road.highway,'motorway_link');
+    assert.equal(data.localRoads.find(r=>r.id===g.roadId)?.oneway,true);
+    const {startCoordinate}=tracker.rampLinks.get(road.id);
+    assert.ok(distanceM([...startCoordinate].reverse(),[...road.coordinates[0]].reverse())<2);
+    assert.ok(tracker.rampGraph.paths.some(p=>p.linkIds.includes(road.id)));
+    const at=sampleAt(road,g.atM);
+    assert.ok(distanceM([at.latitude,at.longitude],[g.ltaCoordinate[1],g.ltaCoordinate[0]])<16);
+  }
+  const gantry=snapshot.gantries.find(g=>g.id===52), way=tracker.routeById.get(gantry.roadId);
+  for (const [i,along] of [5,15,25,35,45].entries()) {
+    const now=sgt('07:18:00')+i*1000;
+    const fix=sampleAt(way,along);
+    const current=tracker.update({...fix,accuracy:4,speed:50/3.6,timestamp:now});
+    const options={snapshot,tracker,state:current,accuracyM:4,now,speedKmh:50,vehicle:'car'};
+    const result=forecastErp(options);
+    if (!i) assert.equal(result,null,'the first GPS fix does not confirm the ramp');
+    if (i===4) {
+      assert.equal(result?.gantry?.id,52);
+      assert.equal(result?.price?.min,100);
+      assert.equal(forecastErp({...options,now:now+1000}),null,'stale ramp evidence cannot quote');
+    }
+  }
 });

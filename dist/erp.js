@@ -49,16 +49,33 @@ export function quoteWindow(snapshot, key, vehicle, earliest, latest) {
   return { min: Math.min(...values), max: Math.max(...values), changes };
 }
 
-// Run down a unique CTE mainline continuation only. Ramps and any mainline fork end the search.
-export function nextGantry(tracker, state, gantries, accuracyM) {
+// Follow a unique same-expressway mainline. After an observed ramp turn, only
+// quote a gantry on the confirmed ramp link itself.
+export function nextGantry(tracker, state, gantries, accuracyM, now) {
+  const ramp = tracker.lastRampFix;
+  if (state?.acceptedFix && state.gpsStatus === 'fresh' &&
+      tracker.rampTransition?.confidence === 'confirmed' && ramp &&
+      ramp.time === now && accuracyM > 0 && accuracyM <= 12 &&
+      ramp.match.distanceM <= 8 && !ramp.road.tunnel && tracker.rampLinks?.has(ramp.road.id)) {
+    const candidates = gantries.filter(g => g.ramp && g.roadId === ramp.road.id)
+      .sort((a,b) => a.atM-b.atM);
+    for (const gantry of candidates) {
+      const distanceM = gantry.atM-ramp.match.alongM;
+      if (Math.abs(distanceM) <= accuracyM) return null;
+      if (distanceM > accuracyM && distanceM <= HORIZON_M)
+        return { gantry, distanceM, exitFirst:false, path:[], ref:gantry.ref };
+    }
+    return null;
+  }
   if (state?.status !== 'tracking' || state.confidence !== 'high' ||
       state.gpsStatus !== 'fresh' || state.inTunnel || state.provisional ||
       state.acceptedFix !== true || !Number.isFinite(state.alongM) ||
       !Number.isFinite(accuracyM) || accuracyM <= 0 || accuracyM > 20) return null;
   let road = tracker.byId.get(state.road?.id), entry = state.alongM, base = 0;
+  const ref = road?.ref;
   const seen = new Set(), path = [];
   let firstExit = Infinity;
-  while (road?.ref === 'CTE' && tracker.isMainline(road) && !seen.has(road.id) && base <= HORIZON_M) {
+  while (ref && road?.ref === ref && tracker.isMainline(road) && !seen.has(road.id) && base <= HORIZON_M) {
     const length = road.lengthM || roadLengthM(road);
     if (entry < 0 || entry > length) return null;
     path.push({ road, entry, end: length });
@@ -68,7 +85,7 @@ export function nextGantry(tracker, state, gantries, accuracyM) {
       const distance = base + offset - entry;
       if (distance > 0) firstExit = Math.min(firstExit, distance);
     }
-    const candidates = gantries.filter(g => g.roadId === road.id && g.direction === road.direction &&
+    const candidates = gantries.filter(g => !g.ramp && g.roadId === road.id && g.direction === road.direction &&
       g.atM >= 0 && g.atM <= length).sort((a, b) => a.atM - b.atM);
     for (const gantry of candidates) {
       const distanceM = base + gantry.atM - entry;
@@ -77,10 +94,10 @@ export function nextGantry(tracker, state, gantries, accuracyM) {
       if (distanceM < 0) continue;
       if (distanceM > HORIZON_M || candidates.some(g => g !== gantry && g.atM === gantry.atM)) return null;
       path.at(-1).end = gantry.atM;
-      return { gantry, distanceM, exitFirst: firstExit < distanceM, path };
+      return { gantry, distanceM, exitFirst: firstExit < distanceM, path, ref };
     }
     base += length - entry;
-    const next = tracker.successors(road).filter(r => r.ref === 'CTE' && tracker.isMainline(r));
+    const next = tracker.successors(road).filter(r => r.ref === ref && tracker.isMainline(r));
     if (next.length !== 1) return null;
     const pathRoads = [...path.map(p => p.road), next[0]];
     entry = tracker.pathEntryAt(pathRoads, pathRoads.length - 1, state.alongM);
@@ -125,7 +142,7 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
   if (!Number.isFinite(now) || !Number.isFinite(speedKmh) || speedKmh < 10) return null;
   const date = singaporeDay(now).date;
   if (date < snapshot.from || date > snapshot.through) return null;
-  const next = nextGantry(tracker, state, snapshot.gantries, accuracyM);
+  const next = nextGantry(tracker, state, snapshot.gantries, accuracyM, now);
   if (!next) return null;
   const etaSeconds = next.distanceM * 3.6 / speedKmh;
   if (etaSeconds > HORIZON_SECONDS) return null;

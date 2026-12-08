@@ -12,7 +12,10 @@ DOCUMENTS = {
     "datamall": "a7b8bb19b5d272e0554a9eb88097742a66bd3390ba46421a1bff10ff65497312",
     "onemotoring": "6c19e77d6e0b4cc12beb235349576d51248e88d9aa1e36567c7cc3389f211d78",
 }
-CTE = {"31,33,34": 594, "68": 634, "35": 674, "46,67": 712, "51": 750}
+# Reviewed gantry-number row, from the first expressway column to the last.
+EXPRESSWAY_IDS = ("36", "52,53,74", "41", "54", "31,33,34", "68", "35", "46,67",
+                  "51", "30", "73", "80", "50", "90,91", "92,93", "32,45", "37,38", "42", "65")
+EXPRESSWAY = {key: 441.16 + i * 38.585 for i, key in enumerate(EXPRESSWAY_IDS)}
 
 
 def minute(value):
@@ -34,7 +37,7 @@ def cells(path, source):
     for page in pages[2:4]:
         words = [(w.text, (float(w.get("xMin")) + float(w.get("xMax"))) / 2,
                   float(w.get("yMin"))) for w in page.findall(".//{*}word")]
-        for label, center in CTE.items():
+        for label, center in EXPRESSWAY.items():
             if sum(t == label and abs(x - center) < 4 and abs(y - 174.9) < .2
                    for t, x, y in words) != 1:
                 raise ValueError(f"Missing or shifted header {label}")
@@ -46,7 +49,10 @@ def cells(path, source):
             if b <= a or (last is not None and a != last):
                 raise ValueError(f"Missing, duplicate or invalid row near {start}")
             last = b
-            for label, center in CTE.items():
+            prices = [(t, x) for t, x, yy in words if x >= 422 and abs(y-yy) < .2 and t.startswith("$")]
+            if any(sum(abs(x-center) < 8 for center in EXPRESSWAY.values()) != 1 for t,x in prices):
+                raise ValueError(f"Unassigned expressway price at {start}")
+            for label, center in EXPRESSWAY.items():
                 matches = [t for t, x, yy in words if abs(x - center) < 8 and abs(y - yy) < .2]
                 if len(matches) > 1 or matches and not re.fullmatch(r"\$\d+\.\d\d", matches[0]):
                     raise ValueError(f"Ambiguous cell {label} {start}")
