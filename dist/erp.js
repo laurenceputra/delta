@@ -123,6 +123,8 @@ export function lowerAverage({ now, distanceM, accuracyM, speedKmh, limitKmh, cu
 
 export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh, vehicle, traffic }) {
   if (!Number.isFinite(now) || !Number.isFinite(speedKmh) || speedKmh < 10) return null;
+  const date = singaporeDay(now).date;
+  if (date < snapshot.from || date > snapshot.through) return null;
   const next = nextGantry(tracker, state, snapshot.gantries, accuracyM);
   if (!next) return null;
   const etaSeconds = next.distanceM * 3.6 / speedKmh;

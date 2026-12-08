@@ -27,8 +27,8 @@ test('pinned LTA columns, half-open cutoffs, vehicle multipliers, and unavailabl
   assert.equal(rate('46,67',sgt('18:00:00','2026-11-22')),null);
   assert.equal(rate('unknown',sgt('18:00:00','2026-12-25')),null);
   assert.equal(rate('35',cutoff,'toString'),null);
-  assert.equal(LIVE_ERP_ENABLED,false);
-  assert.equal(snapshot.reviewStatus,'pilot-only');
+  assert.equal(LIVE_ERP_ENABLED,true);
+  assert.equal(snapshot.reviewStatus,'approved');
 });
 
 test('the arrival window includes an exact cutoff and rejects any unknown band', () => {
@@ -60,13 +60,15 @@ test('next directed mainline gantry, earlier exit, no ambiguous continuation or 
   assert.equal(nextGantry(graph([a,b,road('c')],{a:['b','c']}),state('a'),gantries,5),null);
 });
 
-test('snapshot candidates land on intended directed segments of the real road graph', () => {
+test('LTA gantry pins land near the intended directed segments of the real road graph', () => {
   const tracker=new Tracker(JSON.parse(readFileSync(new URL('./data/roads.json',import.meta.url))));
   for (const gantry of snapshot.gantries) {
     const way=tracker.byId.get(gantry.roadId);
     const point=sampleAt(way,gantry.atM);
     assert.ok(distanceM([point.latitude,point.longitude],[gantry.coordinate[1],gantry.coordinate[0]]) < 1);
+    assert.ok(distanceM([point.latitude,point.longitude],[gantry.ltaCoordinate[1],gantry.ltaCoordinate[0]]) < 10);
     assert.equal(way.direction,gantry.direction);
+    assert.equal(way.travelDirection,[46,51].includes(gantry.id)?'N':'S');
     const ahead=nextGantry(tracker,state(way.id,gantry.atM-15),snapshot.gantries,5);
     assert.equal(ahead?.gantry,gantry);
     assert.notEqual(nextGantry(tracker,state(way.id,gantry.atM+15),snapshot.gantries,5)?.gantry,gantry);
@@ -74,16 +76,17 @@ test('snapshot candidates land on intended directed segments of the real road gr
 });
 
 test('both horizons apply, including equality, and the two-minute layout cutoff is exact', () => {
-  function get(distance,speedKmh) {
+  function get(distance,speedKmh,now=sgt('08:15:00')) {
     const tracker=graph([road('a',20000)]);
     return forecastErp({snapshot:{...snapshot, gantries:[{roadId:'a', atM:distance, direction:'N',rateKey:'35'}]},
-      tracker,state:state('a'),accuracyM:5,now:sgt('08:15:00'),speedKmh,vehicle:'car'});
+      tracker,state:state('a'),accuracyM:5,now,speedKmh,vehicle:'car'});
   }
   assert.equal(get(10000,40).etaSeconds,900);
   assert.equal(get(10001,90),null);
   assert.equal(get(10000,39.99),null);
   assert.equal(get(3000,90).close,true);
   assert.equal(get(3001,90).close,false);
+  assert.equal(get(3000,90,sgt('08:15:00','2027-01-01')),null);
 });
 
 test('80 km/h eligible and 79 rejected on a confirmed 90 approach after rounding', () => {

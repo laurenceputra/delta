@@ -36,3 +36,16 @@ Delta's published Sites project is active, uses a Cloudflare Worker with D1/R2 a
 Start with reviewed snapshots. For weekly refresh, have an unattended Linux job fetch the current official links and stage source hashes, PDF cells and geometry for review. Do not auto-approve changed hashes. After review, write a complete versioned snapshot atomically to a narrowly scoped Sites writer backed by D1/R2, or bundle it with a reviewed build. Keep the existing approved version if fetch, parse, review or readback fails, and expire it on schedule. Before enabling a Sites-linked weekly job, verify an unattended run on the intended host (including outbound LTA pulls), authenticated staging write, denied unauthorized write, and readback. Do not accept a schedule record as evidence that the importer works.
 
 Remaining live gates are an authoritative rate/geometry cross-check, a verified authorized writer and importer host if unattended refresh is used, and approval of the reviewed data. Speed guidance additionally needs a fresh and reliable approach traffic signal. Delta has no such feed wired into this pilot. GPS alone does not establish safe traffic conditions, so the UI shows rate/ETA/cutoff without a pace suggestion. The tested eligibility calculation includes a ten-second buffer, checks the displayed integer, and rejects 79 km/h on a 90 km/h approach.
+
+## Live release after LTA map verification
+
+The sections above record the original demo review. The [official OneMotoring ERP map](https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/ERP/ERP.html) links an [LTA KML with charge IDs and location pins](https://onemotoring.lta.gov.sg/mapapp/kml/erp-kml/erp-kml-0.kml). The retrieved KML SHA-256 was `43cac5c450b1e12f2a81160b99b40e8588e272311b942210cec0d6d19abd6d39`. It resolves the tariff-to-location join and supersedes the two provisional shapefile locations, which did not coincide with the official pins. The dated prices still come from the two matching PDFs, not the map popups. Both PDFs were downloaded again and passed the coordinate audit.
+
+| Charge ID | Official map label | Directed CTE graph projection | Pin distance |
+| --- | --- | --- | --- |
+| 35 | CTE before Braddell Road | Southbound `osm-way-477026785`, 121.54 m | 9.1 m |
+| 31 | CTE after Braddell Road | Southbound `osm-way-482108838`, 17.02 m | 1.8 m |
+| 46 | CTE Northbound after PIE | Northbound `osm-way-638061573`, 108.94 m | 1.1 m |
+| 51 | CTE Northbound before exit to PIE | Northbound chain, locally eastbound `osm-way-652553047`, 58.41 m | 3.5 m |
+
+The map explicitly identifies 33, 34, 67 and 68 as approaches or slip roads. Those are not used as live charge locations. The 46/67 and 31/33/34 group rates apply to their mapped mainline members without creating duplicated charge points. This release covers only the listed CTE mainline locations and only through 31 December 2026 SGT. The strip turns off outside the dated schedule. No live traffic advice or automated refresh is enabled.

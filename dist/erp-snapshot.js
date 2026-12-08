@@ -1,17 +1,21 @@
-// Archived November 2026 CTE pilot. Not approved for live quoting.
-export const LIVE_ERP_ENABLED = false;
+// Dated CTE mainline rates verified against LTA publications and gantry map.
+export const LIVE_ERP_ENABLED = true;
 export const CTE_SNAPSHOT = {
-  reviewStatus: 'pilot-only',
+  reviewStatus: 'approved',
   from: '2026-11-23',
   through: '2026-12-31',
   holidays: ['2026-12-25'],
   shortEves: ['2026-12-24', '2026-12-31'],
-  // Direction/location review candidates. Shape components do not give a reliable rate-ID join.
+  // LTA map IDs projected to their directed CTE mainline. Ramp IDs 33/34/67/68 are not tracked.
   gantries: [
-    { rateKey: '35', roadId: 'osm-way-174552484', direction: 'S', atM: 18.89,
-      coordinate: [103.85750587, 1.35193427] },
-    { rateKey: '46,67', roadId: 'osm-way-406854699', direction: 'N', atM: 87.67,
-      coordinate: [103.86220854, 1.33274515] },
+    { id: 35, rateKey: '35', roadId: 'osm-way-477026785', direction: 'S', atM: 121.54,
+      coordinate: [103.85946872, 1.34627746], ltaCoordinate: [103.859544595156, 1.34630898728722] },
+    { id: 46, rateKey: '46,67', roadId: 'osm-way-638061573', direction: 'N', atM: 108.94,
+      coordinate: [103.86214866, 1.33403679], ltaCoordinate: [103.862158627957, 1.33403731711135] },
+    { id: 31, rateKey: '31,33,34', roadId: 'osm-way-482108838', direction: 'S', atM: 17.02,
+      coordinate: [103.86230342, 1.33429673], ltaCoordinate: [103.862319900553, 1.33429776029387] },
+    { id: 51, rateKey: '51', roadId: 'osm-way-652553047', direction: 'E', atM: 58.41,
+      coordinate: [103.86061574, 1.32613708], ltaCoordinate: [103.860595050264, 1.3261603219109] },
   ],
   // Only priced cells, checked by coordinate against DataMall and OneMotoring.
   weekday: {

@@ -271,7 +271,8 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
         }
       });
       assert.equal(await page.locator('#roadRef').textContent(),'CTE');
-      assert.equal(await page.locator('#erpStrip').isVisible(),false,'live ERP is disabled even on CTE');
+      assert.equal(await page.locator('#erpStrip').isVisible(),true,'matched live CTE road shows ERP');
+      assert.match(await page.locator('#erpStrip').innerText(),/\$[23]/,'matched live fix yields a dated price');
       await page.locator('#settingsButton').click();
       assert.equal(await page.locator('#showErpToggle').isChecked(),true);
       assert.equal(await page.locator('#showExitsToggle').isChecked(),true);
