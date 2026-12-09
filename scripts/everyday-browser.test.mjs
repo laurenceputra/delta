@@ -309,7 +309,7 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       await page.locator('#closeInfoButton').click();
       await page.clock.runFor(8_000);
       assert.equal(await page.locator('#erpStrip').isVisible(),true);
-      assert.equal(await page.locator('#erpDetail').isVisible(),false);
+      assert.match(await page.locator('#erpDetail').innerText(),/Then: CTE after Braddell Rd/);
       assert.ok(await page.locator('#erpFarCutoff').isVisible(),'far cutoff is readable');
       await page.clock.runFor(20_000);
       const strip = page.locator('#erpStrip');

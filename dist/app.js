@@ -139,6 +139,7 @@ function renderErp(state,fix) {
   const quote = forecast && (sameMainline || forecast.gantry.ramp) ? forecast : null;
   const keepPanel = show && erpConfirmedMainline && road?.kind==='expressway';
   ui.erpStrip.hidden = !quote && !keepPanel;
+  ui.erpStrip.classList.toggle('has-peek',!!quote?.peek);
   ui.erpMetrics.textContent = '';
   ui.erpFarCutoff.textContent = '';
   ui.erpDetail.textContent = '';
@@ -157,18 +158,29 @@ function renderErp(state,fix) {
   const eta = close ? fmtTime(Math.ceil(etaSeconds)) : '~'+Math.ceil(etaSeconds/60)+'m';
   const time = nextChange ? erpTime.format(nextChange.time) : '';
   const skipped = price ? quote.skippedGantries.length : 0;
-  ui.erpLabel.textContent = exitFirst?'If you stay on '+quote.ref:quote.ref+(skipped?' · Next priced ERP':' ERP ahead');
+  const name = quote.gantry.location || quote.ref+' ERP ahead';
+  ui.erpLabel.textContent = exitFirst?'If you stay on '+quote.ref:name;
   ui.erpMetrics.textContent = cost+' · '+eta;
   ui.erpFarCutoff.textContent = !close&&time?time+' SGT':'';
-  ui.erpDetail.hidden = !close && !!price && !skipped;
-  ui.erpDetail.textContent = !price ? 'Gantry '+quote.gantry.id+' · no verified rate for your ETA' : average ? 'Optional '+average+' km/h average · cheaper at '+time :
-    close && time ? 'At '+time+' SGT '+erpDollars(nextChange.before)+' → '+erpDollars(nextChange.after) :
-    mode==='demo'?'Simulated · archived rate':'Current-speed estimate';
-  if (skipped) {
-    const unverified = skipped===1?'Gantry '+quote.skippedGantries[0].id+' rate unverified':'Earlier rates unverified';
-    ui.erpDetail.textContent = 'Gantry '+quote.gantry.id+' · '+unverified+
-      (close && time?' · '+time+' SGT':'');
-  }
+  const details = [];
+  if (exitFirst && (!quote.peek || quote.peek.kind==='before') && (close || skipped)) details.push(name);
+  if (!price) details.push('Rate unavailable for your ETA');
+  else if (average) details.push('Optional '+average+' km/h average · cheaper at '+time);
+  else if (close && time && !quote.peek) details.push('At '+time+' SGT '+erpDollars(nextChange.before)+' → '+erpDollars(nextChange.after));
+  const peek = quote.peek;
+  if (peek?.kind==='before') details.push('Before that: '+peek.gantry.location+' · rate unverified');
+  else if (peek?.kind==='then') {
+    const second = peek.price;
+    const amount = second.min===second.max?erpDollars(second.min):erpDollars(second.min)+'–'+erpDollars(second.max);
+    const when = peek.gapSeconds<60?'<1 min later':'~'+Math.round(peek.gapSeconds/60)+' min later';
+    details.push((peek.exitFirst&&!exitFirst?'Then, if you stay on '+quote.ref+': ':'Then: ')+
+      peek.gantry.location+' · '+amount+' · '+when);
+  } else if (skipped) details.push('Earlier rates unverified');
+  if (close && time && quote.peek) details.push(time+' SGT');
+  if (close && !details.length) details.push(mode==='demo'?'Simulated · archived rate':'Current-speed estimate');
+  ui.erpDetail.hidden = details.length===0;
+  ui.erpDetail.textContent = details.join(' · ');
+
 }
 
 function render(state, fix) {

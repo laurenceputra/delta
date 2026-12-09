@@ -154,15 +154,26 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
   if (date < snapshot.from || date > snapshot.through) return null;
   const skippedGantries = [];
   let fallback = null;
-  for (const next of gantriesAhead(tracker, state, snapshot.gantries, accuracyM, now)) {
+  const ahead = gantriesAhead(tracker, state, snapshot.gantries, accuracyM, now);
+  const etaFor = candidate => candidate.distanceM * 3.6 / speedKmh;
+  function arrival(candidate) {
+    const eta = etaFor(candidate);
+    const arrive = now + eta * 1000;
+    // A current-speed estimate, not a prediction of congestion.
+    const uncertainty = Math.max(5000, (eta * .15 + accuracyM * 3.6 / speedKmh) * 1000);
+    return inspectWindow(snapshot, candidate.gantry.rateKey, vehicle,
+      Math.max(now, arrive - uncertainty), arrive + uncertainty);
+  }
+  const closePair = (first, second) => !!second &&
+    second.distanceM - first.distanceM <= 1500 &&
+    etaFor(second) - etaFor(first) <= CLOSE_SECONDS &&
+    etaFor(second) <= HORIZON_SECONDS;
+  for (const next of ahead) {
     const etaSeconds = next.distanceM * 3.6 / speedKmh;
     if (etaSeconds > HORIZON_SECONDS) break;
     const close = etaSeconds <= CLOSE_SECONDS;
     const arrive = now + etaSeconds * 1000;
-    // A current-speed estimate, not a prediction of congestion.
-    const uncertainty = Math.max(5000, (etaSeconds * .15 + accuracyM * 3.6 / speedKmh) * 1000);
-    const window = inspectWindow(snapshot, next.gantry.rateKey, vehicle,
-      Math.max(now, arrive - uncertainty), arrive + uncertainty);
+    const window = arrival(next);
     const price = window?.price ?? null;
     const nextChange = price?.changes[0] ?? (price &&
       quoteWindow(snapshot, next.gantry.rateKey, vehicle, arrive, arrive + 120_000)?.changes[0]);
@@ -172,7 +183,21 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
         limitKmh: approachLimit(next.path), cutoff: nextChange, traffic, rateAtArrival: rates }) : null;
     const result = { ...next, etaSeconds, close, price, nextChange, average,
       skippedGantries:[...skippedGantries] };
-    if (price) return result;
+    if (price) {
+      if (skippedGantries.length) {
+        if (skippedGantries.length === 1 && closePair(fallback, next))
+          result.peek = { kind:'before', gantry:fallback.gantry };
+      } else {
+        const following = ahead.next().value;
+        if (closePair(next, following)) {
+          const secondPrice = arrival(following)?.price;
+          if (secondPrice) result.peek = { kind:'then', gantry:following.gantry,
+            price:secondPrice, exitFirst:following.exitFirst,
+            gapSeconds:etaFor(following)-etaSeconds };
+        }
+      }
+      return result;
+    }
     fallback ??= result;
     // Don't hide a nearer potential charge that has at least one verified rate.
     if (!window || window.hasVerifiedRate) return result;

@@ -172,6 +172,8 @@ test('missing evening rate at CTE 51 gives way to the verified price at downstre
   assert.ok(before.etaSeconds>120);
   assert.equal(before.price.min,300);
   assert.deepEqual(before.skippedGantries.map(g=>g.id),[51]);
+  assert.equal(before.peek.kind,"before");
+  assert.equal(before.peek.gantry.id,51);
   const noDownstream=forecastErp({...common,snapshot:{...snapshot,gantries:gantries.slice(0,1)},
     state:state(way.id),now:sgt('18:02:57'),speedKmh:68});
   assert.equal(noDownstream.gantry.id,51);
@@ -184,4 +186,17 @@ test('missing evening rate at CTE 51 gives way to the verified price at downstre
   assert.equal(after.gantry.id,46);
   assert.equal(after.price.min,300);
   assert.equal(after.price.max,300);
+});
+
+test('peek uses only an adjacent priced gantry within both spacing limits', () => {
+  const way=road('cte',6000,{exits:[{atM:900}]}), tracker=graph([way]);
+  const g=(id,atM)=>({id,roadId:way.id,direction:'N',atM,rateKey:'46,67'});
+  const get=(distance,speedKmh=80)=>forecastErp({snapshot:{...snapshot,
+    gantries:[g(1,500),g(2,distance),g(3,distance+200)]},tracker,state:state(way.id),
+    now:sgt('18:03:00'),vehicle:'car',accuracyM:5,speedKmh});
+  assert.equal(get(2000).peek.gantry.id,2);
+  assert.equal(get(2000).peek.exitFirst,true);
+  assert.equal(get(2001).peek,undefined);
+  assert.equal(get(1900,40).peek,undefined);
+  assert.ok(snapshot.gantries.every(g=>g.location?.length));
 });

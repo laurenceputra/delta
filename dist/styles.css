@@ -405,3 +405,7 @@ body:has(.drive-panel:not([hidden])) .exits-card .section-heading h2{line-height
   body:has(.erp-strip:not([hidden])) .exits-card{padding-block:2px}
   body:has(.erp-strip:not([hidden])) .exit-list .exit-name{font-size:clamp(13px,3.6vw,16px)}
 }
+@media(max-width:380px){
+  body:has(.erp-strip.has-peek:not([hidden])) .drive-topline{height:39px;margin-bottom:3px}
+  .erp-strip.has-peek #erpDetail{line-height:1.13}
+}
