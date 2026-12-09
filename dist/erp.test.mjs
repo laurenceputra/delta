@@ -159,3 +159,20 @@ test('ramp quotes require a current confirmed fix already on the reviewed direct
     }
   }
 });
+
+test('missing evening rate at CTE 51 does not borrow the price of downstream 46', () => {
+  const way=road('cte',4000), tracker=graph([way]);
+  const gantries=[
+    {id:51,roadId:way.id,direction:'N',atM:2470,rateKey:'51'},
+    {id:46,roadId:way.id,direction:'N',atM:3394,rateKey:'46,67'},
+  ];
+  const common={snapshot:{...snapshot,gantries},tracker,accuracyM:5,vehicle:'car'};
+  const before=forecastErp({...common,state:state(way.id),now:sgt('18:02:57'),speedKmh:68});
+  assert.equal(before.gantry.id,51);
+  assert.ok(before.etaSeconds>120);
+  assert.equal(before.price,null);
+  const after=forecastErp({...common,state:state(way.id,2475+1),now:sgt('18:04:59'),speedKmh:87});
+  assert.equal(after.gantry.id,46);
+  assert.equal(after.price.min,300);
+  assert.equal(after.price.max,300);
+});

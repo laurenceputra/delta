@@ -153,16 +153,16 @@ function renderErp(state,fix) {
   const {price,nextChange,close,etaSeconds,exitFirst,average} = quote;
   const money = cents => !close && cents%100===0 ? '$'+cents/100 : erpDollars(cents);
   const cost = price ? price.min===price.max ? money(price.min) :
-    money(price.min)+'–'+money(price.max) : 'rate unavailable';
+    money(price.min)+'–'+money(price.max) : 'Rate not verified';
   const eta = close ? fmtTime(Math.ceil(etaSeconds)) : '~'+Math.ceil(etaSeconds/60)+'m';
   const time = nextChange ? erpTime.format(nextChange.time) : '';
   ui.erpLabel.textContent = exitFirst?'If you stay on '+quote.ref:quote.ref+' ERP ahead';
   ui.erpMetrics.textContent = cost+' · '+eta;
   ui.erpFarCutoff.textContent = !close&&time?time+' SGT':'';
-  ui.erpDetail.hidden = !close;
-  ui.erpDetail.textContent = average ? 'Optional '+average+' km/h average · cheaper at '+time :
+  ui.erpDetail.hidden = !close && !!price;
+  ui.erpDetail.textContent = !price ? 'Gantry '+quote.gantry.id+' · no verified rate for your ETA' : average ? 'Optional '+average+' km/h average · cheaper at '+time :
     time ? 'At '+time+' SGT '+erpDollars(nextChange.before)+' → '+erpDollars(nextChange.after) :
-    price ? (mode==='demo'?'Simulated · archived rate':'Current-speed estimate') : 'No verified rate for arrival window';
+    mode==='demo'?'Simulated · archived rate':'Current-speed estimate';
 }
 
 function render(state, fix) {

@@ -358,7 +358,7 @@ body:has(.drive-panel:not([hidden])) .exit-list .exit-name.has-reference{display
 /* ERP uses the space reclaimed from the exit heading and row padding. */
 .erp-strip{flex:none;min-width:0;padding:3px 9px;border-inline-start:2px solid #829a58;background:#202b22;color:#e9f0e5;font-size:1rem;line-height:1.3;font-variant-numeric:tabular-nums}
 #erpSummary{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:.45rem;font-weight:700}
-#erpMetrics{font-size:1.25rem;line-height:1.2}
+#erpMetrics{font-size:1.625rem;line-height:1.16}
 #erpDetail,#erpFarCutoff{font-size:1rem}
 #erpMetrics:empty,#erpFarCutoff:empty{display:none}
 :root[data-theme="light"] .erp-strip{background:#edf4e9;color:#253e2b}
@@ -393,4 +393,15 @@ body:has(.drive-panel:not([hidden])) .exits-card .section-heading h2{line-height
   }
   .drive-details .detail-row{display:grid;gap:3px;padding:0;margin:0;border:0}
   .drive-details .detail-note{grid-column:1/-1;padding-top:6px;border-top:1px solid #3a483d}
+}
+
+
+/* Give ERP the visual priority on phones. Keep the exits heading available to
+   assistive technology and preserve the exit name, distance and Pace delta. */
+@media(max-width:600px){
+  body:has(.erp-strip:not([hidden])) .exits-card .section-heading{
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+  body:has(.erp-strip:not([hidden])) .exits-card{padding-block:2px}
+  body:has(.erp-strip:not([hidden])) .exit-list .exit-name{font-size:clamp(13px,3.6vw,16px)}
 }

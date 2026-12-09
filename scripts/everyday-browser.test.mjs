@@ -334,7 +334,7 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
             visibleRows:[...document.querySelectorAll('#exitList li')].map(el=>el.getBoundingClientRect().height) };
         });
         assert.equal(placement.below,true);
-        assert.deepEqual(placement.fontSizes,['20px','16px']);
+        assert.deepEqual(placement.fontSizes,['26px','16px']);
         assert.equal(placement.widthFits,true);
         assert.ok(placement.visibleRows.every(h=>h>=16),JSON.stringify({width,height,view,placement}));
       }
