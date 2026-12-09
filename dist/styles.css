@@ -356,9 +356,11 @@ body:has(.drive-panel:not([hidden])) .exit-list .exit-name.has-reference{display
 .exit-reference{font-size:.72em;font-weight:600;line-height:1.05}
 
 /* ERP uses the space reclaimed from the exit heading and row padding. */
-.erp-strip{flex:none;min-width:0;padding:3px 9px;border-inline-start:2px solid #829a58;background:#202b22;color:#e9f0e5;font-size:clamp(12px,3.9vw,14px);line-height:17px;font-variant-numeric:tabular-nums}
-#erpSummary{font-weight:700}
-#erpDetail{font-size:12px}
+.erp-strip{flex:none;min-width:0;padding:3px 9px;border-inline-start:2px solid #829a58;background:#202b22;color:#e9f0e5;font-size:1rem;line-height:1.3;font-variant-numeric:tabular-nums}
+#erpSummary{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:.45rem;font-weight:700}
+#erpMetrics{font-size:1.25rem;line-height:1.2}
+#erpDetail,#erpFarCutoff{font-size:1rem}
+#erpMetrics:empty,#erpFarCutoff:empty{display:none}
 :root[data-theme="light"] .erp-strip{background:#edf4e9;color:#253e2b}
 .road-forecast-settings{min-width:0;display:grid;gap:10px;margin:0 0 18px;padding:12px;border:1px solid #566c57}
 .road-forecast-settings label{font-size:14px}
@@ -370,7 +372,8 @@ body:has(.drive-panel:not([hidden])) .exits-card .section-heading{margin:0;paddi
 body:has(.drive-panel:not([hidden])) .exits-card .section-heading h2{font-size:16px;line-height:18px;margin:0}
 body:has(.drive-panel:not([hidden])) .exits-card .section-heading .eyebrow{display:none}
 body:has(.drive-panel:not([hidden])) .exit-list li{padding-block:0}
-@media(max-width:380px){.erp-strip{font-size:12px;padding-inline:6px}}
+@media(max-width:380px){.erp-strip{padding:2px 6px}
+body:has(.drive-panel:not([hidden])) .exits-card .section-heading h2{line-height:16px}}
 
 /* Keep details beside the exits on desktop, and inside their card when exits are hidden. */
 @media(min-width:901px) and (min-height:501px){
