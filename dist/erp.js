@@ -33,7 +33,7 @@ export function rateAt(snapshot, key, vehicle, time) {
   return Number.isInteger(cell?.[2]) && cell[2] >= 0 ? Math.round(cell[2] * factor) : null;
 }
 
-export function quoteWindow(snapshot, key, vehicle, earliest, latest) {
+function inspectWindow(snapshot, key, vehicle, earliest, latest) {
   if (!Number.isFinite(earliest) || !Number.isFinite(latest) || latest < earliest ||
       latest - earliest > HORIZON_SECONDS * 1000) return null;
   const values = [rateAt(snapshot, key, vehicle, earliest)];
@@ -45,13 +45,19 @@ export function quoteWindow(snapshot, key, vehicle, earliest, latest) {
       values.push(cents);
     }
   }
-  if (values.includes(null)) return null;
-  return { min: Math.min(...values), max: Math.max(...values), changes };
+  const hasVerifiedRate = values.some(value => value !== null);
+  const price = values.includes(null) ? null :
+    { min: Math.min(...values), max: Math.max(...values), changes };
+  return { hasVerifiedRate, price };
+}
+
+export function quoteWindow(snapshot, key, vehicle, earliest, latest) {
+  return inspectWindow(snapshot, key, vehicle, earliest, latest)?.price ?? null;
 }
 
 // Follow a unique same-expressway mainline. After an observed ramp turn, only
 // quote a gantry on the confirmed ramp link itself.
-export function nextGantry(tracker, state, gantries, accuracyM, now) {
+function* gantriesAhead(tracker, state, gantries, accuracyM, now) {
   const ramp = tracker.lastRampFix;
   if (state?.acceptedFix && state.gpsStatus === 'fresh' &&
       tracker.rampTransition?.confidence === 'confirmed' && ramp &&
@@ -63,7 +69,7 @@ export function nextGantry(tracker, state, gantries, accuracyM, now) {
       const distanceM = gantry.atM-ramp.match.alongM;
       if (Math.abs(distanceM) <= accuracyM) return null;
       if (distanceM > accuracyM && distanceM <= HORIZON_M)
-        return { gantry, distanceM, exitFirst:false, path:[], ref:gantry.ref };
+        yield { gantry, distanceM, exitFirst:false, path:[], ref:gantry.ref };
     }
     return null;
   }
@@ -93,8 +99,8 @@ export function nextGantry(tracker, state, gantries, accuracyM, now) {
       if (Math.abs(distanceM) <= accuracyM) return null;
       if (distanceM < 0) continue;
       if (distanceM > HORIZON_M || candidates.some(g => g !== gantry && g.atM === gantry.atM)) return null;
-      path.at(-1).end = gantry.atM;
-      return { gantry, distanceM, exitFirst: firstExit < distanceM, path, ref };
+      yield { gantry, distanceM, exitFirst: firstExit < distanceM,
+        path:[...path.slice(0,-1), {...path.at(-1),end:gantry.atM}], ref };
     }
     base += length - entry;
     const next = tracker.successors(road).filter(r => r.ref === ref && tracker.isMainline(r));
@@ -105,6 +111,10 @@ export function nextGantry(tracker, state, gantries, accuracyM, now) {
     road = next[0];
   }
   return null;
+}
+
+export function nextGantry(tracker, state, gantries, accuracyM, now) {
+  return gantriesAhead(tracker, state, gantries, accuracyM, now).next().value ?? null;
 }
 
 // Deliberately conservative with mapped speed zones: all approach segments need
@@ -142,18 +152,31 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
   if (!Number.isFinite(now) || !Number.isFinite(speedKmh) || speedKmh < 10) return null;
   const date = singaporeDay(now).date;
   if (date < snapshot.from || date > snapshot.through) return null;
-  const next = nextGantry(tracker, state, snapshot.gantries, accuracyM, now);
-  if (!next) return null;
-  const etaSeconds = next.distanceM * 3.6 / speedKmh;
-  if (etaSeconds > HORIZON_SECONDS) return null;
-  const close = etaSeconds <= CLOSE_SECONDS;
-  const arrive = now + etaSeconds * 1000;
-  // A current-speed estimate, not a prediction of congestion.
-  const uncertainty = Math.max(5000, (etaSeconds * .15 + accuracyM * 3.6 / speedKmh) * 1000);
-  const rates = time => rateAt(snapshot, next.gantry.rateKey, vehicle, time);
-  const price = quoteWindow(snapshot, next.gantry.rateKey, vehicle, Math.max(now, arrive - uncertainty), arrive + uncertainty);
-  const nextChange = price?.changes[0] ?? quoteWindow(snapshot, next.gantry.rateKey, vehicle, arrive, arrive + 120_000)?.changes[0];
-  const average = close && price && nextChange ? lowerAverage({ now, distanceM: next.distanceM, accuracyM,
-    speedKmh, limitKmh: approachLimit(next.path), cutoff: nextChange, traffic, rateAtArrival: rates }) : null;
-  return { ...next, etaSeconds, close, price, nextChange, average };
+  const skippedGantries = [];
+  let fallback = null;
+  for (const next of gantriesAhead(tracker, state, snapshot.gantries, accuracyM, now)) {
+    const etaSeconds = next.distanceM * 3.6 / speedKmh;
+    if (etaSeconds > HORIZON_SECONDS) break;
+    const close = etaSeconds <= CLOSE_SECONDS;
+    const arrive = now + etaSeconds * 1000;
+    // A current-speed estimate, not a prediction of congestion.
+    const uncertainty = Math.max(5000, (etaSeconds * .15 + accuracyM * 3.6 / speedKmh) * 1000);
+    const window = inspectWindow(snapshot, next.gantry.rateKey, vehicle,
+      Math.max(now, arrive - uncertainty), arrive + uncertainty);
+    const price = window?.price ?? null;
+    const nextChange = price?.changes[0] ?? (price &&
+      quoteWindow(snapshot, next.gantry.rateKey, vehicle, arrive, arrive + 120_000)?.changes[0]);
+    const rates = time => rateAt(snapshot, next.gantry.rateKey, vehicle, time);
+    const average = close && price && nextChange && !skippedGantries.length ?
+      lowerAverage({ now, distanceM: next.distanceM, accuracyM, speedKmh,
+        limitKmh: approachLimit(next.path), cutoff: nextChange, traffic, rateAtArrival: rates }) : null;
+    const result = { ...next, etaSeconds, close, price, nextChange, average,
+      skippedGantries:[...skippedGantries] };
+    if (price) return result;
+    fallback ??= result;
+    // Don't hide a nearer potential charge that has at least one verified rate.
+    if (!window || window.hasVerifiedRate) return result;
+    skippedGantries.push(next.gantry);
+  }
+  return fallback;
 }

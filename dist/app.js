@@ -156,13 +156,19 @@ function renderErp(state,fix) {
     money(price.min)+'–'+money(price.max) : 'Rate not verified';
   const eta = close ? fmtTime(Math.ceil(etaSeconds)) : '~'+Math.ceil(etaSeconds/60)+'m';
   const time = nextChange ? erpTime.format(nextChange.time) : '';
-  ui.erpLabel.textContent = exitFirst?'If you stay on '+quote.ref:quote.ref+' ERP ahead';
+  const skipped = price ? quote.skippedGantries.length : 0;
+  ui.erpLabel.textContent = exitFirst?'If you stay on '+quote.ref:quote.ref+(skipped?' · Next priced ERP':' ERP ahead');
   ui.erpMetrics.textContent = cost+' · '+eta;
   ui.erpFarCutoff.textContent = !close&&time?time+' SGT':'';
-  ui.erpDetail.hidden = !close && !!price;
+  ui.erpDetail.hidden = !close && !!price && !skipped;
   ui.erpDetail.textContent = !price ? 'Gantry '+quote.gantry.id+' · no verified rate for your ETA' : average ? 'Optional '+average+' km/h average · cheaper at '+time :
-    time ? 'At '+time+' SGT '+erpDollars(nextChange.before)+' → '+erpDollars(nextChange.after) :
+    close && time ? 'At '+time+' SGT '+erpDollars(nextChange.before)+' → '+erpDollars(nextChange.after) :
     mode==='demo'?'Simulated · archived rate':'Current-speed estimate';
+  if (skipped) {
+    const unverified = skipped===1?'Gantry '+quote.skippedGantries[0].id+' rate unverified':'Earlier rates unverified';
+    ui.erpDetail.textContent = 'Gantry '+quote.gantry.id+' · '+unverified+
+      (close && time?' · '+time+' SGT':'');
+  }
 }
 
 function render(state, fix) {
