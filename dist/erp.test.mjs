@@ -90,18 +90,23 @@ test('both horizons apply, including equality, and the two-minute layout cutoff 
   assert.equal(get(3000,90,sgt('08:15:00','2027-01-01')),null);
 });
 
-test('80 km/h eligible and 79 rejected on a confirmed 90 approach after rounding', () => {
+test('60 km/h eligible and 59 rejected on a confirmed 90 approach after rounding', () => {
   const path=[{road:road('a')},{road:road('b')}];
   assert.equal(approachLimit(path),90);
   assert.equal(approachLimit([...path,{road:road('c',100,{speedLimit:80})}]),null);
   assert.equal(approachLimit([{road:road('c',100,{speedLimitSource:'inferred'})}]),null);
   const now=sgt('17:53:20'), time=now+100_000, accuracyM=5;
   const options={now, accuracyM, speedKmh:90, limitKmh:90,
-    cutoff:{time,before:400,after:350}, traffic:{reliable:true,observedAt:now-1000,safeMinimumKmh:75},
+    cutoff:{time,before:400,after:350}, traffic:{reliable:true,observedAt:now-1000,safeMinimumKmh:60},
     rateAtArrival:t=>t>=time?350:400};
   const at = kmh => kmh*110_000/3600+accuracyM;
   assert.equal(lowerAverage({...options,distanceM:at(80.5)}),80);
-  assert.equal(lowerAverage({...options,distanceM:at(79.99)}),null);
+  assert.equal(lowerAverage({...options,distanceM:at(79.99)}),79);
+  assert.equal(lowerAverage({...options,distanceM:at(60.5)}),60);
+  assert.equal(lowerAverage({...options,distanceM:at(59.99)}),null);
+  assert.equal(lowerAverage({...options,distanceM:at(60.5),limitKmh:59}),null);
+  assert.equal(lowerAverage({...options,distanceM:at(60.5),
+    traffic:{...options.traffic,safeMinimumKmh:65}}),null);
   assert.equal(lowerAverage({...options,distanceM:at(80.5),traffic:null}),null);
   assert.equal(lowerAverage({...options,distanceM:at(80.5),traffic:{...options.traffic,observedAt:now-30_001}}),null);
   assert.equal(lowerAverage({...options,distanceM:at(80.5),speedKmh:80}),null);

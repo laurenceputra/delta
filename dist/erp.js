@@ -14,6 +14,7 @@ const HORIZON_SECONDS = 15 * 60;
 const HORIZON_M = 10_000;
 const CLOSE_SECONDS = 120;
 const BUFFER_MS = 10_000;
+const MIN_SUGGESTED_AVERAGE_KMH = 60;
 
 function singaporeDay(time) {
   const day = Math.floor((time + SGT_OFFSET) / DAY) * DAY;
@@ -139,7 +140,7 @@ export function lowerAverage({ now, distanceM, accuracyM, speedKmh, limitKmh, cu
       now - traffic.observedAt > 30_000 || !Number.isFinite(traffic.safeMinimumKmh) ||
       traffic.safeMinimumKmh <= 0) return null;
   const average = Math.floor((distanceM - accuracyM) * 3600 / (cutoff.time + BUFFER_MS - now));
-  if (average >= speedKmh || average > limitKmh || average < limitKmh - 10 ||
+  if (average >= speedKmh || average > limitKmh || average < MIN_SUGGESTED_AVERAGE_KMH ||
       average < traffic.safeMinimumKmh) return null;
   const early = now + (distanceM - accuracyM) * 3600 / average;
   const late = now + (distanceM + accuracyM) * 3600 / average;
