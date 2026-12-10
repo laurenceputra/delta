@@ -171,9 +171,9 @@ test('live speed colors override positive pace and stale readings become neutral
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
     for (const theme of ['dark', 'light']) {
-    const colors = theme === 'dark' ? { good: 'rgb(213, 250, 90)', caution: 'rgb(255, 209, 102)',
+    const colors = theme === 'dark' ? { good: 'rgb(238, 242, 234)', caution: 'rgb(255, 209, 102)',
       danger: 'rgb(255, 105, 101)', neutral: 'rgb(155, 173, 159)' } :
-      { good: 'rgb(71, 117, 27)', caution: 'rgb(140, 90, 0)',
+      { good: 'rgb(23, 35, 26)', caution: 'rgb(140, 90, 0)',
         danger: 'rgb(179, 34, 34)', neutral: 'rgb(104, 124, 108)' };
     const page = await browser.newPage({ viewport: { width: 320, height: 568 } });
     await page.addInitScript(() => {

@@ -49,7 +49,7 @@ function inspectWindow(snapshot, key, vehicle, earliest, latest) {
   const hasVerifiedRate = values.some(value => value !== null);
   const price = values.includes(null) ? null :
     { min: Math.min(...values), max: Math.max(...values), changes };
-  return { hasVerifiedRate, price };
+  return { hasVerifiedRate, price, changes };
 }
 
 export function quoteWindow(snapshot, key, vehicle, earliest, latest) {
@@ -130,26 +130,38 @@ export function approachLimit(path) {
   return limits.size === 1 ? [...limits][0] : null;
 }
 
-export function lowerAverage({ now, distanceM, accuracyM, speedKmh, limitKmh, cutoff, traffic, rateAtArrival }) {
+export function lowerAverage({ now, distanceM, accuracyM, speedKmh, limitKmh, cutoff, rateWindow }) {
   if (![now, distanceM, accuracyM, speedKmh, limitKmh].every(Number.isFinite) ||
       accuracyM <= 0 || distanceM <= accuracyM || speedKmh <= 0 || cutoff?.after == null ||
       cutoff?.before == null || cutoff.after >= cutoff.before || cutoff.time <= now ||
-      distanceM * 3600 / speedKmh > CLOSE_SECONDS * 1000 ||
-      now + distanceM * 3600 / speedKmh >= cutoff.time ||
-      !traffic?.reliable || !Number.isFinite(traffic.observedAt) || traffic.observedAt > now ||
-      now - traffic.observedAt > 30_000 || !Number.isFinite(traffic.safeMinimumKmh) ||
-      traffic.safeMinimumKmh <= 0) return null;
+      distanceM * 3.6 / speedKmh > CLOSE_SECONDS) return null;
   const average = Math.floor((distanceM - accuracyM) * 3600 / (cutoff.time + BUFFER_MS - now));
-  if (average >= speedKmh || average > limitKmh || average < MIN_SUGGESTED_AVERAGE_KMH ||
-      average < traffic.safeMinimumKmh) return null;
+  if (average >= speedKmh || average > limitKmh || average < MIN_SUGGESTED_AVERAGE_KMH) return null;
   const early = now + (distanceM - accuracyM) * 3600 / average;
   const late = now + (distanceM + accuracyM) * 3600 / average;
-  if (early < cutoff.time + BUFFER_MS || rateAtArrival(early) !== cutoff.after ||
-      rateAtArrival(late) !== cutoff.after) return null;
+  const quote = rateWindow(early, late);
+  if (early < cutoff.time + BUFFER_MS || quote?.min !== cutoff.after || quote?.max !== cutoff.after) return null;
   return average;
 }
 
-export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh, vehicle, traffic }) {
+export function cutoffGuidance({now,distanceM,accuracyM,speedKmh,limitKmh,cutoff,rateWindow}) {
+  if (!cutoff || !Number.isFinite(limitKmh) || cutoff.time <= now ||
+      distanceM <= accuracyM || distanceM*3.6/speedKmh > CLOSE_SECONDS) return null;
+  if (cutoff.after < cutoff.before) {
+    const average = lowerAverage({now,distanceM,accuracyM,speedKmh,limitKmh,cutoff,rateWindow});
+    return average===null ? null : { kind:'slower', average, lane:average<70 };
+  }
+  if (cutoff.before >= cutoff.after) return null;
+  const duration = cutoff.time-now;
+  // Crossing exactly at the cutoff incurs the new tariff.
+  const optimistic = (distanceM-accuracyM)*3600/duration;
+  const average = Math.floor(optimistic)+1;
+  if (optimistic >= limitKmh) return {kind:'unreachable',average,limitKmh};
+  const conservative = Math.floor((distanceM+accuracyM)*3600/duration)+1;
+  return conservative <= limitKmh ? {kind:'earlier',average:conservative} : null;
+}
+
+export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh, vehicle }) {
   if (!Number.isFinite(now) || !Number.isFinite(speedKmh) || speedKmh < 10) return null;
   const date = singaporeDay(now).date;
   if (date < snapshot.from || date > snapshot.through) return null;
@@ -176,13 +188,19 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
     const arrive = now + etaSeconds * 1000;
     const window = arrival(next);
     const price = window?.price ?? null;
-    const nextChange = price?.changes[0] ?? (price &&
-      quoteWindow(snapshot, next.gantry.rateKey, vehicle, arrive, arrive + 120_000)?.changes[0]);
-    const rates = time => rateAt(snapshot, next.gantry.rateKey, vehicle, time);
-    const average = close && price && nextChange && !skippedGantries.length ?
-      lowerAverage({ now, distanceM: next.distanceM, accuracyM, speedKmh,
-        limitKmh: approachLimit(next.path), cutoff: nextChange, traffic, rateAtArrival: rates }) : null;
-    const result = { ...next, etaSeconds, close, price, nextChange, average,
+    const rateWindow = (earliest,latest) => quoteWindow(snapshot,next.gantry.rateKey,vehicle,earliest,latest);
+    const near = price && inspectWindow(snapshot,next.gantry.rateKey,vehicle,
+      Math.max(now,arrive-120_000),arrive+120_000);
+    const cutoff = price && (window.changes[0] ?? near?.changes
+      .filter(change=>change.before!==null && change.after!==null && change.time>now)
+      .sort((a,b)=>Math.abs(a.time-arrive)-Math.abs(b.time-arrive))[0]);
+    const nextChange = cutoff || undefined;
+    const guidance = close && cutoff && cutoff.time>now && !next.gantry.ramp && !skippedGantries.length &&
+      !(price.min===price.max && ((cutoff.after<cutoff.before && arrive>=cutoff.time) ||
+      (cutoff.before<cutoff.after && arrive<cutoff.time))) ?
+      cutoffGuidance({now,distanceM:next.distanceM,accuracyM,speedKmh,
+        limitKmh:approachLimit(next.path),cutoff,rateWindow}) : null;
+    const result = { ...next, etaSeconds, close, price, nextChange, guidance,
       skippedGantries:[...skippedGantries] };
     if (price) {
       if (skippedGantries.length) {

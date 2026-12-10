@@ -62,3 +62,7 @@ The expressway snapshot has 26 directed mappings across AYE, BKE, CTE, ECP, KPE,
 | 73, ECP eastbound before exit to KPE | The official rate-column label says before the exit, but its pin lands on the mapped ECP-to-KPE link. Do not infer which carriageway from nearest distance. |
 
 Scope is the expressway group of the dated rate table. Cordon gantries labelled next to expressway exits but listed under the CBD or Orchard tables remain part of the later urban expansion. No automated source refresh or speed suggestions were enabled.
+
+## Pace cutoff guidance
+
+Pace presents the nearest relevant verified change alongside the main quote. It uses current GPS speed, remaining directed route distance, the dated tariff, and a single mapped approach limit. It does not consume a traffic feed. A later cheaper rate can show an optional remaining-approach average from 60 km/h, strictly below the current speed, with a ten-second arrival buffer and a fully verified cheaper arrival window. The generic slower-lane cue applies only below 70 km/h and does not identify a lane or vehicle. An earlier rate is out of reach only if even the shortest plausible approach at the mapped limit misses the actual cutoff, without the ten-second buffer. The displayed minimum is explanatory, not an acceleration target. Weak GPS, an uncertain limit, unknown rates, or an unconfirmed ramp suppress threshold guidance. This supersedes the pilot's earlier traffic-feed requirement for Pace. Everyday retains its previous presentation.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Tracker, sampleAt, distanceM } from './engine.js';
-import { approachLimit, forecastErp, lowerAverage, nextGantry, quoteWindow, rateAt } from './erp.js';
+import { approachLimit, cutoffGuidance, forecastErp, lowerAverage, nextGantry, quoteWindow, rateAt } from './erp.js';
 import { ERP_SNAPSHOT as snapshot, LIVE_ERP_ENABLED } from './erp-snapshot.js';
 
 const sgt = (clock, day='2026-12-08') => Date.parse(day+'T'+clock+'+08:00');
@@ -97,20 +97,18 @@ test('60 km/h eligible and 59 rejected on a confirmed 90 approach after rounding
   assert.equal(approachLimit([{road:road('c',100,{speedLimitSource:'inferred'})}]),null);
   const now=sgt('17:53:20'), time=now+100_000, accuracyM=5;
   const options={now, accuracyM, speedKmh:90, limitKmh:90,
-    cutoff:{time,before:400,after:350}, traffic:{reliable:true,observedAt:now-1000,safeMinimumKmh:60},
-    rateAtArrival:t=>t>=time?350:400};
+    cutoff:{time,before:400,after:350},
+    rateWindow:(early,late)=>early>=time?{min:350,max:350}:null};
   const at = kmh => kmh*110_000/3600+accuracyM;
   assert.equal(lowerAverage({...options,distanceM:at(80.5)}),80);
   assert.equal(lowerAverage({...options,distanceM:at(79.99)}),79);
   assert.equal(lowerAverage({...options,distanceM:at(60.5)}),60);
   assert.equal(lowerAverage({...options,distanceM:at(59.99)}),null);
   assert.equal(lowerAverage({...options,distanceM:at(60.5),limitKmh:59}),null);
-  assert.equal(lowerAverage({...options,distanceM:at(60.5),
-    traffic:{...options.traffic,safeMinimumKmh:65}}),null);
-  assert.equal(lowerAverage({...options,distanceM:at(80.5),traffic:null}),null);
-  assert.equal(lowerAverage({...options,distanceM:at(80.5),traffic:{...options.traffic,observedAt:now-30_001}}),null);
+  assert.equal(cutoffGuidance({...options,distanceM:at(69.5)}).lane,true);
+  assert.equal(cutoffGuidance({...options,distanceM:at(70.5)}).lane,false);
   assert.equal(lowerAverage({...options,distanceM:at(80.5),speedKmh:80}),null);
-  assert.equal(lowerAverage({...options,distanceM:at(80.5),rateAtArrival:()=>400}),null);
+  assert.equal(lowerAverage({...options,distanceM:at(80.5),rateWindow:()=>null}),null);
 });
 
 test('all expressway rate columns are represented without treating blank columns as free', () => {
@@ -204,4 +202,23 @@ test('peek uses only an adjacent priced gantry within both spacing limits', () =
   assert.equal(get(2001).peek,undefined);
   assert.equal(get(1900,40).peek,undefined);
   assert.ok(snapshot.gantries.every(g=>g.location?.length));
+});
+
+test('earlier cutoff uses the real boundary and permits no false out-of-reach claim', () => {
+  const now=sgt('08:04:30'), cutoff={time:now+30_000,before:200,after:300};
+  const options={now,cutoff,speedKmh:90,limitKmh:90,accuracyM:10};
+  assert.deepEqual(cutoffGuidance({...options,distanceM:760}),{kind:'unreachable',average:91,limitKmh:90});
+  assert.equal(cutoffGuidance({...options,distanceM:755}),null);
+  assert.deepEqual(cutoffGuidance({...options,distanceM:680}),{kind:'earlier',average:83});
+});
+
+test('forecast offers a buffered later-rate threshold when the current ETA straddles the cutoff', () => {
+  const way=road('cutoff',4000), tracker=graph([way]);
+  const gantry={id:46,roadId:way.id,direction:'N',atM:1390,rateKey:'46,67'};
+  const opts={snapshot:{...snapshot,gantries:[gantry]},tracker,state:state(way.id),
+    accuracyM:5,now:sgt('17:53:55'),speedKmh:77,vehicle:'car'};
+  const result=forecastErp(opts);
+  assert.deepEqual([result.price.min,result.price.max],[350,400]);
+  assert.deepEqual(result.guidance,{kind:'slower',average:66,lane:true});
+  assert.equal(forecastErp({...opts,speedKmh:60}).guidance,null,'current pace already gets cheaper rate');
 });

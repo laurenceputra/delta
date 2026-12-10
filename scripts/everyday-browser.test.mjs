@@ -323,6 +323,12 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
         assert.ok(layout.lastRowBottom<=height,JSON.stringify({width,height,view,layout}));
         assert.ok(Number(layout.speed)>0);
         assert.equal(layout.deltaVisible,view==='pace');
+        if (view==='pace') {
+          assert.match(layout.headline,/CTE southbound/);
+          assert.match(await strip.innerText(),/\$2.00–\$3.00 · in \d+ sec/);
+          assert.match(await strip.innerText(),/\$2.00 before 08:05 SGT/);
+          assert.doesNotMatch(await strip.innerText(),/Then:/,'cutoff text takes priority over the peek');
+        }
         await page.evaluate(() => document.fonts.ready);
         const placement=await page.evaluate(() => {
           const rect = selector => document.querySelector(selector).getBoundingClientRect();
@@ -360,7 +366,7 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       assert.equal(await page.locator('#exitList li').count(),3);
       for (const delta of await page.locator('#exitList .exit-delta').all()) {
         assert.equal(await delta.isVisible(),true,'Pace shows the exit projection after restoring exits');
-        assert.match(await delta.innerText(),/s proj\.$/);
+        assert.match(await delta.innerText(),/s$/);
       }
       await page.locator('#settingsButton').click();
       await page.locator('#erpVehicle').selectOption('motorcycle');

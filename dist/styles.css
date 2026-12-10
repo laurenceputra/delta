@@ -409,3 +409,32 @@ body:has(.drive-panel:not([hidden])) .exits-card .section-heading h2{line-height
   body:has(.erp-strip.has-peek:not([hidden])) .drive-topline{height:39px;margin-bottom:3px}
   .erp-strip.has-peek #erpDetail{line-height:1.13}
 }
+
+/* Pace cockpit. Keep the Everyday presentation and the warning states intact. */
+.pace-exit-columns{display:none}
+:root[data-dashboard-view="pace"] .pace-road-merged .mode-badge:not(.demo){display:none}
+:root[data-dashboard-view="pace"] .pace-road-merged .status-copy{display:flex;flex:1;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:10px}
+:root[data-dashboard-view="pace"] .erp-strip{padding:5px 9px;border-radius:5px}
+:root[data-dashboard-view="pace"] #erpMetrics{order:-1;flex-basis:100%}
+:root[data-dashboard-view="pace"] #erpDetail{white-space:pre-line}
+:root[data-dashboard-view="pace"] .instrument-grid{gap:1px}
+:root[data-dashboard-view="pace"] .speed-card{border-start-end-radius:0;border-end-end-radius:0}
+:root[data-dashboard-view="pace"] .delta-card{border-start-start-radius:0;border-end-start-radius:0}
+:root[data-dashboard-view="pace"][data-theme="light"] :is(#speedValue,.delta-readout,.exit-delta).reading-good{color:#17231a}
+:root[data-dashboard-view="pace"][data-theme="dark"] :is(#speedValue,.delta-readout,.exit-delta).reading-good{color:#eef2ea}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .exits-card .section-heading{
+  position:static;clip-path:none;width:auto;height:auto;display:flex;align-items:baseline;justify-content:space-between;gap:6px;
+}
+:root[data-dashboard-view="pace"] .pace-exit-columns{display:flex;align-items:baseline;gap:12px;font-size:.72rem;white-space:nowrap}
+@media(min-height:501px){
+  :root[data-dashboard-view="pace"] body:has(.pace-road-merged) .drive-topline{display:none}
+}
+@media(max-width:440px){
+  :root[data-dashboard-view="pace"] .erp-strip{padding:3px 6px}
+  :root[data-dashboard-view="pace"] #erpDetail{line-height:1.16;font-size:1rem}
+}
+@media(max-width:380px) and (max-height:650px){
+  :root[data-dashboard-view="pace"] body:has(.pace-road-merged) .topbar{height:48px;min-height:48px;padding-block:2px}
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .pace-road-merged{height:41px;min-height:41px}
+  :root[data-dashboard-view="pace"] body:has(.pace-road-merged) .view-switch{margin-block:1px}
+}
