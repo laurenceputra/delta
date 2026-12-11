@@ -147,13 +147,18 @@ test('Everyday defaults for a new driver; Pace selection persists without resett
       }
       await page.evaluate(() => window.geoError({ code: 2, message: 'Signal unavailable' }));
       const unavailable = await snapshot(page);
-      assert.equal(unavailable.headline, 'GPS unavailable');
-      assert.match(unavailable.support, /PIE · last known/);
+      if (unavailable.view==='pace') {
+        assert.match(unavailable.headline,/^PIE/);
+        assert.match(unavailable.support,/GPS unavailable · last confirmed/);
+      } else {
+        assert.equal(unavailable.headline,'GPS unavailable');
+        assert.match(unavailable.support,/PIE · last known/);
+      }
       if (width < 500) {
         assert.doesNotMatch(unavailable.support, /pace held/i,
           'Everyday GPS warning should use road context rather than Pace jargon');
         await page.locator('#paceViewButton').click();
-        assert.match((await snapshot(page)).support, /pace held/i,
+        assert.match((await snapshot(page)).support, /last confirmed/i,
           'Pace support text updates immediately on switch');
         await page.locator('#everydayViewButton').click();
         assert.doesNotMatch((await snapshot(page)).support, /pace held/i);
@@ -275,6 +280,9 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       assert.equal(await page.locator('#erpStrip').isVisible(),true,'matched live CTE road shows ERP');
       assert.match(await page.locator('#erpStrip').innerText(),/\$[23]/,'matched live fix yields a dated price');
       if (width===412) {
+        await page.locator('#paceViewButton').click();
+        const instrumentY = (await page.locator('#instrumentGrid').boundingBox()).y;
+        await page.locator('#everydayViewButton').click();
         await page.evaluate(async () => {
           const { sampleAt }=await import('./engine.js');
           const { roads }=await (await fetch('./data/roads.json')).json();
@@ -288,6 +296,15 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
         const erp=page.locator('#erpStrip');
         assert.equal(await erp.isVisible(),true);
         assert.equal((await erp.innerText()).trim(),'Checking GPS · estimate paused','weak fix removes price and ETA');
+        await page.locator('#paceViewButton').click();
+        assert.match(await erp.innerText(),/Last confirmed ERP · CTE before Braddell Rd/);
+        assert.match(await erp.innerText(),/Estimate paused/);
+        assert.doesNotMatch(await erp.innerText(),/\$|\d+:\d+|km\/h/);
+        assert.equal(await page.locator('#speedValue').innerText(),'—');
+        assert.equal(await page.locator('#deltaValue').innerText(),'—');
+        assert.equal((await page.locator('#instrumentGrid').boundingBox()).y,instrumentY,'GPS loss leaves the instruments in place');
+        await page.locator('#everydayViewButton').click();
+
         await page.evaluate(() => {
           window.replayCte(170,5,2000);
           window.replayCte(192,5,3000);
@@ -325,8 +342,8 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
         assert.equal(layout.deltaVisible,view==='pace');
         if (view==='pace') {
           assert.match(layout.headline,/CTE southbound/);
-          assert.match(await strip.innerText(),/\$2.00–\$3.00 · in \d+ sec/);
-          assert.match(await strip.innerText(),/\$2.00 before 08:05 SGT/);
+          assert.match(await strip.innerText(),/\$2.00 → \$3.00 · \d\d:\d\d/);
+          assert.match(await strip.innerText(),/Before → from 08:05 SGT/);
           assert.doesNotMatch(await strip.innerText(),/Then:/,'cutoff text takes priority over the peek');
         }
         await page.evaluate(() => document.fonts.ready);
@@ -347,7 +364,7 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       await page.locator('#settingsButton').click();
       await page.locator('#showExitsToggle').uncheck();
       assert.equal(await page.locator('#exitsCard').isVisible(),false);
-      assert.match(await strip.innerText(),/If you stay on CTE/,'earlier exit wording survives hidden exits');
+      assert.match(await strip.innerText(),/if you stay on CTE/i,'earlier exit wording survives hidden exits');
       if (width === 1180) {
         await page.locator('#closeInfoButton').click();
         const bounds = await page.evaluate(() => {
@@ -370,7 +387,7 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       }
       await page.locator('#settingsButton').click();
       await page.locator('#erpVehicle').selectOption('motorcycle');
-      assert.match(await strip.innerText(),/\$1.00–\$1.50/);
+      assert.match(await strip.innerText(),/\$1.00 → \$1.50/);
       await page.locator('#showErpToggle').uncheck();
       await page.locator('#showExitsToggle').check();
       assert.equal(await strip.isVisible(),false);

@@ -417,3 +417,43 @@ body:has(.drive-panel:not([hidden])) .exits-card .section-heading h2{line-height
   :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .pace-road-merged{height:41px;min-height:41px}
   :root[data-dashboard-view="pace"] body:has(.pace-road-merged) .view-switch{margin-block:1px}
 }
+
+/* One Pace surface. The ordinary motion glow is quiet here; warnings remain. */
+:root[data-dashboard-view="pace"][data-theme="light"] body:has(.drive-panel:not([hidden])){background:#f3f6ef}
+:root[data-dashboard-view="pace"] .motion-border[data-level="0"]{opacity:0}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) :is(.erp-strip,.speed-card,.delta-card,.exits-card){
+  background:transparent;border-radius:0;border-color:transparent;box-shadow:none;
+}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) :is(.erp-strip,.instrument-grid,.exits-card){
+  border-top:1px solid #81928270;
+}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .delta-card{border-inline-start-color:#81928270}
+:root[data-dashboard-view="pace"] #erpMetrics{order:0}
+:root[data-dashboard-view="pace"] #erpLabel{flex-basis:100%}
+:root[data-dashboard-view="pace"] .pace-road-merged .status-copy{align-content:center}
+:root[data-dashboard-view="pace"] .pace-road-merged .status-icon{position:absolute;right:7px;transform:scale(.7)}
+:root[data-dashboard-view="pace"] .pace-road-merged:has(.status-icon:not([hidden])) .status-copy{padding-inline-end:28px}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .exit-list{
+  flex:0 1 auto;grid-template-rows:repeat(3,max-content);
+}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .exits-card{
+  --pace-exit-tracks:minmax(0,1fr) 3.35rem 4.45rem;
+}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) :is(.exits-card .section-heading,.exit-list li:not(.empty-exits)){
+  display:grid;grid-template-columns:var(--pace-exit-tracks);column-gap:6px;
+}
+:root[data-dashboard-view="pace"] .pace-exit-columns{display:contents}
+:root[data-dashboard-view="pace"] :is(.pace-exit-columns > span,.exit-distance,.exit-delta){text-align:right;font-variant-numeric:tabular-nums}
+@media(min-width:390px) and (min-height:720px) and (orientation:portrait){
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .erp-strip{min-height:6rem}
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .exit-list{
+    grid-template-rows:repeat(3,minmax(2.5rem,max-content));
+  }
+}
+
+@media(min-height:501px){
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .exit-list li:not(.empty-exits){padding-block:3px;min-height:20px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .exit-list{flex:1;grid-template-rows:repeat(3,minmax(0,1fr))}
+}
