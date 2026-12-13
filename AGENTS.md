@@ -7,3 +7,5 @@ Fetch GitHub `main` first and preserve any newer work. Use a normal, non-force p
 # Delta agent workflow
 
 Use the [Delta workflow skill](.agents/skills/delta-workflow/SKILL.md) by default for Delta implementation tasks under the user's standing instruction, subject to higher-priority instructions. The coordinator follows the skill for dispatch, review, and release handoff within the approved scope.
+
+Follow the [dashboard UX standard](docs/dashboard-ux.md) for user-visible dashboard changes.

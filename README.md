@@ -21,6 +21,8 @@ The Sites deployment remains public; the upload API and analysis tools have sepa
 
 ## Product behaviour
 
+See the [dashboard UX standard](docs/dashboard-ux.md) for layout, display states and CTE demo references.
+
 - Identify mapped public motor roads and ramps using a spatial index, heading and recent fixes. Display GPS speed everywhere; change the visible road after two seconds of reliable evidence while independently retaining timing for recovery.
 - Switch Everyday / Pace on the main screen without restarting the tracker. The device saves the view preference. Fresh installs default to Everyday; identifiable existing installs retain Pace. Both views show critical GPS and overspeed signals; timing and exit projections are shown only in Pace. Upcoming exits require confirmed expressway tracking.
 - Light, Dark and System themes follow a saved device preference. The separately labelled Screen awake control manages wake lock.

@@ -1,0 +1,38 @@
+# Dashboard UX standard
+
+This is a documentation-only standard for Delta’s Everyday and Pace dashboards. Route-aware guidance is deferred.
+
+## Everyday and Pace
+
+- **Everyday** is the speed-first portrait view. Give ground speed and the current limit the strongest emphasis, with upcoming exits below. Keep pace timing and projected delta in Pace.
+- **Pace** uses a single surface with thin dividers. Ground speed and the current limit stay on the left, with session delta on the right. Align the next-exit rows in columns for exit name, distance and projected delta. Projected delta is an estimate at current speed and is shown only when the inputs support it.
+- Keep the session strip above ERP when ERP is shown, and place ERP above the main instruments. In compact portrait Pace layouts with reserved ERP space, keep the instruments in place when a visible quote changes to a GPS pause. The CTE browser test verifies this at 412 × 915. Startup and changes to panel visibility can change the layout.
+- Show up to three upcoming mapped exits on a confirmed expressway, with three visible rows when all three are available and the exits preference is on. Keep GPS and overspeed warnings visible in both views. Posted limits remain authoritative.
+- Save **Show ERP ahead** and **Show upcoming expressway exits** independently on the device. Each setting controls its own panel.
+- When GPS is unavailable, replace live speed and exit projections with dashes where those readings are visible. If road, limit or exit information is retained, identify it as last known. Pace hides retained exit distances during the pause, while Everyday marks displayed retained distances as stale.
+- Keep dashboard content focused on the current drive. Keep Drive details off the dashboard.
+
+## ERP states
+
+| State | Everyday | Pace |
+| --- | --- | --- |
+| Fresh quote with an exit before the gantry | Lead with “If you stay on [expressway]” so the quote is conditional. | Show the gantry name with “if you stay on [expressway]” and show the relevant cutoff when supported. |
+| Weak or missing GPS on a confirmed mainline with ERP enabled | Show “Checking GPS · estimate paused”. | Show the last confirmed gantry name with “Estimate paused” when that name is available for the same mainline and direction. Otherwise show the GPS pause message. |
+| Startup before a confirmed mainline or quote | Keep the ERP strip hidden. | Keep the ERP strip hidden. |
+| Fresh tracking on a confirmed mainline with ERP enabled and no quote | Show “No ERP estimate available”. | Show “No ERP estimate available”. |
+
+Keep the exit-first wording in both views even when the exits panel is hidden. Live prices use a verified, dated Singapore tariff. Dates outside its coverage produce no quote, though the unavailable panel can remain visible on a confirmed mainline.
+
+Everyday uses an approximate minute ETA farther out and shows minute-and-second ETA within two minutes. Keep the farther quote compact, with a separate cutoff time when there is a relevant change. The close quote can add supporting detail beneath the price and ETA. Everyday shows a price range when the verified arrival window spans different rates. Pace uses minute-and-second ETA and can show the prices in chronological order with an arrow and the SGT cutoff when a single verified transition applies.
+
+Omit price and ETA while the estimate is paused or unavailable. Where a fresh forecast has an unverified rate, label it as such. ERP amounts, arrival times and pace projections are estimates. Keep the posted-limit warning visible.
+
+## CTE demo references
+
+The images show both views at the same simulated southbound CTE price transition, with ERP and exits enabled.
+
+| Everyday | Pace |
+| --- | --- |
+| ![Everyday CTE demo with an ERP quote, large ground speed and three exits](dashboard-ux/cte-everyday.png) | ![Pace CTE demo with the ERP cutoff, side-by-side speed and delta, and three aligned exit rows](dashboard-ux/cte-pace.png) |
+
+To reproduce, use the CTE browser test’s local `dist` preview and demo sequence. Use Chromium with a 412 × 915 viewport, light mode, DPR 1 and service workers blocked. Set the Playwright clock to 8 December 2026, 08:03 SGT as in the test. In Settings, choose **Change mode**, then **Explore demo**, select **CTE** in Settings and close the panel. Leave the car vehicle and both panel preferences enabled. Advance the demo clock by 8 seconds and then 20 seconds. Capture each view after selecting it and waiting for fonts, with the **DEMO · SIMULATED** label visible. [CTE browser test](../scripts/everyday-browser.test.mjs)

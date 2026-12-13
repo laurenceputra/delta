@@ -30,3 +30,12 @@ Set `model`, `reasoning_effort`, and `fork_turns: "none"` explicitly in each spa
 Match checks to the risk and affected user flow. Exercise realistic input or state transitions through normal entry points when behavior changes. Run appropriate scoped checks for documentation, and report any acceptance criterion the available checks could not verify.
 
 After review clears, the coordinator verifies the final diff and check results and handles the release handoff. Follow the root `AGENTS.md` deployment instructions when the user authorizes production. For local-only work, report the local result and verification. Commit, push, publish, or deploy only within the user's authorization.
+
+## User-visible dashboard changes
+
+Apply the [dashboard UX standard](../../../docs/dashboard-ux.md) during planning, implementation, and review.
+
+- The planner identifies the affected display states and acceptance criteria.
+- The implementer supplies a focused before-and-after capture or a browser check that exercises the affected states.
+- The reviewer compares Everyday and Pace against the criteria and the standard.
+- When a change intentionally revises the standard, update the documentation and affected reference captures in the same change.
