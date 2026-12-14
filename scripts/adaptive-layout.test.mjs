@@ -70,7 +70,7 @@ function check(g, label) {
   if (!label.includes('stress') && !label.includes('ahead cap')) assert.ok(g.rowNames.every(row =>
     row.glyphBottom <= row.rowBottom + 1 && row.glyphTop >= row.rowTop - 1),
     `${label}: exit name glyph clipped by row ${JSON.stringify(g.rowNames)}`);
-  assert.ok(g.speedInk.bottom <= g.limit.y + 2, `${label}: speed overlaps current limit`);
+  assert.ok(g.speedInk.bottom <= g.limit.y + 2, `${label}: speed bottom ${g.speedInk.bottom} overlaps limit top ${g.limit.y}`);
   assert.ok(g.speedInk.right <= g.speed.right - 1, `${label}: speed glyph clipped`);
   // Range bounds include line-height below the visible numerals; allow that small ink-free tail.
   // Range includes the ink-free line-height tail on the deliberately enlarged
@@ -188,16 +188,21 @@ test('live speed colors override positive pace and stale readings become neutral
     await page.locator('#parkedButton').click();
     await page.locator('#paceViewButton').click();
     await page.waitForFunction(() => window.geoOk);
-    const fix = async (distance, ms, speedKmh) => page.evaluate(async ({ distance, ms, speedKmh }) => {
+    await page.clock.install();
+    await page.evaluate(async () => {
       const { sampleAt } = await import('./engine.js');
       const data = await (await fetch('./data/roads.json')).json();
       const road = data.roads.find(row => row.id === 'osm-way-32877553');
-      window.colorBase ??= Date.now() - 6000;
-      const point = sampleAt(road, distance);
-      window.geoOk({ coords: { latitude: point.latitude, longitude: point.longitude,
-        accuracy: 5, heading: point.heading, speed: speedKmh / 3.6 },
-      timestamp: window.colorBase + ms });
-    }, { distance, ms, speedKmh });
+      window.colorFix = (distance, speedKmh) => {
+        const point = sampleAt(road, distance);
+        window.geoOk({ coords: { latitude: point.latitude, longitude: point.longitude,
+          accuracy: 5, heading: point.heading, speed: speedKmh / 3.6 }, timestamp: Date.now() });
+      };
+    });
+    const fix = async (distance, elapsed, speedKmh) => {
+      await page.clock.runFor(elapsed);
+      await page.evaluate(({ distance,speedKmh }) => window.colorFix(distance,speedKmh), { distance,speedKmh });
+    };
     const tones = () => page.evaluate(() => ({
       speed: [...document.querySelector('#speedValue').classList].filter(x => x.startsWith('reading-')),
       delta: [...document.querySelector('#deltaValue').classList].filter(x => x.startsWith('reading-')),
@@ -216,13 +221,13 @@ test('live speed colors override positive pace and stale readings become neutral
     assert.equal(state.speedColor, colors.good);
     assert.equal(state.deltaColor, colors.good);
     assert.match(state.deltaLabel, /BEHIND REFERENCE/);
-    await fix(40, 5000, 85);
+    await fix(40, 1000, 85);
     state = await tones();
     assert.deepEqual(state.speed, ['reading-caution']);
     assert.deepEqual(state.delta, ['reading-caution']);
     assert.equal(state.speedColor, colors.caution);
     assert.equal(state.deltaColor, colors.caution);
-    await fix(50, 6000, 100);
+    await fix(50, 1000, 100);
     state = await tones();
     assert.deepEqual(state.speed, ['reading-danger']);
     assert.deepEqual(state.delta, ['reading-danger']);
@@ -236,17 +241,7 @@ test('live speed colors override positive pace and stale readings become neutral
     assert.deepEqual(state.delta, ['reading-neutral']);
     assert.equal(state.speedColor, colors.neutral);
     assert.equal(state.deltaColor, colors.neutral);
-    await page.evaluate(async () => {
-      const { sampleAt } = await import('./engine.js');
-      const data = await (await fetch('./data/roads.json')).json();
-      const road = data.roads.find(row => row.id === 'osm-way-32877553');
-      for (let second = 7; second <= 82; second++) {
-        const point = sampleAt(road, second === 7 ? 60 : 70);
-        window.geoOk({ coords: { latitude: point.latitude, longitude: point.longitude,
-          accuracy: 5, heading: point.heading, speed: 79 / 3.6 },
-        timestamp: window.colorBase + second * 1000 });
-      }
-    });
+    for (let second = 7; second <= 82; second++) await fix(second === 7 ? 60 : 70,1000,79);
     state = await tones();
     assert.equal(state.deltaText, '>60');
     assert.deepEqual(state.delta, ['reading-good']);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Tracker, sampleAt, distanceM } from './engine.js';
-import { approachLimit, cutoffGuidance, forecastErp, lowerAverage, nextGantry, quoteWindow, rateAt } from './erp.js';
+import { approachLimit, cutoffGuidance, forecastErp, lowerAverage, nextGantry, pausedErp, quoteWindow, rateAt } from './erp.js';
 import { ERP_SNAPSHOT as snapshot, LIVE_ERP_ENABLED } from './erp-snapshot.js';
 
 const sgt = (clock, day='2026-12-08') => Date.parse(day+'T'+clock+'+08:00');
@@ -221,4 +221,35 @@ test('forecast offers a buffered later-rate threshold when the current ETA strad
   assert.deepEqual([result.price.min,result.price.max],[350,400]);
   assert.deepEqual(result.guidance,{kind:'slower',average:66,lane:true});
   assert.equal(forecastErp({...opts,speedKmh:60}).guidance,null,'current pace already gets cheaper rate');
+});
+
+test('brief GPS pause retains only an unchanged verified tariff for an unpassed directed gantry', () => {
+  const way = road('cte',4000);
+  const tracker = graph([way]);
+  const gantry = { id:35, roadId:way.id, direction:'N', atM:1000, rateKey:'35', location:'Reviewed gantry' };
+  const tariff = { ...snapshot, gantries:[gantry] };
+  const fix = { accuracy:5 };
+  const forecast = now => forecastErp({ snapshot:tariff, tracker, state:state(way.id),
+    accuracyM:fix.accuracy, now, speedKmh:80, vehicle:'car' });
+  const quote = forecast(sgt('08:10:00'));
+  const hold = (candidate, speedKmh=80) => pausedErp(tariff,candidate,fix,speedKmh,'car');
+  assert.deepEqual(hold(quote),{ name:gantry.location, cents:300 });
+  assert.deepEqual(hold({ ...quote, exitFirst:true }),{ name:gantry.location, cents:null });
+  assert.equal(hold({ ...quote, distanceM:280 }),null,'allow for acceleration above the mapped limit');
+  assert.equal(hold({ ...quote, distanceM:340 },210),null,'allow for an already fast approach');
+  assert.equal(hold({ ...quote, skippedGantries:[gantry] }),null);
+  assert.equal(hold({ ...quote, gantry:{...gantry,ramp:true} }),null);
+  assert.equal(hold({ ...quote, path:[{road:{...way,direction:'S'}}] }),null);
+  const first = { ...way, chainId:'cte-north', direction:'E' };
+  const second = { ...way, chainId:'cte-north' };
+  assert.deepEqual(hold({ ...quote, path:[{road:first},{road:second}] }),
+    { name:gantry.location, cents:300 },'a validated directed chain can turn through a different compass heading');
+  assert.equal(hold({ ...quote, path:[{road:first},{road:{...second,chainId:'cte-south'}}] }),null);
+
+
+  const cutoff = sgt('08:05:00');
+  const transition = { ...quote, price:{ min:200,max:200 },
+    arrivalWindow:{ earliest:cutoff-20_000,latest:cutoff-2_000 } };
+  assert.equal(quoteWindow(tariff,'35','car',cutoff-20_000,cutoff-2_000).min,200);
+  assert.equal(hold(transition).cents,null,'the expanded window crosses a tariff change');
 });

@@ -392,7 +392,7 @@ body:has(.drive-panel:not([hidden])) .exits-card .section-heading h2{line-height
 /* Pace cockpit. Keep the Everyday presentation and the warning states intact. */
 .pace-exit-columns{display:none}
 :root[data-dashboard-view="pace"] .pace-road-merged .mode-badge:not(.demo){display:none}
-:root[data-dashboard-view="pace"] .pace-road-merged .status-copy{display:flex;flex:1;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:10px}
+:root[data-dashboard-view="pace"] .pace-road-merged .status-copy{order:-1;align-items:flex-start}
 :root[data-dashboard-view="pace"] .erp-strip{padding:5px 9px;border-radius:5px}
 :root[data-dashboard-view="pace"] #erpMetrics{order:-1;flex-basis:100%}
 :root[data-dashboard-view="pace"] #erpDetail{white-space:pre-line}
@@ -430,7 +430,8 @@ body:has(.drive-panel:not([hidden])) .exits-card .section-heading h2{line-height
 :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .delta-card{border-inline-start-color:#81928270}
 :root[data-dashboard-view="pace"] #erpMetrics{order:0}
 :root[data-dashboard-view="pace"] #erpLabel{flex-basis:100%}
-:root[data-dashboard-view="pace"] .pace-road-merged .status-copy{align-content:center}
+:root[data-dashboard-view="pace"] .pace-road-merged .status-copy :is(strong,.status-detail){max-width:100%}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) :is(.erp-strip,.exits-card){border-inline-start-width:0}
 :root[data-dashboard-view="pace"] .pace-road-merged .status-icon{position:absolute;right:7px;transform:scale(.7)}
 :root[data-dashboard-view="pace"] .pace-road-merged:has(.status-icon:not([hidden])) .status-copy{padding-inline-end:28px}
 :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .exit-list{
@@ -456,4 +457,51 @@ body:has(.drive-panel:not([hidden])) .exits-card .section-heading h2{line-height
 }
 @media(max-height:500px) and (orientation:landscape){
   :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .exit-list{flex:1;grid-template-rows:repeat(3,minmax(0,1fr))}
+}
+
+:root[data-dashboard-view="pace"] {
+  --pace-inset:clamp(8px,3vw,16px);
+  --pace-numeral:clamp(54px,16vw,110px);
+}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) :is(.pace-road-merged,.erp-strip,.exits-card){
+  padding-inline:var(--pace-inset);
+}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) :is(.speed-card,.delta-card){
+  padding-inline:var(--pace-inset);
+  border-inline-end-width:0;
+}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .speed-card{border-inline-start-width:0}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) :is(.speed-card,.delta-card) .card-top{
+  height:2.5em;
+  flex:none;
+}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .speed-readout{
+  align-self:start;
+  flex-direction:row;
+  align-items:baseline;
+  gap:5px;
+}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .speed-readout :is(#speedValue,.speed-unit){align-self:baseline}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) :is(.speed-readout #speedValue,#deltaValue){
+  font-size:var(--pace-numeral);
+  line-height:.95;
+}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) #deltaValue{
+  margin:6px 0 2px;
+}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .speed-card{row-gap:6px}
+:root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .erp-strip.is-unavailable{
+  min-height:0;
+  padding-block:4px;
+}
+@media(max-height:500px) and (orientation:landscape){
+  :root[data-dashboard-view="pace"]{--pace-numeral:clamp(48px,11vh,64px)}
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .speed-card{row-gap:3px}
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) #deltaValue{margin-block-start:3px}
+}
+@media(max-width:380px){
+  :root[data-dashboard-view="pace"]{--pace-numeral:48px}
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) :is(.speed-card,.delta-card) .card-top{height:2.1em}
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .speed-card{row-gap:3px}
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) #deltaValue{margin-block-start:3px}
 }

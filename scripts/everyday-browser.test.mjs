@@ -72,6 +72,7 @@ test('Everyday defaults for a new driver; Pace selection persists without resett
         navigator.geolocation.clearWatch = () => {};
       });
       const page = await context.newPage();
+      await page.clock.install();
       await page.goto(url);
       await page.waitForFunction(() => document.querySelector('#signalText')?.textContent.includes('Ready'));
       assert.equal(await page.locator('#everydayViewButton').getAttribute('aria-pressed'), 'true');
@@ -81,7 +82,7 @@ test('Everyday defaults for a new driver; Pace selection persists without resett
         const { sampleAt } = await import('./engine.js');
         const roads = await (await fetch('./data/roads.json')).json();
         const road = roads.roads.find(row => row.id === 'osm-way-32877553');
-        const base = Date.now() - 3000;
+        const base = Date.now() - 2000;
         for (const [distance, ms] of [[20,0],[70,1000],[120,2000]]) {
           const fix = sampleAt(road, distance);
           window.geoOk({ coords: { latitude: fix.latitude, longitude: fix.longitude,
@@ -114,7 +115,7 @@ test('Everyday defaults for a new driver; Pace selection persists without resett
       assert.equal(pace.projectionVisible, true);
       assert.equal(pace.road, everyday.road);
       assert.equal(pace.speed, everyday.speed);
-      assert.equal(pace.elapsed, everyday.elapsed, 'view switch must preserve session clock');
+      assert.ok(pace.elapsed >= everyday.elapsed, 'view switch must preserve the running session clock');
       assert.equal(pace.delta, everyday.delta, 'view switch must preserve current pace');
       assert.ok(everyday.speedWidth > pace.speedWidth * 1.65,
         'Everyday speed gets the available instrument width');
@@ -138,7 +139,8 @@ test('Everyday defaults for a new driver; Pace selection persists without resett
         assert.match(caution.speedTone, /reading-caution/);
         if (process.env.DELTA_LAYOUT_SCREENSHOTS)
           await page.screenshot({ path: `/tmp/delta-everyday-caution-${width}x${height}.png` });
-        await fastFix(180, 100, 1000);
+        await page.clock.runFor(1000);
+        await fastFix(180, 100, 0);
         const danger = await snapshot(page);
         assert.equal(danger.headline, 'Above limit');
         assert.match(danger.speedTone, /reading-danger/);
@@ -165,7 +167,10 @@ test('Everyday defaults for a new driver; Pace selection persists without resett
       }
       if (width === 390) assert.equal(unavailable.roadHeading, 'LAST KNOWN ROAD');
       assert.equal(unavailable.road, 'PIE', 'GPS loss retains the last identified road');
-      assert.equal(unavailable.speed, '—', 'GPS loss cannot present stale speed as live');
+      assert.ok(Number(unavailable.speed) > 0, 'GPS loss briefly retains a marked last speed');
+      assert.equal(await page.locator('#speedStatus').innerText(),'LAST KNOWN');
+      await page.clock.runFor(5000);
+      assert.equal((await snapshot(page)).speed,'—','expired speed is removed');
       assert.equal(unavailable.limit, '80 KM/H', 'GPS loss retains the known limit');
       assert.match(unavailable.speedTone, /reading-neutral/);
       assert.ok(unavailable.headlineFont >= 20 && unavailable.supportFont >= 14);
@@ -213,7 +218,8 @@ test('connected ECP to KPE transfer keeps numeric current-session Pace through m
     await page.waitForFunction(() => document.querySelector('#signalText')?.textContent.includes('Ready'));
     await page.locator('#parkedButton').click();
     await page.locator('#paceViewButton').click();
-    const readings = await page.evaluate(async () => {
+    await page.clock.install();
+    await page.evaluate(async () => {
       const { sampleAt, roadLengthM } = await import('./engine.js');
       const roads = await (await fetch('./data/roads.json')).json();
       const local = await (await fetch('./data/local-roads.json')).json();
@@ -223,18 +229,22 @@ test('connected ECP to KPE transfer keeps numeric current-session Pace through m
         ['osm-way-32605139', .2], ['osm-way-140562826', .2],
         ['osm-way-528189241', .2], ['osm-way-633601611', .1],
       ];
-      const out = [], base = Date.now() - route.length * 2000;
-      for (const [id, fraction] of route) {
+      window.transferFix = index => {
+        const [id, fraction] = route[index];
         const road = byId.get(id), point = sampleAt(road, roadLengthM(road) * fraction);
         window.geoOk({ coords: { latitude: point.latitude, longitude: point.longitude,
-          accuracy: 5, heading: point.heading, speed: 15 }, timestamp: base + out.length * 2000 });
-        out.push({ id, road: document.querySelector('#roadRef').textContent,
+          accuracy: 5, heading: point.heading, speed: 15 }, timestamp: Date.now() });
+        return { id, road: document.querySelector('#roadRef').textContent,
           delta: document.querySelector('#deltaValue').textContent,
           label: document.querySelector('#deltaLabel').textContent,
-          elapsed: document.querySelector('#elapsedValue').textContent });
-      }
-      return out;
+          elapsed: document.querySelector('#elapsedValue').textContent };
+      };
     });
+    const readings = [];
+    for (let index = 0; index < 6; index++) {
+      if (index) await page.clock.runFor(2000);
+      readings.push(await page.evaluate(index => window.transferFix(index),index));
+    }
     assert.match(readings[1].delta, /^[+−-]?\d/, 'confirmed ECP has a numeric pace');
     for (const ramp of readings.slice(2, 5)) {
       assert.match(ramp.delta, /^[+−-]?\d/, `${ramp.id} must show current Pace, not blank`);
@@ -280,36 +290,53 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       assert.equal(await page.locator('#erpStrip').isVisible(),true,'matched live CTE road shows ERP');
       assert.match(await page.locator('#erpStrip').innerText(),/\$[23]/,'matched live fix yields a dated price');
       if (width===412) {
-        await page.locator('#paceViewButton').click();
+        await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()+500)));
+        await page.evaluate(() => document.getElementById('paceViewButton').click());
         const instrumentY = (await page.locator('#instrumentGrid').boundingBox()).y;
-        await page.locator('#everydayViewButton').click();
+        await page.evaluate(() => document.getElementById('everydayViewButton').click());
         await page.evaluate(async () => {
           const { sampleAt }=await import('./engine.js');
           const { roads }=await (await fetch('./data/roads.json')).json();
           const road=roads.find(r=>r.id==='osm-way-583979026');
-          window.replayCte=(along,accuracy,ms)=>{
+          window.replayCte=(along,accuracy,offset=0)=>{
             const p=sampleAt(road,along);
-            window.geoOk({coords:{...p,accuracy,speed:80/3.6},timestamp:Date.now()+ms});
+            window.geoOk({coords:{...p,accuracy,speed:80/3.6},timestamp:Date.now()+offset});
           };
-          window.replayCte(148,24,1000);
         });
+        await page.clock.runFor(1000);
+        await page.evaluate(() => window.replayCte(148,24));
         const erp=page.locator('#erpStrip');
         assert.equal(await erp.isVisible(),true);
         assert.equal((await erp.innerText()).trim(),'Checking GPS · estimate paused','weak fix removes price and ETA');
-        await page.locator('#paceViewButton').click();
+        assert.equal(await page.locator('#roadHeadingLabel').innerText(),'LAST KNOWN ROAD');
+        assert.equal(await page.locator('#limitHeading').innerText(),'LAST KNOWN LIMIT');
+        await page.evaluate(() => document.getElementById('paceViewButton').click());
         assert.match(await erp.innerText(),/Last confirmed ERP · CTE before Braddell Rd/);
         assert.match(await erp.innerText(),/Estimate paused/);
         assert.doesNotMatch(await erp.innerText(),/\$|\d+:\d+|km\/h/);
-        assert.equal(await page.locator('#speedValue').innerText(),'—');
-        assert.equal(await page.locator('#deltaValue').innerText(),'—');
+        assert.equal(await page.locator('#speedValue').innerText(),'80');
+        assert.equal(await page.locator('#speedStatus').innerText(),'LAST KNOWN');
+        assert.match(await page.locator('#deltaValue').innerText(),/[+−-]?\d/);
+        assert.equal(await page.locator('#deltaLabel').innerText(),'LAST KNOWN');
+        assert.match(await page.locator('#deltaValue').getAttribute('class'),/reading-neutral/);
+        for (const projection of await page.locator('.exit-delta').all())
+          assert.equal(await projection.innerText(),'—');
         assert.equal((await page.locator('#instrumentGrid').boundingBox()).y,instrumentY,'GPS loss leaves the instruments in place');
-        await page.locator('#everydayViewButton').click();
+        await page.evaluate(() => document.getElementById('everydayViewButton').click());
 
-        await page.evaluate(() => {
-          window.replayCte(170,5,2000);
-          window.replayCte(192,5,3000);
-        });
+        await page.clock.runFor(2000);
+        await page.evaluate(() => window.replayCte(192,24));
+        assert.equal(await page.locator('#speedValue').innerText(),'80','repeated weak GPS does not replace the held speed');
+        await page.clock.runFor(5000);
+        await page.evaluate(() => window.replayCte(238,24));
+        assert.equal(await page.locator('#speedValue').innerText(),'—','repeated weak GPS does not extend the hold');
+        assert.doesNotMatch(await erp.innerText(),/\$|Last confirmed ERP/);
+        await page.clock.runFor(1000);
+        await page.evaluate(() => window.replayCte(260,5));
+        await page.clock.runFor(1000);
+        await page.evaluate(() => window.replayCte(282,5));
         assert.match(await erp.innerText(),/\$[23]/,'fresh fixes restore the quote');
+        await page.clock.resume();
       }
       await page.evaluate(() => window.geoError({code:2,message:'No GPS signal'}));
       assert.equal(await page.locator('#erpStrip').isVisible(),true,'confirmed mainline keeps the panel during GPS loss');
@@ -352,11 +379,19 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
           const line = document.querySelector('#erpSummary');
           const detail = document.querySelector('#erpDetail');
           return { below:rect('#erpStrip').top===rect('.session-strip').bottom,
+            insets:['#signalText','#erpLabel','#speedValue','#exitsTitle'].map(selector => rect(selector).left),
+            numeralTops:['#speedValue','#deltaValue'].map(selector => rect(selector).top),
             fontSizes:[getComputedStyle(document.querySelector('#erpMetrics')).fontSize,getComputedStyle(detail).fontSize],
             widthFits:[line,detail].every(el=>el.scrollWidth<=el.clientWidth),
             visibleRows:[...document.querySelectorAll('#exitList li')].map(el=>el.getBoundingClientRect().height) };
         });
         assert.equal(placement.below,true);
+        if (width===412 && view==='pace') {
+          assert.ok(Math.max(...placement.insets)-Math.min(...placement.insets) <= 1,
+            `Pace heading, ERP, speed and exits share a left inset: ${placement.insets}`);
+          assert.ok(Math.abs(placement.numeralTops[0]-placement.numeralTops[1]) <= 1,
+            `Pace numeral baselines align: ${placement.numeralTops}`);
+        }
         assert.deepEqual(placement.fontSizes,['26px','16px']);
         assert.equal(placement.widthFits,true);
         assert.ok(placement.visibleRows.every(h=>h>=16),JSON.stringify({width,height,view,placement}));
@@ -400,6 +435,89 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       assert.equal(await page.locator('#erpVehicle').inputValue(),'motorcycle');
       await page.close();
     }
+  } finally {
+    await browser.close();
+    await new Promise(resolve => http.close(resolve));
+  }
+});
+
+
+test('a silent CTE gap holds a verified ERP amount until five seconds from the source fix', async () => {
+  const { http, url } = await preview();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage({ viewport:{width:412,height:915}, serviceWorkers:'block' });
+    const lastFixTime = Date.parse('2026-12-08T08:35:00+08:00');
+    await page.clock.install({ time:lastFixTime-60_000 });
+    await page.addInitScript(() => {
+      navigator.geolocation.watchPosition = ok => { window.geoOk = ok; return 1; };
+      navigator.geolocation.clearWatch = () => {};
+    });
+    await page.goto(url);
+    await page.waitForFunction(() => document.querySelector('#signalText').textContent.includes('Ready'));
+    await page.locator('#parkedButton').click();
+    await page.locator('#paceViewButton').click();
+    await page.waitForFunction(() => window.geoOk);
+    await page.clock.pauseAt(lastFixTime);
+    await page.evaluate(async () => {
+      const { sampleAt } = await import('./engine.js');
+      const { roads } = await (await fetch('./data/roads.json')).json();
+      const road = roads.find(r => r.id === 'osm-way-37553776');
+      window.cteFix = (distance, offset=0) => window.geoOk({
+        coords:{ ...sampleAt(road,distance), accuracy:5, speed:80/3.6 }, timestamp:Date.now()+offset
+      });
+      for (const [index,distance] of [110,132,154,176].entries()) window.cteFix(distance,(index-3)*1000);
+      window.cteFix(350,20_000);
+      window.cteFix(350,-1000);
+    });
+    const view = () => page.evaluate(() => ({
+      ...Object.fromEntries(['signalSupport','speedValue','speedStatus','deltaValue','deltaLabel',
+        'erpLabel','erpMetrics','erpFarCutoff','erpDetail','roadHeadingLabel','limitHeading'].map(id =>
+        [id,document.getElementById(id).textContent])),
+      projection:document.querySelector('.exit-delta').textContent,
+      instrumentY:document.querySelector('#instrumentGrid').getBoundingClientRect().top,
+      insets:['#signalText','#erpLabel','#speedValue','#exitsTitle'].map(id =>
+        document.querySelector(id).getBoundingClientRect().left),
+      warning:document.querySelector('#speedWarning').classList.contains('is-visible'),
+    }));
+    await page.clock.runFor(1999);
+    const live = await view();
+    assert.equal(live.signalSupport,'GPS live');
+    assert.ok(Math.max(...live.insets)-Math.min(...live.insets) <= 1,
+      `Live Pace heading, ERP, speed and exits share a left inset: ${live.insets}`);
+    assert.match(live.erpMetrics,/\$4(?:\.00)? · \d+:\d+/);
+    assert.match(live.projection,/s$/);
+    await page.clock.runFor(1);
+    const paused = await view();
+    assert.match(paused.signalSupport,/GPS unavailable/);
+    assert.equal(paused.speedValue,live.speedValue);
+    assert.equal(paused.speedStatus,'LAST KNOWN');
+    assert.equal(paused.deltaValue,live.deltaValue);
+    assert.equal(paused.deltaLabel,'LAST KNOWN');
+    assert.equal(paused.roadHeadingLabel,'LAST KNOWN ROAD');
+    assert.equal(paused.limitHeading,'LAST KNOWN LIMIT');
+    assert.equal(paused.projection,'—');
+    assert.equal(paused.warning,false);
+    assert.equal(paused.instrumentY,live.instrumentY);
+    assert.equal(paused.erpMetrics,'$4.00');
+    assert.equal(paused.erpFarCutoff,'');
+    assert.equal(paused.erpDetail,'Last estimate · GPS paused');
+    await page.evaluate(() => document.getElementById('everydayViewButton').click());
+    assert.equal((await view()).erpMetrics,'$4.00','Everyday retains the same eligible price');
+    await page.evaluate(() => document.getElementById('paceViewButton').click());
+    await page.clock.runFor(2999);
+    assert.equal((await view()).erpMetrics,'$4.00');
+    await page.clock.runFor(1);
+    const expired = await view();
+    assert.equal(expired.speedValue,'—');
+    assert.equal(expired.deltaValue,'—');
+    assert.equal(expired.erpMetrics,'');
+    assert.equal(expired.erpLabel,'Checking GPS · estimate paused');
+    await page.evaluate(() => window.cteFix(286));
+    const recovered = await view();
+    assert.equal(recovered.speedValue,'80','valid fixes recover after future and older callbacks');
+    assert.match(recovered.erpMetrics,/\$4(?:\.00)? · \d+:\d+/,'Pace restores a fresh price and ETA');
+    await page.close();
   } finally {
     await browser.close();
     await new Promise(resolve => http.close(resolve));

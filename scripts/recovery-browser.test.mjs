@@ -46,7 +46,7 @@ test('unresolved tunnel recovery shows the current road and a factual new timing
         const c = road('ui-c', [[103.91, 1.35], [103.915, 1.351], [103.92, 1.35]], ['ui-d']);
         const d = road('ui-d', [[103.92, 1.35], [103.93, 1.35]], []);
         const tracker = new Tracker({ roads: [a, b, c, d] });
-        const base = Date.now() - 120000;
+        const base = Date.now() - 112000;
         const fix = (segment, distance, ms) => ({ ...sampleAt(segment, distance), accuracy: 5, speed: 20, timestamp: base + ms });
         tracker.update(fix(a, 50, 0));
         tracker.update(fix(a, 100, 2000));
@@ -56,7 +56,7 @@ test('unresolved tunnel recovery shows the current road and a factual new timing
         tracker.update(fix(d, 600, 106000));
         tracker.update(fix(d, 650, 110000));
         const state = tracker.update(fix(d, 700, 112000));
-        window.__renderRecoveryTest(state, fix(d, 700, 112000));
+        window.__renderRecoveryTest(state, fix(d, 700, 112000), true);
         const r = selector => document.querySelector(selector).getBoundingClientRect();
         return { timingBasis: state.timingBasis, roadId: state.road?.id,
           road: document.querySelector('#roadRef').textContent,

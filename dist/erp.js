@@ -13,6 +13,7 @@ const SGT_OFFSET = 8 * 60 * MINUTE;
 const HORIZON_SECONDS = 15 * 60;
 const HORIZON_M = 10_000;
 const CLOSE_SECONDS = 120;
+export const GPS_HOLD_MS = 5000;
 const BUFFER_MS = 10_000;
 const MIN_SUGGESTED_AVERAGE_KMH = 60;
 
@@ -54,6 +55,28 @@ function inspectWindow(snapshot, key, vehicle, earliest, latest) {
 
 export function quoteWindow(snapshot, key, vehicle, earliest, latest) {
   return inspectWindow(snapshot, key, vehicle, earliest, latest)?.price ?? null;
+}
+
+// Allow for high approach speeds, further acceleration, and position error
+// across the entire hold. The mapped limit is not a bound on actual travel.
+export function pausedErp(snapshot, quote, fix, speedKmh, vehicle) {
+  const seconds = GPS_HOLD_MS / 1000;
+  const reach = fix.accuracy + Math.max(160, speedKmh + 20) / 3.6 * seconds + 0.5 * 5 * seconds ** 2;
+  if (!Number.isFinite(reach) || !quote || quote.gantry.ramp || quote.skippedGantries.length ||
+      !quote.path.length || quote.distanceM <= reach) return null;
+
+  // Forecast paths already prove each forward link. Chain IDs distinguish the
+  // carriageways while allowing a cardinal heading change through a bend.
+  const chainId = quote.path[0].road.chainId;
+  if (quote.path.some(({ road }) => road.ref !== quote.ref || road.tunnel ||
+      (chainId ? road.chainId !== chainId : road.direction !== quote.gantry.direction))) return null;
+
+  const original = quote.price;
+  const interval = quote.arrivalWindow;
+  const rate = !quote.exitFirst && original?.min === original?.max && interval &&
+    quoteWindow(snapshot, quote.gantry.rateKey, vehicle, interval.earliest - GPS_HOLD_MS, interval.latest + GPS_HOLD_MS);
+  return { name: quote.gantry.location || quote.ref + ' ERP',
+    cents: rate && rate.min === rate.max && rate.min === original.min ? rate.min : null };
 }
 
 // Follow a unique same-expressway mainline. After an observed ramp turn, only
@@ -174,8 +197,10 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
     const arrive = now + eta * 1000;
     // A current-speed estimate, not a prediction of congestion.
     const uncertainty = Math.max(5000, (eta * .15 + accuracyM * 3.6 / speedKmh) * 1000);
-    return inspectWindow(snapshot, candidate.gantry.rateKey, vehicle,
-      Math.max(now, arrive - uncertainty), arrive + uncertainty);
+    return { earliest: Math.max(now, arrive - uncertainty), latest: arrive + uncertainty };
+  }
+  function rates(candidate, { earliest, latest }) {
+    return inspectWindow(snapshot, candidate.gantry.rateKey, vehicle, earliest, latest);
   }
   const closePair = (first, second) => !!second &&
     second.distanceM - first.distanceM <= 1500 &&
@@ -186,7 +211,8 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
     if (etaSeconds > HORIZON_SECONDS) break;
     const close = etaSeconds <= CLOSE_SECONDS;
     const arrive = now + etaSeconds * 1000;
-    const window = arrival(next);
+    const arrivalWindow = arrival(next);
+    const window = rates(next, arrivalWindow);
     const price = window?.price ?? null;
     const rateWindow = (earliest,latest) => quoteWindow(snapshot,next.gantry.rateKey,vehicle,earliest,latest);
     const near = price && inspectWindow(snapshot,next.gantry.rateKey,vehicle,
@@ -200,7 +226,7 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
       (cutoff.before<cutoff.after && arrive<cutoff.time))) ?
       cutoffGuidance({now,distanceM:next.distanceM,accuracyM,speedKmh,
         limitKmh:approachLimit(next.path),cutoff,rateWindow}) : null;
-    const result = { ...next, etaSeconds, close, price, nextChange, guidance,
+    const result = { ...next, etaSeconds, close, price, nextChange, guidance, arrivalWindow,
       skippedGantries:[...skippedGantries] };
     if (price) {
       if (skippedGantries.length) {
@@ -209,7 +235,7 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
       } else {
         const following = ahead.next().value;
         if (closePair(next, following)) {
-          const secondPrice = arrival(following)?.price;
+          const secondPrice = rates(following, arrival(following))?.price;
           if (secondPrice) result.peek = { kind:'then', gantry:following.gantry,
             price:secondPrice, exitFirst:following.exitFirst,
             gapSeconds:etaFor(following)-etaSeconds };
