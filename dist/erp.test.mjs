@@ -253,3 +253,44 @@ test('brief GPS pause retains only an unchanged verified tariff for an unpassed 
   assert.equal(quoteWindow(tariff,'35','car',cutoff-20_000,cutoff-2_000).min,200);
   assert.equal(hold(transition).cents,null,'the expanded window crosses a tariff change');
 });
+
+
+test('real CTE northbound forecast continues across the unpriced positioning window at gantry 51', () => {
+  const data = JSON.parse(readFileSync(new URL('./data/roads.json',import.meta.url)));
+  data.localRoads = JSON.parse(readFileSync(new URL('./data/local-roads.json',import.meta.url))).roads;
+  const tracker = new Tracker(data);
+  const approach = tracker.byId.get('osm-way-652553047');
+  const quotes = [];
+  let crossing;
+  for (const [index,along] of [3,20,37,58.41,80].entries()) {
+    const now = sgt('18:03:00') + index * 1000;
+    const current = tracker.update({...sampleAt(approach,along),accuracy:5,speed:80/3.6,timestamp:now});
+    const options = { snapshot, tracker, state:current, accuracyM:5, now, speedKmh:80, vehicle:'car' };
+    quotes.push(forecastErp(options));
+    if (index === 3) crossing = options;
+  }
+  for (const quote of quotes.slice(2)) {
+    assert.equal(quote?.gantry.id,46);
+    assert.equal(quote.price.min,300);
+  }
+  assert.ok(quotes[2].etaSeconds > quotes[3].etaSeconds && quotes[3].etaSeconds > quotes[4].etaSeconds);
+  assert.equal(nextGantry(tracker,crossing.state,snapshot.gantries,5,crossing.now),null);
+  assert.deepEqual(quotes[3].skippedGantries.map(gantry=>gantry.id),[51]);
+  assert.equal(quotes[3].peek,undefined);
+  assert.equal(quotes[3].guidance,null);
+
+  const at = (clock, day) => forecastErp({...crossing,now:sgt(clock,day)});
+  assert.equal(at('17:58:00'),null,'fully priced crossing remains ambiguous');
+  assert.equal(at('18:00:04'),null,'plausible past crossing includes the prior tariff');
+  assert.equal(at('18:03:00','2026-12-12'),null,'a verified zero rate remains a rated crossing');
+  assert.equal(at('18:03:00','2027-01-01'),null,'expired snapshot cannot justify crossing');
+  assert.equal(forecastErp({...crossing,vehicle:'unknown'}),null);
+  assert.equal(forecastErp({...crossing,snapshot:{...snapshot,reviewStatus:'draft'}}),null);
+  assert.equal(forecastErp({...crossing,snapshot:{...snapshot,
+    weekday:{...snapshot.weekday,'46,67':[]}}}),null,'no fallback when the downstream rate is unverified');
+
+  for (const band of [undefined,[],[[0,1440,null]],[[0,1440,'invalid']]]) {
+    assert.equal(forecastErp({...crossing,snapshot:{...snapshot,
+      weekday:{...snapshot.weekday,'51':band}}}),null);
+  }
+});

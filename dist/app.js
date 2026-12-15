@@ -199,26 +199,37 @@ function renderErp(state,fix,heldFix,newDisplayFix) {
     exitFirst?'If you stay on '+quote.ref:name;
   const ordered = pace && price?.changes.length===1 && nextChange;
   ui.erpMetrics.textContent = (ordered ? erpDollars(nextChange.before)+' → '+erpDollars(nextChange.after) : cost)+' · '+eta;
-  ui.erpFarCutoff.textContent = !pace&&!close&&time?time+' SGT':'';
+  const beforeCutoff = price && nextChange && quote.arrivalWindow.latest < nextChange.time;
+  const bufferMs = beforeCutoff && nextChange.after > nextChange.before ?
+    nextChange.time - quote.arrivalWindow.latest : 0;
+  const buffer = bufferMs > 0 ? (bufferMs < 1000 ? '<1s' : Math.floor(bufferMs/1000)+'s') : '';
+  const upwardChange = price && nextChange && nextChange.after > nextChange.before;
+  const upcomingDrop = beforeCutoff && nextChange.after < nextChange.before;
+  const cutoffDetail = buffer ? `Est. ${buffer} to spare · rises ${time} SGT` :
+    upcomingDrop ? `${erpDollars(nextChange.after)} from ${time} SGT` :
+    upwardChange ? `Rises ${time} SGT` : '';
+  ui.erpFarCutoff.textContent = !pace&&!close&&time&&!cutoffDetail?time+' SGT':'';
   const details = [];
-  if (!pace && exitFirst && (!quote.peek || quote.peek.kind==='before') && (close || skipped)) details.push(name);
+  const peek = (cutoffDetail || pace && (ordered || guidance)) && quote.peek?.kind==='then' ? null : quote.peek;
+  if (!pace && !cutoffDetail && exitFirst && (!peek || peek.kind==='before') && (close || skipped)) details.push(name);
   if (!price) details.push('Rate unavailable for your ETA');
-  else if (pace && time) {
+  else if (cutoffDetail) {
+    details.push(pace && upcomingDrop && guidance?.kind==='slower' ?
+      cutoffDetail + ' · ≤'+guidance.average+' km/h avg' : cutoffDetail);
+    if (pace && upcomingDrop && guidance?.kind==='slower' && guidance.lane)
+      details.push('Consider a slower lane if safe and permitted.');
+  } else if (pace && time) {
     const lowerLater = nextChange.after < nextChange.before;
     const cheaper=erpDollars(lowerLater?nextChange.after:nextChange.before);
     const band = ordered ? 'Before → from '+time+' SGT' : cheaper+(lowerLater?' from ':' before ')+time+' SGT';
     if (guidance?.kind==='slower') {
       details.push(band+' · ≤'+guidance.average+' km/h avg');
       if (guidance.lane) details.push('Consider a slower lane if safe and permitted.');
-    } else if (guidance?.kind==='earlier') details.push(band+' · needs ≥'+guidance.average+' km/h avg');
-    else if (guidance?.kind==='unreachable')
-      details.push('Earlier rate out of reach · ~'+guidance.average+' km/h avg needed (limit '+guidance.limitKmh+')');
-    else if (price.min===price.max && price.min===nextChange.after && lowerLater)
+    } else if (price.min===price.max && price.min===nextChange.after && lowerLater)
       details.push('At current pace: '+cheaper);
     else details.push(band);
   }
-  else if (close && time && !quote.peek) details.push('At '+time+' SGT '+erpDollars(nextChange.before)+' → '+erpDollars(nextChange.after));
-  const peek = pace && (ordered || guidance) && quote.peek?.kind==='then' ? null : quote.peek;
+  else if (close && time && !peek) details.push('At '+time+' SGT '+erpDollars(nextChange.before)+' → '+erpDollars(nextChange.after));
   if (peek?.kind==='before') details.push('Before that: '+peek.gantry.location+' · rate unverified');
   else if (peek?.kind==='then') {
     const second = peek.price;
@@ -227,7 +238,7 @@ function renderErp(state,fix,heldFix,newDisplayFix) {
     details.push((peek.exitFirst&&!exitFirst?'Then, if you stay on '+quote.ref+': ':'Then: ')+
       peek.gantry.location+' · '+amount+' · '+when);
   } else if (skipped) details.push('Earlier rates unverified');
-  if (!pace && close && time && quote.peek) details.push(time+' SGT');
+  if (!pace && close && time && peek && !cutoffDetail) details.push(time+' SGT');
   if (close && !details.length) details.push(mode==='demo'?'Simulated · archived rate':'Current-speed estimate');
   ui.erpDetail.hidden = details.length===0;
   ui.erpDetail.textContent = details.join(pace?'\n':' · ');

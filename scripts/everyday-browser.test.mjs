@@ -353,8 +353,7 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       await page.locator('#closeInfoButton').click();
       await page.clock.runFor(8_000);
       assert.equal(await page.locator('#erpStrip').isVisible(),true);
-      assert.match(await page.locator('#erpDetail').innerText(),/Then: CTE after Braddell Rd/);
-      assert.ok(await page.locator('#erpFarCutoff').isVisible(),'far cutoff is readable');
+      assert.match(await page.locator('#erpDetail').innerText(),/rises 08:05 SGT/i);
       await page.clock.runFor(20_000);
       const strip = page.locator('#erpStrip');
       assert.match(await strip.innerText(),/If you stay on CTE\s*\$2.00–\$3.00/);
@@ -370,7 +369,7 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
         if (view==='pace') {
           assert.match(layout.headline,/CTE southbound/);
           assert.match(await strip.innerText(),/\$2.00 → \$3.00 · \d\d:\d\d/);
-          assert.match(await strip.innerText(),/Before → from 08:05 SGT/);
+          assert.match(await strip.innerText(),/Rises 08:05 SGT/);
           assert.doesNotMatch(await strip.innerText(),/Then:/,'cutoff text takes priority over the peek');
         }
         await page.evaluate(() => document.fonts.ready);
@@ -517,6 +516,52 @@ test('a silent CTE gap holds a verified ERP amount until five seconds from the s
     const recovered = await view();
     assert.equal(recovered.speedValue,'80','valid fixes recover after future and older callbacks');
     assert.match(recovered.erpMetrics,/\$4(?:\.00)? · \d+:\d+/,'Pace restores a fresh price and ETA');
+    await page.close();
+  } finally {
+    await browser.close();
+    await new Promise(resolve => http.close(resolve));
+  }
+});
+
+
+test('both views show a conservative cutoff buffer at a far CTE quote', async () => {
+  const { http, url } = await preview();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage({ viewport:{width:390,height:844}, serviceWorkers:'block' });
+    const at = Date.parse('2026-12-08T08:01:30+08:00');
+    await page.clock.install({ time:at-60_000 });
+    await page.addInitScript(() => {
+      navigator.geolocation.watchPosition = ok => { window.geoOk = ok; return 1; };
+      navigator.geolocation.clearWatch = () => {};
+    });
+    await page.goto(url);
+    await page.waitForFunction(() => document.querySelector('#signalText').textContent.includes('Ready'));
+    await page.locator('#parkedButton').click();
+    await page.waitForFunction(() => window.geoOk);
+    await page.clock.pauseAt(at);
+    await page.evaluate(async () => {
+      const { sampleAt } = await import('./engine.js');
+      const { roads } = await (await fetch('./data/roads.json')).json();
+      const road = roads.find(row => row.id === 'osm-way-583979026');
+      window.bufferFix = (along,accuracy,offset=0) => window.geoOk({
+        coords:{ ...sampleAt(road,along), accuracy,speed:80/3.6 }, timestamp:Date.now()+offset
+      });
+      for (const [index,along] of [60,82,104,126].entries()) window.bufferFix(along,5,(index-3)*1000);
+    });
+    const strip = page.locator('#erpStrip');
+    assert.match(await strip.innerText(),/If you stay on CTE/);
+    assert.match(await strip.innerText(),/\$2 · ~3m/);
+    assert.match(await strip.innerText(),/Est. 36s to spare · rises 08:05 SGT/);
+    await page.evaluate(() => document.getElementById('paceViewButton').click());
+    assert.match(await strip.innerText(),/\$2 · 02:31/);
+    assert.match(await strip.innerText(),/Est. 36s to spare · rises 08:05 SGT/);
+    assert.doesNotMatch(await strip.innerText(),/Then:|km\/h/);
+    assert.equal((await snapshot(page)).rows,3);
+    await page.clock.runFor(1000);
+    await page.evaluate(() => window.bufferFix(148,24));
+    assert.match(await strip.innerText(),/paused/i);
+    assert.doesNotMatch(await strip.innerText(),/to spare|SGT|\d+:\d+|km\/h/);
     await page.close();
   } finally {
     await browser.close();

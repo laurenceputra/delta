@@ -81,7 +81,7 @@ export function pausedErp(snapshot, quote, fix, speedKmh, vehicle) {
 
 // Follow a unique same-expressway mainline. After an observed ramp turn, only
 // quote a gantry on the confirmed ramp link itself.
-function* gantriesAhead(tracker, state, gantries, accuracyM, now) {
+function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertainCrossing = false) {
   const ramp = tracker.lastRampFix;
   if (state?.acceptedFix && state.gpsStatus === 'fresh' &&
       tracker.rampTransition?.confidence === 'confirmed' && ramp &&
@@ -120,7 +120,12 @@ function* gantriesAhead(tracker, state, gantries, accuracyM, now) {
     for (const gantry of candidates) {
       const distanceM = base + gantry.atM - entry;
       // A gantry inside position uncertainty might already have been crossed.
-      if (Math.abs(distanceM) <= accuracyM) return null;
+      if (Math.abs(distanceM) <= accuracyM) {
+        const overlaps = candidates.filter(candidate => Math.abs(base + candidate.atM - entry) <= accuracyM);
+        if (!allowUncertainCrossing || overlaps.length !== 1) return null;
+        yield { gantry, distanceM, uncertainCrossing:true };
+        continue;
+      }
       if (distanceM < 0) continue;
       if (distanceM > HORIZON_M || candidates.some(g => g !== gantry && g.atM === gantry.atM)) return null;
       yield { gantry, distanceM, exitFirst: firstExit < distanceM,
@@ -184,13 +189,41 @@ export function cutoffGuidance({now,distanceM,accuracyM,speedKmh,limitKmh,cutoff
   return conservative <= limitKmh ? {kind:'earlier',average:conservative} : null;
 }
 
+function canSkipUncertainCrossing(snapshot, {gantry,distanceM}, vehicle, accuracyM, now, speedKmh) {
+  const key = gantry.rateKey;
+  if (snapshot.reviewStatus !== 'approved' || !Object.hasOwn(VEHICLE_CLASSES,vehicle) ||
+      typeof key !== 'string' || !key || !Object.hasOwn(snapshot.weekday,key) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(snapshot.from) || !/^\d{4}-\d{2}-\d{2}$/.test(snapshot.through) ||
+      !Array.isArray(snapshot.holidays) || !Array.isArray(snapshot.shortEves)) return false;
+  const bands = snapshot.weekday[key];
+  if (!Array.isArray(bands) || !bands.length) return false;
+  let previousEnd = 0;
+  let hasPricedBand = false;
+  for (const band of bands) {
+    if (!Array.isArray(band) || band.length !== 3) return false;
+    const [from,to,cents] = band;
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < previousEnd || to <= from || to > 1440 ||
+        (cents !== null && (!Number.isInteger(cents) || cents < 0))) return false;
+    previousEnd = to;
+    hasPricedBand ||= cents !== null;
+  }
+  if (!hasPricedBand) return false;
+  const center = now + distanceM * 3600 / speedKmh;
+  const uncertainty = Math.max(5000,(Math.abs(distanceM)*.15 + accuracyM) * 3600 / speedKmh);
+  const earliest = center - uncertainty;
+  const latest = center + uncertainty;
+  return singaporeDay(earliest).date >= snapshot.from && singaporeDay(latest).date <= snapshot.through &&
+    inspectWindow(snapshot,key,vehicle,earliest,latest)?.hasVerifiedRate === false;
+}
+
 export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh, vehicle }) {
   if (!Number.isFinite(now) || !Number.isFinite(speedKmh) || speedKmh < 10) return null;
   const date = singaporeDay(now).date;
   if (date < snapshot.from || date > snapshot.through) return null;
   const skippedGantries = [];
   let fallback = null;
-  const ahead = gantriesAhead(tracker, state, snapshot.gantries, accuracyM, now);
+  const ahead = gantriesAhead(tracker, state, snapshot.gantries, accuracyM, now,true);
+  let skippedUncertainCrossing = false;
   const etaFor = candidate => candidate.distanceM * 3.6 / speedKmh;
   function arrival(candidate) {
     const eta = etaFor(candidate);
@@ -207,6 +240,12 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
     etaFor(second) - etaFor(first) <= CLOSE_SECONDS &&
     etaFor(second) <= HORIZON_SECONDS;
   for (const next of ahead) {
+    if (next.uncertainCrossing) {
+      if (skippedUncertainCrossing || !canSkipUncertainCrossing(snapshot,next,vehicle,accuracyM,now,speedKmh)) return null;
+      skippedUncertainCrossing = true;
+      skippedGantries.push(next.gantry);
+      continue;
+    }
     const etaSeconds = next.distanceM * 3.6 / speedKmh;
     if (etaSeconds > HORIZON_SECONDS) break;
     const close = etaSeconds <= CLOSE_SECONDS;
@@ -230,11 +269,11 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
       skippedGantries:[...skippedGantries] };
     if (price) {
       if (skippedGantries.length) {
-        if (skippedGantries.length === 1 && closePair(fallback, next))
+        if (!skippedUncertainCrossing && skippedGantries.length === 1 && closePair(fallback, next))
           result.peek = { kind:'before', gantry:fallback.gantry };
       } else {
         const following = ahead.next().value;
-        if (closePair(next, following)) {
+        if (following && !following.uncertainCrossing && closePair(next, following)) {
           const secondPrice = rates(following, arrival(following))?.price;
           if (secondPrice) result.peek = { kind:'then', gantry:following.gantry,
             price:secondPrice, exitFirst:following.exitFirst,
@@ -245,8 +284,8 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
     }
     fallback ??= result;
     // Don't hide a nearer potential charge that has at least one verified rate.
-    if (!window || window.hasVerifiedRate) return result;
+    if (!window || window.hasVerifiedRate) return skippedUncertainCrossing ? null : result;
     skippedGantries.push(next.gantry);
   }
-  return fallback;
+  return skippedUncertainCrossing ? null : fallback;
 }
