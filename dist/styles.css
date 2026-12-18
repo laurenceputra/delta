@@ -710,3 +710,35 @@ body:has(.setup-panel:not([hidden])) #driveView > :is(.session-strip,.view-switc
 .delta-sheet h2{margin-top:0}
 .delta-sheet p:empty{display:none}
 .delta-sheet :is(.primary-button,.secondary-button){justify-content:center;min-height:44px}
+
+.journey-tabs,.journey-days{display:flex;gap:8px;flex-wrap:wrap}
+.journey-tabs{margin:10px 0}
+.journey-tabs .lookup-action{flex:1;margin-top:0}
+.journey-days{margin-bottom:12px}
+.journey-card,.journey-timeline-row,.journey-order-row,.journey-choice{
+  padding:10px 12px;display:flex;align-items:center;gap:9px;
+}
+.journey-card{
+  display:block;margin-top:8px;background:var(--lookup-card);border-radius:12px;
+}
+.journey-card > div:first-child,.journey-order-row,.gantry-row,.journey-timeline-row{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.journey-card small,.journey-timeline-row small,.gantry-row-price small{display:block}
+.gantry-row .lookup-result{width:auto;flex:1;min-width:0}
+.gantry-row-price{text-align:right;white-space:nowrap}
+.gantry-row .lookup-star{flex:none}
+.lookup-list details summary{padding:13px;min-height:44px;cursor:pointer;font-weight:700}
+.lookup-list details h3{margin:4px 10px;text-transform:capitalize}
+.journey-step{font-weight:700}
+.erp-lookup progress{height:8px;width:100%;accent-color:#638234}
+.journey-fields{display:grid;gap:10px}
+.journey-primary{margin-top:13px;min-height:44px;justify-content:center}
+.journey-choice{min-height:44px;cursor:pointer}
+.journey-choice input{accent-color:#527a39}
+.journey-order-row .lookup-action,.journey-timeline-row .lookup-action{margin:0}
+.journey-stepper{display:flex;justify-content:space-between;align-items:center;margin:28px 0}
+.journey-stepper strong{font-size:2rem}
+.journey-stepper button{border-radius:50%;font-size:1.25rem}
+.journey-sheet .lookup-field{margin-block:18px}
+.journey-sheet input[type=time]{font-size:2rem;text-align:center}

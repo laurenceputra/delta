@@ -1,5 +1,7 @@
 import { rateAt, VEHICLE_CLASSES } from './erp.js';
 import { ERP_SNAPSHOT } from './erp-snapshot.js';
+import { describeGantries, estimateInterval, journeyAlternatives, journeyOffsets, loadJourneys, quoteJourney,
+  routeJourney, sgtParts, sgtTime, storeJourneys } from './erp-journeys.js';
 
 const MINUTE = 60_000;
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -7,6 +9,7 @@ const DIRECTIONS = { N:'northbound', S:'southbound', E:'eastbound', W:'westbound
 const VEHICLES = { car:'Passenger car', motorcycle:'Motorcycle', heavy:'Heavy vehicle', veryHeavy:'Very heavy vehicle' };
 const amount = cents => cents == null ? 'Unavailable' : '$' + (cents / 100).toFixed(2);
 const pad = number => String(number).padStart(2,'0');
+const briefTime = time => time.endsWith(':00') && time.length===8 ? time.slice(0,5) : time;
 const clock = minute => pad(Math.floor(minute / 60)) + ':' + pad(minute % 60);
 const timeAt = (date,time) => /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time) ?
   Date.parse(date + 'T' + time + ':00+08:00') : NaN;
@@ -79,18 +82,15 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
   let access=false, canConfirm=false, crossings=new Map(), excluded=new Set(), scheduleKey='';
   let dateInput, timeInput, quoteCard, schedule, compareBody, updateResults;
   let catalogSource, catalog=[];
+  let listTab='journeys', journeys=loadJourneys(), draft, editorStep, editorSavedOnly=false, editorQuery='', comparison;
+  const expanded=new Set();
 
   function gantries() {
     const data = getRoads();
     if (data === catalogSource && catalog.length) return catalog;
     catalogSource = data;
-    const byRoad = new Map((data?.roads ?? []).map(road => [road.id,road]));
-    const byChain = new Map((data?.chains ?? []).map(chain => [chain.id,chain]));
-    catalog = ERP_SNAPSHOT.reviewStatus === 'approved' ? ERP_SNAPSHOT.gantries.map(gantry => {
-      const road = byRoad.get(gantry.roadId);
-      const ref = gantry.ref || road?.ref || '';
-      const direction = DIRECTIONS[byChain.get(road?.chainId)?.travelDirection || road?.travelDirection] || '';
-      const subtitle = [ref,direction || (gantry.ramp ? 'ramp' : '')].filter(Boolean).join(' ');
+    catalog = ERP_SNAPSHOT.reviewStatus==='approved' ? describeGantries(ERP_SNAPSHOT.gantries,data).map(gantry=>{
+      const subtitle=[gantry.ref,DIRECTIONS[gantry.travelDirection] || (gantry.ramp?'ramp':'')].filter(Boolean).join(' ');
       return {...gantry,subtitle};
     }) : [];
     return catalog;
@@ -142,14 +142,26 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
     search.value=query;
     search.placeholder='Search gantry, expressway or direction';
     updateResults = () => {
-      const results=filtered();
-      list.replaceChildren(...results.map(gantry => {
-        const row=button(null,() => open('detail',gantry),'lookup-result');
-        const name=el('span');
-        name.append(el('strong',gantry.location),el('small',gantry.subtitle));
-        row.append(name,el('span',saved.has(gantry.id)?'★':'›','lookup-symbol'));
-        return row;
-      }));
+      const results=filtered().sort((a,b)=>a.ref.localeCompare(b.ref) ||
+        Number(!!a.ramp)-Number(!!b.ramp) || a.travelDirection.localeCompare(b.travelDirection) ||
+        (a.routeMetres??Infinity)-(b.routeMetres??Infinity) || a.location.localeCompare(b.location));
+      const expressways=Map.groupBy(results,gantry=>gantry.ref || 'Other roads');
+      const sections=[];
+      for (const [ref,entries] of expressways) {
+        const section=el('details');
+        section.open=expanded.has(ref) || !!query.trim();
+        section.addEventListener('toggle',()=>{
+          if (query.trim()) return;
+          if (section.open) expanded.add(ref); else expanded.delete(ref);
+        });
+        section.append(el('summary',ref));
+        for (const [direction,group] of Map.groupBy(entries,g=>g.ramp?'Ramps':DIRECTIONS[g.travelDirection] || 'Other approaches')) {
+          section.append(el('h3',direction));
+          section.append(...group.map(gantry=>describedRow(gantry)));
+        }
+        sections.push(section);
+      }
+      list.replaceChildren(...sections);
       if (!results.length) list.append(el('p','No gantries match your search.','lookup-empty'));
     };
     search.addEventListener('input',() => {query=search.value;updateResults();});
@@ -298,6 +310,374 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
     }
     return list;
   }
+  function selectControl(options,value,onChange) {
+    const select=el('select');
+    for (const [id,title] of options) {
+      const option=el('option',title);
+      option.value=id;
+      select.append(option);
+    }
+    select.value=value;
+    select.addEventListener('change',()=>onChange(select.value));
+    return select;
+  }
+  function saveStar(gantry) {
+    const star=button('',()=>{
+      if (saved.has(gantry.id)) saved.delete(gantry.id); else saved.add(gantry.id);
+      try { localStorage.setItem('delta-erp-saved',JSON.stringify([...saved])); } catch {}
+      if (screen==='list') refresh();
+      else update();
+    },'lookup-star');
+    const update=()=>{
+      const active=saved.has(gantry.id);
+      star.textContent=active?'★':'☆';
+      star.setAttribute('aria-label',(active?'Unsave gantry ':'Save gantry ')+gantry.location);
+      star.setAttribute('aria-pressed',String(active));
+    };
+    update();
+    return star;
+  }
+  function describedRow(gantry,includeRate=false) {
+    const row=el('div',null,'gantry-row');
+    const name=el('span');
+    name.append(el('strong',gantry.location),el('small',gantry.subtitle));
+    const detail=button(null,()=>open('detail',gantry),'lookup-result');
+    detail.append(name);
+    if (includeRate) {
+      const rates=ratesForDay(gantry,vehicle,selection.date);
+      const timestamp=timeAt(selection.date,selection.time);
+      const minute=(timestamp-timeAt(selection.date,'00:00'))/60_000;
+      const band=rates.find(rate=>rate.from<=minute && minute<rate.to);
+      const rate=el('span',null,'gantry-row-price');
+      rate.append(el('strong',amount(rateAt(ERP_SNAPSHOT,gantry.rateKey,vehicle,timestamp))));
+      const next=verifiedTransition(gantry,vehicle,timestamp,band,selection.date,rates);
+      if (next) rate.append(el('small',amount(next.cents)+' from '+next.time));
+      detail.append(rate);
+    }
+    row.append(detail,saveStar(gantry));
+    return row;
+  }
+  function drawMyJourneys() {
+    const home=el('div');
+    root.append(timingControls(true),button('Create journey',()=>startEditor(),'lookup-action'));
+    root.append(home);
+    updateResults=()=>{
+      home.replaceChildren(el('h2','Saved journeys'));
+      for (const journey of journeys) {
+        const start=sgtTime(selection.date,journey.time);
+        const quote=quoteJourney(ERP_SNAPSHOT,gantries(),journey,start);
+        const alternatives=journeyAlternatives(ERP_SNAPSHOT,gantries(),journey,start);
+        const card=el('article',null,'journey-card');
+        const detail=el('div');
+        detail.append(el('strong',journey.name),el('small',
+          VEHICLES[journey.vehicle]+' · '+journey.time+' SGT'+repeatLabel(journey.days)));
+        const summary=el('div');
+        summary.append(detail,el('strong',amount(quote.total)));
+        card.append(summary);
+        const next=alternatives.find(option=>option.time>start && option.saving>0);
+        if (next && quote.total!=null) card.append(el('small',amount(quote.total-next.total)+
+          ' less from '+briefTime(sgtParts(next.time).time)+' SGT'));
+        const actions=el('div',null,'lookup-actions');
+        actions.append(button('Compare',()=>openJourney(journey),'lookup-action'),
+          button('Edit',()=>startEditor(journey),'lookup-action'));
+        card.append(actions);
+        home.append(card);
+      }
+      if (!journeys.length) home.append(el('p','Save a journey to check its ERP total.'));
+      home.append(el('h2','Saved gantries'));
+      const favourites=gantries().filter(gantry=>saved.has(gantry.id));
+      if (!favourites.length) home.append(el('p','Star gantries to see their rates here.'));
+      else {
+        const list=el('div',null,'lookup-list');
+        list.append(...favourites.map(gantry=>describedRow(gantry,true)));
+        home.append(list);
+        const route=routeJourney(favourites);
+        if (route.automatic && favourites.length>=2)
+          home.append(button('Create journey from saved gantries',()=>startEditor(null,route.gantries.map(g=>g.id)),'lookup-action'));
+        home.append(button('Compare saved gantries',()=>open('compare'),'lookup-action'));
+      }
+      drawRecent(home);
+    };
+  }
+  const weekdays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  function repeatLabel(days) {
+    return days?.length ? ' · '+days.map(day=>weekdays[day]).join(', ') : '';
+  }
+  function startEditor(journey=null, ids=[], timing=null) {
+    draft=journey ? structuredClone(journey) : {
+      id:null,name:'',vehicle,mode:'departure',time:selection.time,days:[],
+      gantries:[],firstSeconds:null,intervals:[],
+    };
+    editorStep=1;
+    editorSavedOnly=false;
+    editorQuery='';
+    if (!journey) setDraftGantries(ids);
+    if (timing) Object.assign(draft,timing);
+    open('editor');
+  }
+  function findJourneyGantry(id) {
+    return gantries().find(gantry=>gantry.id===id) ?? {
+      id,location:'Unavailable gantry '+id,subtitle:'',missing:true,
+    };
+  }
+  function setDraftGantries(ids, reorder=true) {
+    const entries=ids.map(findJourneyGantry);
+    const oldIntervals=new Map(draft.gantries.slice(1).map((id,index)=>
+      [draft.gantries[index]+':'+id,draft.intervals[index]]));
+    const sorted=reorder ? routeJourney(entries).gantries : entries;
+    draft.gantries=sorted.map(g=>g.id);
+    draft.intervals=sorted.slice(1).map((g,index)=>
+      oldIntervals.get(sorted[index].id+':'+g.id) ?? estimateInterval(sorted[index],g));
+  }
+  function editorProgress(title) {
+    root.append(el('p','Step '+editorStep+' of 3','journey-step'));
+    const progress=el('progress');
+    progress.max=3;
+    progress.value=editorStep;
+    progress.setAttribute('aria-label','Journey editor progress');
+    root.append(progress,el('h2',title));
+  }
+  function drawEditor() {
+    if (editorStep===1) {
+      editorProgress('Journey details');
+      const name=input('text',draft.name,value=>{draft.name=value.trim();});
+      name.maxLength=64;
+      const controls=el('div',null,'journey-fields');
+      controls.append(field('Journey name',name),field('Vehicle',selectControl(Object.entries(VEHICLES),draft.vehicle,value=>{draft.vehicle=value;})),
+        field('Time is based on',selectControl([['departure','Departure'],['first','First gantry crossing']],draft.mode,value=>{draft.mode=value;})));
+      const repeat=el('div',null,'journey-days');
+      weekdays.forEach((day,index)=>{
+        const choice=button(day,()=>{
+          draft.days=draft.days.includes(index)?draft.days.filter(value=>value!==index):[...draft.days,index].sort();
+          choice.setAttribute('aria-pressed',String(draft.days.includes(index)));
+        },'lookup-action');
+        choice.setAttribute('aria-pressed',String(draft.days.includes(index)));
+        repeat.append(choice);
+      });
+      const message=el('p');
+      message.setAttribute('role','status');
+      root.append(controls,el('h3','Repeat days'),repeat,message,button('Continue',()=>{
+        draft.name=name.value.trim();
+        if (!draft.name) { message.textContent='Enter a journey name.';name.focus();return; }
+        editorStep=2;render();root.scrollTop=0;
+      },'primary-button journey-primary'));
+      if (draft.id) root.append(button('Delete journey',()=>{
+        if (!window.confirm('Delete this saved journey?')) return;
+        if (storeJourneys(journeys.filter(journey=>journey.id!==draft.id))) {
+          journeys=journeys.filter(journey=>journey.id!==draft.id);
+          open('list');
+        } else message.textContent='This device could not delete the journey.';
+      },'lookup-action'));
+      return;
+    }
+    if (editorStep===2) {
+      editorProgress('Choose gantries');
+      const search=el('input');
+      search.type='search';
+      search.value=editorQuery;
+      const selectedList=el('div',null,'journey-fields');
+      const choices=el('div',null,'lookup-list');
+      const message=el('p');
+      message.setAttribute('role','status');
+      const next=button('Continue',()=>{editorStep=3;render();root.scrollTop=0;},'primary-button journey-primary');
+      const refill=()=>{
+        const selectedGantries=draft.gantries.map(findJourneyGantry);
+        const route=routeJourney(selectedGantries);
+        const hasMissing=selectedGantries.some(gantry=>gantry.missing);
+        message.textContent=hasMissing?'Remove or replace unavailable gantries.':
+          route.incompatible?'Opposite directions on the same expressway are incompatible.':
+          selectedGantries.length>1 && !route.automatic?'Check the order of the selected gantries.':'';
+        next.disabled=!selectedGantries.length || route.incompatible || hasMissing;
+        selectedList.replaceChildren(...selectedGantries.map((gantry,index)=>{
+          const row=el('div',null,'journey-order-row');
+          row.append(el('strong',(index+1)+'. '+gantry.location));
+          if (gantry.missing) row.append(button('Remove',()=>{
+            setDraftGantries(draft.gantries.filter(id=>id!==gantry.id));refill();
+          },'lookup-action'));
+          if (!route.automatic && index>0) {
+            const up=button('↑',()=>{
+              const ids=[...draft.gantries];
+              [ids[index-1],ids[index]]=[ids[index],ids[index-1]];
+              setDraftGantries(ids,false);refill();
+            },'lookup-action');
+            up.setAttribute('aria-label','Move '+gantry.location+' earlier');
+            row.append(up);
+          }
+          return row;
+        }));
+        const terms=editorQuery.toLowerCase().trim().split(/\s+/);
+        const matches=gantries().filter(g=>(!editorSavedOnly || saved.has(g.id)) &&
+          terms.every(term=>(g.location+' '+g.subtitle).toLowerCase().includes(term)));
+        choices.replaceChildren(...matches.map(gantry=>{
+          const label=el('label',null,'journey-choice');
+          const checkbox=el('input');
+          checkbox.type='checkbox';
+          checkbox.checked=draft.gantries.includes(gantry.id);
+          checkbox.addEventListener('change',()=>{
+            setDraftGantries(checkbox.checked?[...draft.gantries,gantry.id]:draft.gantries.filter(id=>id!==gantry.id));
+            refill();
+            choices.querySelector('[data-gantry="'+gantry.id+'"]')?.focus();
+          });
+          checkbox.dataset.gantry=gantry.id;
+          label.append(checkbox,el('span',gantry.location+' · '+gantry.subtitle));
+          return label;
+        }));
+        if (!matches.length) choices.append(el('p','No matching gantries.','lookup-empty'));
+      };
+      search.addEventListener('input',()=>{editorQuery=search.value;refill();});
+      const toggle=button('Saved only',()=>{
+        editorSavedOnly=!editorSavedOnly;
+        toggle.setAttribute('aria-pressed',String(editorSavedOnly));refill();
+      },'lookup-action');
+      toggle.setAttribute('aria-pressed',String(editorSavedOnly));
+      root.append(selectedList,message,field('Find gantries',search),toggle,choices,next);
+      refill();
+      return;
+    }
+    editorProgress('Set timing');
+    const message=el('p');
+    message.setAttribute('role','status');
+    const baseLabel=draft.mode==='departure'?'Departure time':'First crossing time';
+    root.append(button(baseLabel+' · '+draft.time,()=>timingSheet(baseLabel,null),'lookup-action'),
+      el('p',draft.days.length?'Repeats'+repeatLabel(draft.days):'Singapore time'),
+      el('h3','Journey timeline'));
+    const start=sgtTime(selection.date,draft.time);
+    let elapsed=draft.mode==='departure' ? draft.firstSeconds : 0;
+    const timeline=el('div',null,'lookup-list');
+    draft.gantries.forEach((id,index)=>{
+      const gantry=findJourneyGantry(id);
+      const row=el('div',null,'journey-timeline-row');
+      const part=el('div');
+      part.append(el('strong',gantry.location),el('small',elapsed==null?'Set travel time':
+        sgtParts(start+elapsed*1000).time+' SGT'));
+      if (index===0 && draft.mode==='departure' || index>0) {
+        const seconds=index===0?draft.firstSeconds:draft.intervals[index-1];
+        row.append(button(seconds==null?'Set interval':duration(seconds),()=>timingSheet(
+          index===0?'Time to first gantry':'Time between gantries',index),'lookup-action'));
+      }
+      row.append(part);
+      timeline.append(row);
+      const next=draft.intervals[index];
+      elapsed=elapsed==null || next==null ? null : elapsed+next;
+    });
+    root.append(timeline,message,button('Save journey',()=>{
+      if (!journeyOffsets(draft).length) {message.textContent='Set the missing travel times.';return;}
+      if (!draft.time) {message.textContent='Choose a Singapore time.';return;}
+      const final={...draft,id:draft.id ?? crypto.randomUUID()};
+      const next=journeys.some(j=>j.id===final.id) ? journeys.map(j=>j.id===final.id?final:j) : [...journeys,final];
+      if (!storeJourneys(next)) {message.textContent='This device could not save the journey.';return;}
+      journeys=next;open('list');
+    },'primary-button journey-primary'));
+  }
+  function duration(seconds) {
+    return seconds%60===0 ? Math.floor(seconds/60)+' min' :
+      pad(Math.floor(seconds/60))+':'+pad(seconds%60);
+  }
+  function timingSheet(title,index) {
+    const sheet=el('dialog',null,'delta-sheet journey-sheet');
+    const close=()=>{sheet.close();sheet.remove();};
+    sheet.addEventListener('close',()=>sheet.remove());
+    const heading=el('h2',title);
+    heading.id='timingSheetTitle';
+    sheet.setAttribute('aria-labelledby',heading.id);
+    sheet.append(heading,el('p','Singapore time'));
+    let apply;
+    if (index==null) {
+      const value=input('time',draft.time,()=>{});
+      value.step=1;
+      sheet.append(field(title,value));
+      apply=()=>{if (!value.value) return false;draft.time=value.value;return true;};
+    } else {
+      let value=(index===0?draft.firstSeconds:draft.intervals[index-1]) ?? (index===0?0:15);
+      const step=index===0?60:15, minimum=index===0?0:1;
+      const count=el('strong',duration(value));
+      const format=()=>{count.textContent=duration(value);};
+      const bar=el('div',null,'journey-stepper');
+      const minus=button('−',()=>{value=Math.max(minimum,value-step);format();},'lookup-action');
+      const plus=button('+',()=>{value=Math.min(86_400,value+step);format();},'lookup-action');
+      minus.setAttribute('aria-label','Decrease interval');
+      plus.setAttribute('aria-label','Increase interval');
+      bar.append(minus,count,plus);
+      const endpoint=findJourneyGantry(draft.gantries[index]);
+      const origin=gantries().find(g=>g.id===draft.gantries[index-1]);
+      sheet.append(el('strong',(origin?.location ?? 'Departure')+' → '+endpoint.location),bar);
+      apply=()=>{
+        if (index===0) draft.firstSeconds=value;
+        else draft.intervals[index-1]=value;
+        return true;
+      };
+    }
+    sheet.append(button(index==null?'Set time':'Apply interval',()=>{
+      if (apply()){close();render();}
+    },'primary-button journey-primary'),button('Cancel',close,'secondary-button'));
+    root.append(sheet);sheet.showModal();
+  }
+  function openJourney(journey) {
+    comparison={journey,date:selection.date,time:journey.time,offsets:journeyOffsets(journey)};
+    open('journey');
+  }
+  function drawJourney() {
+    const {journey}=comparison;
+    const start=sgtTime(comparison.date,comparison.time);
+    const quote=quoteJourney(ERP_SNAPSHOT,gantries(),journey,start,comparison.offsets);
+    const startControls=el('div',null,'lookup-controls');
+    const time=input('time',comparison.time,value=>{comparison.time=value;render();});
+    time.step=1;
+    startControls.append(field('Date · SGT',input('date',comparison.date,value=>{comparison.date=value;render();})),
+      field(journey.mode==='departure'?'Departure time':'First crossing time',time));
+    const changes=el('div',null,'lookup-actions');
+    const move=delta=>{
+      const next=sgtParts(start+delta);
+      Object.assign(comparison,next);
+      render();
+    };
+    changes.append(button('−5 min',()=>move(-300_000),'lookup-action'),button('+5 min',()=>move(300_000),'lookup-action'));
+    root.append(el('p',VEHICLES[journey.vehicle]+' · Temporary comparison'),startControls,changes);
+    const rows=el('div',null,'lookup-list');
+    for (const [index,crossing] of quote.crossings.entries()) {
+      const local=sgtParts(crossing.time);
+      const gantry=crossing.gantry ?? findJourneyGantry(crossing.id);
+      const edit=input('time',local.time,value=>{
+        const at=sgtTime(local.date,value), offset=(at-start)/1000;
+        const offsets=comparison.offsets;
+        if (!Number.isFinite(offset) || offset<0 || index===0 && journey.mode==='first' ||
+            index>0 && offset<=offsets[index-1] || index<offsets.length-1 && offset>=offsets[index+1]) {
+          edit.value=local.time;
+          edit.setCustomValidity('Keep crossing times in journey order.');
+          edit.reportValidity();return;
+        }
+        offsets[index]=offset;render();
+      },'Crossing time for '+gantry.location);
+      edit.step=1;
+      if (index===0 && journey.mode==='first') edit.disabled=true;
+      const row=el('div',null,'lookup-comparison-row');
+      row.append(el('strong',gantry.location+(local.date!==comparison.date?' · '+dateLabel(local.date):'')),
+        edit,el('strong',amount(crossing.cents)));
+      rows.append(row);
+    }
+    const summary=el('div',null,'lookup-total');
+    summary.append(el('strong','Estimated total'),el('strong',amount(quote.total),'lookup-total-amount'));
+    root.append(rows,summary);
+    const alternatives=journeyAlternatives(ERP_SNAPSHOT,gantries(),journey,start,comparison.offsets);
+    if (alternatives.length) {
+      root.append(el('h2','Start time options'));
+      const list=el('div',null,'lookup-list');
+      for (const alternative of alternatives) {
+        const current=alternative.time===start;
+        const row=button(null,()=>move(alternative.time-start),'lookup-result');
+        const time=el('span');
+        time.append(el('strong',briefTime(sgtParts(alternative.time).time)+' SGT'));
+        if (current) time.append(el('small','Selected start'));
+        else if (alternative.saving>0) time.append(el('small',amount(alternative.saving)+' less'));
+        else if (alternative.saving<0) time.append(el('small',amount(-alternative.saving)+' more'));
+        row.setAttribute('aria-pressed',String(current));
+        row.append(time,el('strong',amount(alternative.total)));
+        list.append(row);
+      }
+      root.append(list);
+    }
+  }
+  function drawRecent() {}
   function refresh() {
     if (nowMode) selection=sgt(Date.now());
     if (dateInput && dateInput.value!==selection.date) dateInput.value=selection.date;
@@ -307,11 +687,14 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
       root.querySelector('.lookup-now').setAttribute('aria-pressed',String(nowMode));
     }
     if (screen==='compare') updateCompare();
+    if (screen==='list') updateResults?.();
   }
   function render() {
     root.replaceChildren();
     dateInput=timeInput=null;
-    const heading=el('h1',screen==='detail'?selected.location:screen==='compare'?'Compare gantries':'ERP pricing');
+    const title=screen==='detail'?selected.location:screen==='compare'?'Compare gantries':
+      screen==='editor'?(draft.name || 'Create journey'):screen==='journey'?comparison.journey.name:'ERP pricing';
+    const heading=el('h1',title);
     heading.tabIndex=-1;
     if (!access) {
       heading.textContent='ERP pricing';
@@ -331,10 +714,22 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
       }
       return;
     }
-    if (screen!=='list') root.append(button('‹  ERP pricing',() => open('list'),'lookup-back'));
+    if (screen!=='list') root.append(button(screen==='editor' && editorStep>1?'‹  Previous step':'‹  ERP pricing',()=>{
+      if (screen==='editor' && editorStep>1) {editorStep--;render();root.scrollTop=0;} else open('list');
+    },'lookup-back'));
     root.append(heading);
-    if (screen==='list') drawList();
-    else if (screen==='detail') drawDetail();
+    if (screen==='list') {
+      const tabs=el('div',null,'journey-tabs');
+      for (const [id,name] of [['journeys','My journeys'],['gantries','All gantries']]) {
+        const tab=button(name,()=>{listTab=id;open('list');},'lookup-action');
+        tab.setAttribute('aria-pressed',String(listTab===id));
+        tabs.append(tab);
+      }
+      root.append(tabs);
+      if (listTab==='journeys') drawMyJourneys(); else drawList();
+    } else if (screen==='detail') drawDetail();
+    else if (screen==='editor') drawEditor();
+    else if (screen==='journey') drawJourney();
     else drawCompare();
     refresh();
   }
@@ -353,7 +748,7 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
     if (root.hidden) return;
     sync();
     const current=sgt(Date.now());
-    if (access && nowMode && screen==='detail' &&
+    if (access && nowMode && (screen==='detail' || screen==='list' && listTab==='journeys') &&
         (current.date!==selection.date || current.time!==selection.time)) refresh();
   },1000);
   return {

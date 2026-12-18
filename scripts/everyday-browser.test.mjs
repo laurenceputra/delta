@@ -663,12 +663,13 @@ test('parked ERP lookup uses SGT schedules, saves gantries and compares chosen c
     assert.equal(await page.evaluate(()=>window.watchCount),0,'parked lookup requires no location request');
     await page.clock.pauseAt(at);
     const click = locator => locator.evaluate(node=>node.click());
+    await click(page.getByRole('button',{name:'All gantries'}));
     const search = page.getByRole('searchbox');
     await search.fill('pie westbound');
-    assert.match(await page.getByRole('button',{name:/PIE at Woodsville Flyover/}).innerText(),/PIE westbound/);
+    assert.match(await page.locator('.lookup-result').filter({hasText:'PIE at Woodsville Flyover'}).innerText(),/PIE westbound/);
     await search.fill('cte northbound');
-    const before = page.getByRole('button',{name:/CTE before PIE exit/});
-    const after = page.getByRole('button',{name:/CTE after PIE/});
+    const before = page.locator('.lookup-result').filter({hasText:'CTE before PIE exit'});
+    const after = page.locator('.lookup-result').filter({hasText:'CTE after PIE'});
     assert.match(await before.innerText(),/CTE northbound/);
     await click(after);
     assert.match(await page.locator('.lookup-quote').innerText(),/\$4.00[\s\S]*\$3.50 from 17:55 SGT/);
@@ -687,6 +688,7 @@ test('parked ERP lookup uses SGT schedules, saves gantries and compares chosen c
     await page.reload();
     await page.waitForFunction(() => document.getElementById('signalText').textContent.includes('Ready'));
     await page.locator('#parkedErpButton').click();
+    await page.getByRole('button',{name:'All gantries'}).click();
     await page.getByRole('button',{name:'Saved only'}).click();
     assert.equal(await page.locator('.lookup-result').count(),2);
     await page.getByRole('button',{name:'Compare saved gantries'}).click();
@@ -744,10 +746,10 @@ test('bottom destinations preserve the Drive watch and lock live ERP when moveme
     await page.clock.runFor(1000);
     await page.evaluate(()=>window.driveFix(110,0));
     await page.locator('#erpDestination').click();
-    assert.equal(await page.getByRole('searchbox').isVisible(),true);
+    assert.equal(await page.getByRole('button',{name:'All gantries'}).isVisible(),true);
     await page.clock.runFor(500);
     await page.evaluate(()=>window.driveFix(130,20));
-    assert.equal(await page.getByRole('searchbox').count(),0);
+    assert.equal(await page.getByRole('button',{name:'All gantries'}).count(),0);
     assert.match(await page.locator('#erpLookup').innerText(),/available while parked/);
     await page.locator('#settingsButton').click();
     assert.equal(await page.locator('#infoDrawer').isVisible(),true);
@@ -759,7 +761,7 @@ test('bottom destinations preserve the Drive watch and lock live ERP when moveme
     await page.locator('#settingsButton').click();
     await page.locator('#changeModeButton').click();
     await page.locator('#erpDestination').click();
-    assert.equal(await page.getByRole('searchbox').count(),0);
+    assert.equal(await page.getByRole('button',{name:'All gantries'}).count(),0);
     assert.equal(await page.getByRole('button',{name:'I’m parked — browse ERP'}).isVisible(),false,
       'leaving a moving live session cannot expose an override');
     await page.locator('#driveDestination').click();
@@ -772,12 +774,70 @@ test('bottom destinations preserve the Drive watch and lock live ERP when moveme
     await page.locator('#settingsButton').click();
     await page.locator('#changeModeButton').click();
     await page.locator('#erpDestination').click();
-    assert.equal(await page.getByRole('searchbox').count(),0,'leaving Live revokes stationary authorization');
+    assert.equal(await page.getByRole('button',{name:'All gantries'}).count(),0,'leaving Live revokes stationary authorization');
     await page.getByRole('button',{name:'I’m parked — browse ERP'}).click();
-    assert.equal(await page.getByRole('searchbox').isVisible(),true);
+    assert.equal(await page.getByRole('button',{name:'All gantries'}).isVisible(),true);
     await page.close();
   } finally {
     await browser.close();
     await new Promise(resolve => http.close(resolve));
   }
+});
+
+test('parked startup and the journey editor fit small phones and compare without saving changes', async () => {
+  const { http,url }=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    const at=Date.parse('2026-12-17T17:35:00+08:00');
+    await page.clock.install({time:at-60_000});
+    await page.goto(url);
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedErpButton').click();
+    await page.clock.pauseAt(at);
+    const click=locator=>locator.evaluate(node=>node.click());
+    await click(page.locator('#driveDestination'));
+    assert.equal(await page.locator('#setupTitle').innerText(),'Drive');
+    const bounds=await page.evaluate(()=>['liveButton','demoButton'].map(id=>document.getElementById(id).getBoundingClientRect().bottom)
+      .every(bottom=>bottom<document.querySelector('.destination-bar').getBoundingClientRect().top));
+    assert.equal(bounds,true);
+    await click(page.locator('#erpDestination'));
+    await click(page.getByRole('button',{name:'Create journey',exact:true}));
+    await page.getByLabel('Journey name').fill('Home to work');
+    await click(page.getByRole('button',{name:'Continue'}));
+    await page.getByRole('searchbox').fill('cte northbound');
+    await click(page.getByRole('checkbox',{name:/CTE after PIE/}));
+    await click(page.getByRole('checkbox',{name:/CTE before PIE exit/}));
+    assert.match(await page.locator('.journey-order-row').first().innerText(),/before PIE/);
+    await click(page.getByRole('button',{name:'Continue'}));
+    await click(page.getByRole('button',{name:/Departure time/}));
+    await page.locator('dialog input[type=time]').fill('17:35');
+    await click(page.getByRole('button',{name:'Set time',exact:true}));
+    await click(page.getByRole('button',{name:'Set interval',exact:true}));
+    assert.equal(await page.getByRole('dialog').isVisible(),true);
+    for (let minute=0;minute<15;minute++) await click(page.getByRole('button',{name:'Increase interval'}));
+    await click(page.getByRole('button',{name:'Apply interval'}));
+    await page.setViewportSize({width:412,height:915});
+    const between=page.locator('.journey-timeline-row').nth(1).getByRole('button');
+    await click(between);
+    const estimate=await page.locator('.journey-stepper strong').innerText();
+    const [mins,secs]=estimate.includes(':')?estimate.split(':').map(Number):[parseInt(estimate,10),0];
+    const steps=(60 - (mins*60+secs))/15;
+    for (let count=0;count<Math.abs(steps);count++)
+      await click(page.getByRole('button',{name:(steps>0?'Increase':'Decrease')+' interval'}));
+    await click(page.getByRole('button',{name:'Apply interval'}));
+    await click(page.getByRole('button',{name:'Save journey'}));
+    await click(page.getByRole('button',{name:'Compare',exact:true}));
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'$5.00');
+    for (const [time,total] of [['17:35','$5.00'],['17:39','$4.50'],['17:40','$4.00'],['17:44','$3.50'],['17:45','Unavailable']]) {
+      const row=page.locator('.lookup-result').filter({hasText:time+' SGT'});
+      assert.equal(await row.locator(':scope > strong').innerText(),total);
+    }
+    await click(page.getByRole('button',{name:'+5 min',exact:true}));
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'$4.00');
+    await click(page.getByRole('button',{name:/ERP pricing/}));
+    await click(page.getByRole('button',{name:'Compare',exact:true}));
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'$5.00');
+    await page.close();
+  } finally { await browser.close();await new Promise(resolve=>http.close(resolve)); }
 });
