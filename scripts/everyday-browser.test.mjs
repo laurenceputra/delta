@@ -427,7 +427,9 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       assert.equal(await strip.isVisible(),false);
       assert.equal(await page.locator('#exitsCard').isVisible(),true);
       await page.reload();
-      await page.locator('#parkedButton').click();
+      await page.waitForFunction(() => document.getElementById('signalText').textContent.includes('Ready'),
+        null,{timeout:15000});
+      await page.locator('#parkedButton').click({timeout:15000});
       await page.locator('#settingsButton').click();
       assert.equal(await page.locator('#showErpToggle').isChecked(),false);
       assert.equal(await page.locator('#showExitsToggle').isChecked(),true);
