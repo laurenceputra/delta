@@ -69,7 +69,7 @@ function verifiedTransition(gantry,vehicle,time,band,date,bands) {
   return { time:sgt(boundary).time,date:sgt(boundary).date,cents:after };
 }
 
-export function createErpLookup(root, getRoads, canUse, canConfirmParked, confirmParked) {
+export function createErpLookup(root, getRoads, canUse, canConfirmParked, confirmParked, activeDrive, returnToDrive, endDrive) {
   let saved = new Set();
   try {
     const stored = JSON.parse(localStorage.getItem('delta-erp-saved'));
@@ -322,6 +322,13 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
         confirmParked();
         sync();
       },'lookup-action'));
+      if (activeDrive()) {
+        const note=el('p');
+        note.setAttribute('role','status');
+        root.append(button('Return to Drive',returnToDrive,'lookup-action'),button('I’m parked — end drive',() => {
+          if (!endDrive()) note.textContent='Wait until parked to end the drive.';
+        },'lookup-action'),note);
+      }
       return;
     }
     if (screen!=='list') root.append(button('‹  ERP pricing',() => open('list'),'lookup-back'));

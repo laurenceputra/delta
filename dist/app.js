@@ -10,7 +10,7 @@ const speedWarningState = new SpeedWarning();
 function readingTone(element,tone){for(const name of ['good','caution','danger','neutral'])element.classList.toggle(`reading-${name}`,name===tone);}
 
 const $ = id => document.getElementById(id);
-const ui = Object.fromEntries(['driveView','driveDestination','erpLookup','erpDestination','parkedErpButton','erpStrip','erpSummary','erpLabel','erpMetrics','erpFarCutoff','erpDetail','showErpToggle','showExitsToggle','erpVehicle','exitsCard','motionEnableButton','motionCalibrateButton','motionBorderToggle','motionStatus','motionSummary','motionBorder','unevenMotion','clock','statusIcon','everydayViewButton','paceViewButton','signalSupport','appVersion','updateNotice','updateButton','themeSelect','wakeButton','settingsButton','safetyGate','parkedButton','demoSettings','speedWarning','deltaLabel','infoDrawer','closeInfoButton','drawerBackdrop','modeBadge','signalText','signalDot','setupPanel','liveButton','demoButton','drivePanel','changeModeButton','roadHeadingLabel','roadRef','roadDirection','instrumentGrid','speedStatus','speedValue','speedTrackFill','limitValue','limitContext','limitHeading','deltaValue','deltaDescription','exitList','elapsedLabel','elapsedValue','accuracyValue','updatedValue','roadNote','trackingDiagnostics','completedSummary','completedSummaryText','exitsTitle','exitForecastLabel','demoControls','demoRoad','demoDirection','demoSpeed','demoSpeedOutput','demoPlayButton','networkText','coverageText','sourceText','recordDiagnosticsButton','exportDiagnosticsButton','deleteDiagnosticsButton','clearDiagnosticsButton','uploadDiagnosticsButton','diagnosticsList','issueInput','uploadKeyInput','diagnosticsStatus','diagnosticsIndicator'].map(id => [id,$(id)]));
+const ui = Object.fromEntries(['driveSessionDialog','driveSessionMessage','resumeDriveButton','endDriveButton','driveView','driveDestination','erpLookup','erpDestination','parkedErpButton','erpStrip','erpSummary','erpLabel','erpMetrics','erpFarCutoff','erpDetail','showErpToggle','showExitsToggle','erpVehicle','exitsCard','motionEnableButton','motionCalibrateButton','motionBorderToggle','motionStatus','motionSummary','motionBorder','unevenMotion','clock','statusIcon','everydayViewButton','paceViewButton','signalSupport','appVersion','updateNotice','updateButton','themeSelect','wakeButton','settingsButton','safetyGate','parkedButton','demoSettings','speedWarning','deltaLabel','infoDrawer','closeInfoButton','drawerBackdrop','modeBadge','signalText','signalDot','setupPanel','liveButton','demoButton','drivePanel','changeModeButton','roadHeadingLabel','roadRef','roadDirection','instrumentGrid','speedStatus','speedValue','speedTrackFill','limitValue','limitContext','limitHeading','deltaValue','deltaDescription','exitList','elapsedLabel','elapsedValue','accuracyValue','updatedValue','roadNote','trackingDiagnostics','completedSummary','completedSummaryText','exitsTitle','exitForecastLabel','demoControls','demoRoad','demoDirection','demoSpeed','demoSpeedOutput','demoPlayButton','networkText','coverageText','sourceText','recordDiagnosticsButton','exportDiagnosticsButton','deleteDiagnosticsButton','clearDiagnosticsButton','uploadDiagnosticsButton','diagnosticsList','issueInput','uploadKeyInput','diagnosticsStatus','diagnosticsIndicator'].map(id => [id,$(id)]));
 const STALE_MS = 15000;
 const GPS_PAUSE_MS = 2000;
 const GPS_CLOCK_TOLERANCE_MS = 250;
@@ -472,7 +472,39 @@ function selectDemoRoad(){demoChain=ui.demoDirection._chains?.[Number(ui.demoDir
   tracker?.reset();displayFix=null;lastConfirmedErp=null;lastDelta=null;tickDemo(0);}
 function tickDemo(seconds=1){if(mode!=='demo'||!demoRoad||demoPaused)return;const speed=Number(ui.demoSpeed.value);ui.demoSpeedOutput.value=`${speed} km/h`;const length=demoChain.reduce((n,r)=>n+roadLengthM(r),0);if(Number.isFinite(length)&&length>0)demoDistance=(demoDistance+speed/3.6*seconds)%length;let remaining=demoDistance,segment=demoChain[0];for(const road of demoChain){const n=roadLengthM(road);if(remaining<=n){segment=road;break;}remaining-=n;}const point=sampleAt(segment,remaining);if(!point)return;if(seconds>0)demoClock+=seconds*1000;const fix={...point,accuracy:5,speed:speed/3.6,timestamp:demoClock};try{render(tracker.update(fix),fix,true);}catch(err){setSignal('Demo road unavailable','warn');console.error(err);}}
 function startDemo(){if(!parkedConfirmed||startupUpdatePending||updateActivationPending)return;selectDestination('drive',false);sessionStarted=true;closeInfoIfOpen();clearSession();resetDashboard();setMode('demo');if(!roadsData||!tracker){setSignal('Road data unavailable · reload to retry','warn');return;}populateDemo();demoTimer=setInterval(()=>tickDemo(1),1000);}
-function showReady(){if(mode==='live')erpParked=false;closeInfoIfOpen();clearSession();setMode('ready');setSignal('Choose a mode to begin');resetDashboard();}
+function showReady(){
+  if(mode==='live')erpParked=false;
+  closeInfoIfOpen();
+  clearSession();
+  setMode('ready');
+  wakeLock?.release();
+  setSignal('Choose a mode to begin');
+  resetDashboard();
+}
+function recentSpeed() {
+  const age=Date.now()-lastRenderedFix?.timestamp;
+  if (age < -GPS_CLOCK_TOLERANCE_MS || age >= GPS_PAUSE_MS || !Number.isFinite(age)) return null;
+  const raw=lastRenderedFix?.speed;
+  const current=tracker?.state?.visualSpeedKmh ?? tracker?.state?.speedKmh;
+  return Number.isFinite(raw) || Number.isFinite(current) ?
+    Math.max(Number.isFinite(raw)?raw*3.6:0,Number.isFinite(current)?current:0) : null;
+}
+function endParkedDrive() {
+  if (mode==='live' && recentSpeed()>1) return false;
+  if (ui.driveSessionDialog.open) ui.driveSessionDialog.close();
+  showReady();
+  if (parkedConfirmed) {
+    liveMotionObserved=false;
+    erpParked=true;
+  }
+  erpLookup?.sync();
+  return true;
+}
+function openDriveSession() {
+  ui.driveSessionMessage.textContent='';
+  ui.driveSessionDialog.showModal();
+  ui.resumeDriveButton.focus();
+}
 async function requestWake(){if(!('wakeLock'in navigator)||document.visibilityState!=='visible'||mode==='ready')return;try{wakeLock=await navigator.wakeLock.request('screen');ui.wakeButton.setAttribute('aria-pressed','true');ui.wakeButton.textContent='Screen awake: on';wakeLock.addEventListener('release',()=>{wakeLock=null;ui.wakeButton.setAttribute('aria-pressed','false');ui.wakeButton.textContent='Screen awake: off';});}catch{ui.wakeButton.setAttribute('aria-pressed','false');ui.wakeButton.textContent='Screen awake unavailable';}}
 async function toggleWake(){if(wakeLock){await wakeLock.release();wakeLock=null;}else await requestWake();}
 let erpLookup;
@@ -501,8 +533,17 @@ function initDestinations() {
   erpLookup=createErpLookup(ui.erpLookup,() => roadsData,
     () => parkedConfirmed && (mode==='live' ? isStationary() : erpParked && !liveMotionObserved),
     () => parkedConfirmed && mode!=='live' && !liveMotionObserved && !erpParked,
-    () => { erpParked=true; });
-  ui.driveDestination.addEventListener('click',() => selectDestination('drive'));
+    () => { erpParked=true; },
+    () => mode==='live', () => selectDestination('drive'), endParkedDrive);
+  ui.driveDestination.addEventListener('click',() => {
+    if (!ui.driveView.hidden && ui.infoDrawer.hidden && mode!=='ready') openDriveSession();
+    else selectDestination('drive');
+  });
+  ui.resumeDriveButton.addEventListener('click',() => ui.driveSessionDialog.close());
+  ui.endDriveButton.addEventListener('click',() => {
+    if (endParkedDrive()) ui.liveButton.focus();
+    else ui.driveSessionMessage.textContent='Wait until parked to end the drive.';
+  });
   ui.erpDestination.addEventListener('click',() => selectDestination('erp'));
   ui.parkedErpButton.addEventListener('click',() => {
     if (startupUpdatePending || updateActivationPending) return;
