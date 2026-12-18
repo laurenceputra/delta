@@ -77,7 +77,7 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
   const pending=new Map();
 
   function save() { write(storage,KEY,drives); }
-  function prune(now) {
+  function prune(now=Date.now()) {
     const valid=drives.filter(drive=>Array.isArray(drive?.events) && drive.events.length &&
       now-drive.events.at(-1).time<=RETENTION);
     if (valid.length!==drives.length) {drives=valid;save();}
@@ -164,6 +164,7 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     gap,
     end(){gap();active=null;},
     observe,
+    prune,
     suggestions(journeys,now=Date.now()){prune(now);return recentSuggestions(drives,journeys,dismissed);},
     enabled:()=>enabled,
     setEnabled(value){enabled=!!value;write(storage,ENABLED,enabled);if (!enabled) this.end();notify();},

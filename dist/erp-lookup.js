@@ -360,7 +360,8 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
   }
   function drawMyJourneys() {
     const home=el('div');
-    root.append(timingControls(true),button('Create journey',()=>startEditor(),'lookup-action'));
+    root.append(el('p','The date applies to saved journeys and gantries. Time and vehicle apply to saved gantry rates.'),
+      timingControls(true),button('Create journey',()=>startEditor(),'lookup-action'));
     root.append(home);
     updateResults=()=>{
       home.replaceChildren(el('h2','Saved journeys'));
@@ -371,7 +372,8 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
         const card=el('article',null,'journey-card');
         const detail=el('div');
         detail.append(el('strong',journey.name),el('small',
-          VEHICLES[journey.vehicle]+' · '+journey.time+' SGT'+repeatLabel(journey.days)));
+          VEHICLES[journey.vehicle]+' · '+(journey.mode==='departure'?'Leaves ':'First crossing ')+
+          briefTime(journey.time)+' SGT'+repeatLabel(journey.days)));
         const summary=el('div');
         summary.append(detail,el('strong',amount(quote.total)));
         card.append(summary);
@@ -385,6 +387,7 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
         home.append(card);
       }
       if (!journeys.length) home.append(el('p','Save a journey to check its ERP total.'));
+      drawRecent(home);
       home.append(el('h2','Saved gantries'));
       const favourites=gantries().filter(gantry=>saved.has(gantry.id));
       if (!favourites.length) home.append(el('p','Star gantries to see their rates here.'));
@@ -392,12 +395,15 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
         const list=el('div',null,'lookup-list');
         list.append(...favourites.map(gantry=>describedRow(gantry,true)));
         home.append(list);
-        const route=routeJourney(favourites);
-        if (route.automatic && favourites.length>=2)
-          home.append(button('Create journey from saved gantries',()=>startEditor(null,route.gantries.map(g=>g.id)),'lookup-action'));
+        const mainline=favourites.filter(gantry=>!gantry.ramp && gantry.chainId && Number.isFinite(gantry.routeMetres));
+        for (const entries of Map.groupBy(mainline,gantry=>gantry.chainId).values()) {
+          if (entries.length<2) continue;
+          const route=routeJourney(entries);
+          home.append(button('Create journey from saved gantries · '+entries[0].subtitle,
+            ()=>startEditor(null,route.gantries.map(gantry=>gantry.id)),'lookup-action'));
+        }
         home.append(button('Compare saved gantries',()=>open('compare'),'lookup-action'));
       }
-      drawRecent(home);
     };
   }
   const weekdays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -698,8 +704,17 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
     for (const suggestion of suggestions.slice(0,recentExpanded?suggestions.length:2)) {
       const title=suggestion.ids.map(id=>findJourneyGantry(id).location).join(' → ');
       const card=el('article',null,'journey-card');
-      card.append(el('strong',title),el('small',suggestion.band+' · '+suggestion.count+
+      card.append(el('strong',title),el('small',
+        (suggestion.recurring?'Recurring '+suggestion.band.toLowerCase():suggestion.band)+' · '+suggestion.count+
         (suggestion.count===1?' recent drive':' recent drives')));
+      const timing=suggestion.timing;
+      const summary=(timing.mode==='departure'?'Leave ':'First crossing ')+briefTime(timing.time)+' SGT';
+      card.append(el('small',summary));
+      if (timing.intervals.length) {
+        const intervals=timing.intervals.slice(0,3).map(seconds=>duration(seconds,true)).join(' · ');
+        card.append(el('small',(suggestion.recurring?'Typical intervals ':'Observed intervals ')+intervals+
+          (timing.intervals.length>3?' …':'')));
+      }
       const actions=el('div',null,'lookup-actions');
       actions.append(button('Create journey',()=>startEditor(null,suggestion.ids,{...suggestion.timing,name:title.slice(0,64)}),'lookup-action'),
         button('Dismiss',()=>recentErp.dismiss(suggestion.key),'lookup-action'));

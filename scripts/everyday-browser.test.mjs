@@ -710,6 +710,12 @@ test('parked ERP lookup uses SGT schedules, saves gantries and compares chosen c
     await page.locator('#erpLookup input[type=date]').fill('2027-01-01');
     assert.equal(await page.locator('.lookup-total-amount').innerText(),'Unavailable');
     assert.equal(await page.evaluate(()=>window.watchCount),0);
+    await page.getByRole('button',{name:/ERP pricing/}).click();
+    await page.getByRole('button',{name:'Saved only'}).click();
+    await page.getByRole('searchbox').fill('pie westbound');
+    await page.getByRole('button',{name:'Save gantry PIE at Woodsville Flyover'}).click();
+    await page.getByRole('button',{name:'My journeys'}).click();
+    assert.equal(await page.getByRole('button',{name:/Create journey from saved gantries.*CTE northbound/}).isVisible(),true);
     await context.close();
   } finally {
     await browser.close();

@@ -540,6 +540,7 @@ function selectDestination(destination, focus=true) {
 function initDestinations() {
   recentErp=createRecentErp(ERP_SNAPSHOT.reviewStatus==='approved'?ERP_SNAPSHOT.gantries:[],
     localStorage,()=>erpLookup?.refreshRecent());
+  recentErp.prune();
   erpLookup=createErpLookup(ui.erpLookup,() => roadsData,
     () => parkedConfirmed && (mode==='live' ? isStationary() : erpParked && !liveMotionObserved),
     () => parkedConfirmed && mode!=='live' && !liveMotionObserved && !erpParked,
