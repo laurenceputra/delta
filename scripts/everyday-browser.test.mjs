@@ -513,6 +513,9 @@ test('a silent CTE gap holds a verified ERP amount until five seconds from the s
     assert.equal(expired.erpMetrics,'');
     assert.equal(expired.erpLabel,'Checking GPS · estimate paused');
     await page.evaluate(() => window.cteFix(286));
+    assert.equal((await view()).erpMetrics,'','the first reliable fix is insufficient to resume ERP');
+    await page.clock.runFor(1000);
+    await page.evaluate(() => window.cteFix(308));
     const recovered = await view();
     assert.equal(recovered.speedValue,'80','valid fixes recover after future and older callbacks');
     assert.match(recovered.erpMetrics,/\$4(?:\.00)? · \d+:\d+/,'Pace restores a fresh price and ETA');
@@ -562,6 +565,79 @@ test('both views show a conservative cutoff buffer at a far CTE quote', async ()
     await page.evaluate(() => window.bufferFix(148,24));
     assert.match(await strip.innerText(),/paused/i);
     assert.doesNotMatch(await strip.innerText(),/to spare|SGT|\d+:\d+|km\/h/);
+    await page.close();
+  } finally {
+    await browser.close();
+    await new Promise(resolve => http.close(resolve));
+  }
+});
+
+test('live ERP waits for two precise fixes after a pause and reserves space through a charged crossing', async () => {
+  const { http, url } = await preview();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage({ viewport:{width:412,height:915},serviceWorkers:'block' });
+    const at = Date.parse('2026-12-17T07:50:26+08:00');
+    await page.clock.install({ time:at-60_000 });
+    await page.addInitScript(() => {
+      navigator.geolocation.watchPosition = ok => { window.geoOk = ok; return 1; };
+      navigator.geolocation.clearWatch = () => {};
+    });
+    await page.goto(url);
+    await page.waitForFunction(() => document.querySelector('#signalText').textContent.includes('Ready'));
+    await page.locator('#parkedButton').click();
+    await page.locator('#paceViewButton').click();
+    await page.waitForFunction(() => window.geoOk);
+    await page.clock.pauseAt(at);
+    await page.evaluate(async () => {
+      const { sampleAt } = await import('./engine.js');
+      const { roads } = await (await fetch('./data/roads.json')).json();
+      const path = ['osm-way-652551699','osm-way-482108838','osm-way-482108839'];
+      window.precisionFix = (index,along,accuracy) => {
+        const road = roads.find(candidate => candidate.id === path[index]);
+        window.geoOk({ coords:{ ...sampleAt(road,along),accuracy,speed:72/3.6 },timestamp:Date.now() });
+      };
+    });
+    const fix = async (along,accuracy,index=0) => {
+      await page.clock.runFor(1000);
+      await page.evaluate(([index,along,accuracy]) => window.precisionFix(index,along,accuracy),[index,along,accuracy]);
+    };
+    const strip = page.locator('#erpStrip');
+    const metrics = page.locator('#erpMetrics');
+    await fix(60,21);
+    assert.equal(await strip.isVisible(),false,'an unconfirmed match cannot show the ERP strip');
+    await fix(81,21);
+    assert.equal(await strip.innerText(),'Checking ERP ahead');
+    const compactHeight = (await strip.boundingBox()).height;
+    await fix(102,21);
+    assert.equal((await strip.boundingBox()).height,compactHeight);
+    await fix(123,20);
+    assert.match(await metrics.innerText(),/\$1.00 · \d+:\d+/,'normal 20 m fixes work before a pause');
+    await fix(144,21);
+    await fix(165,18);
+    assert.match(await strip.innerText(),/GPS .*paused/);
+    await fix(186,19);
+    await fix(207,18);
+    assert.equal(await metrics.innerText(),'');
+    await page.evaluate(() => {
+      window.precisionFix(0,207,18);
+      document.getElementById('everydayViewButton').click();
+      document.getElementById('paceViewButton').click();
+    });
+    assert.equal(await metrics.innerText(),'','duplicate callbacks and rerenders cannot finish recovery');
+    await fix(228,18);
+    assert.match(await metrics.innerText(),/\$1.00 · \d+:\d+/);
+    const steady = await snapshot(page);
+    const instrumentY = (await page.locator('#instrumentGrid').boundingBox()).y;
+    await fix(4,18,1);
+    assert.equal(await strip.innerText(),'Checking ERP ahead');
+    assert.equal((await page.locator('#instrumentGrid').boundingBox()).y,instrumentY);
+    const crossing = await snapshot(page);
+    assert.equal(crossing.speed,steady.speed);
+    assert.match(crossing.delta,/\d/);
+    assert.equal(crossing.rows,3);
+    await fix(16,18,2);
+    assert.doesNotMatch(await strip.innerText(),/Checking ERP ahead|\$1.00/);
     await page.close();
   } finally {
     await browser.close();

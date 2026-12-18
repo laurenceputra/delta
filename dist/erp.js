@@ -13,6 +13,7 @@ const SGT_OFFSET = 8 * 60 * MINUTE;
 const HORIZON_SECONDS = 15 * 60;
 const HORIZON_M = 10_000;
 const CLOSE_SECONDS = 120;
+const MATCHED_ENDPOINT_TOLERANCE_M = 0.05;
 export const GPS_HOLD_MS = 5000;
 const BUFFER_MS = 10_000;
 const MIN_SUGGESTED_AVERAGE_KMH = 60;
@@ -101,13 +102,19 @@ function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertain
       state.gpsStatus !== 'fresh' || state.inTunnel || state.provisional ||
       state.acceptedFix !== true || !Number.isFinite(state.alongM) ||
       !Number.isFinite(accuracyM) || accuracyM <= 0 || accuracyM > 20) return null;
-  let road = tracker.byId.get(state.road?.id), entry = state.alongM, base = 0;
+  let road = tracker.byId.get(state.road?.id);
   const ref = road?.ref;
+  if (!ref) return null;
+  const matchedLength = road.lengthM || roadLengthM(road);
+  if (!Number.isFinite(matchedLength) || state.alongM < 0 ||
+      state.alongM > matchedLength + MATCHED_ENDPOINT_TOLERANCE_M) return null;
+  const matchedEntry = Math.min(state.alongM, matchedLength);
+  let entry = matchedEntry, base = 0;
   const seen = new Set(), path = [];
   let firstExit = Infinity;
   while (ref && road?.ref === ref && tracker.isMainline(road) && !seen.has(road.id) && base <= HORIZON_M) {
     const length = road.lengthM || roadLengthM(road);
-    if (entry < 0 || entry > length) return null;
+    if (!Number.isFinite(entry) || entry < 0 || entry > length) return null;
     path.push({ road, entry, end: length });
     seen.add(road.id);
     for (const exit of road.exits || []) {
@@ -122,8 +129,9 @@ function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertain
       // A gantry inside position uncertainty might already have been crossed.
       if (Math.abs(distanceM) <= accuracyM) {
         const overlaps = candidates.filter(candidate => Math.abs(base + candidate.atM - entry) <= accuracyM);
-        if (!allowUncertainCrossing || overlaps.length !== 1) return null;
-        yield { gantry, distanceM, uncertainCrossing:true };
+        if (!allowUncertainCrossing) return null;
+        yield { gantry, distanceM, uncertainCrossing:true, uniqueCrossing:overlaps.length === 1 };
+        if (overlaps.length !== 1) return null;
         continue;
       }
       if (distanceM < 0) continue;
@@ -135,7 +143,7 @@ function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertain
     const next = tracker.successors(road).filter(r => r.ref === ref && tracker.isMainline(r));
     if (next.length !== 1) return null;
     const pathRoads = [...path.map(p => p.road), next[0]];
-    entry = tracker.pathEntryAt(pathRoads, pathRoads.length - 1, state.alongM);
+    entry = tracker.pathEntryAt(pathRoads, pathRoads.length - 1, matchedEntry);
     if (!Number.isFinite(entry)) return null;
     road = next[0];
   }
@@ -216,7 +224,7 @@ function canSkipUncertainCrossing(snapshot, {gantry,distanceM}, vehicle, accurac
     inspectWindow(snapshot,key,vehicle,earliest,latest)?.hasVerifiedRate === false;
 }
 
-export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh, vehicle }) {
+export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh, vehicle, onUncertainCrossing }) {
   if (!Number.isFinite(now) || !Number.isFinite(speedKmh) || speedKmh < 10) return null;
   const date = singaporeDay(now).date;
   if (date < snapshot.from || date > snapshot.through) return null;
@@ -241,7 +249,11 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
     etaFor(second) <= HORIZON_SECONDS;
   for (const next of ahead) {
     if (next.uncertainCrossing) {
-      if (skippedUncertainCrossing || !canSkipUncertainCrossing(snapshot,next,vehicle,accuracyM,now,speedKmh)) return null;
+      if (!next.uniqueCrossing || skippedUncertainCrossing ||
+          !canSkipUncertainCrossing(snapshot,next,vehicle,accuracyM,now,speedKmh)) {
+        onUncertainCrossing?.();
+        return null;
+      }
       skippedUncertainCrossing = true;
       skippedGantries.push(next.gantry);
       continue;

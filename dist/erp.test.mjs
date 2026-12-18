@@ -294,3 +294,37 @@ test('real CTE northbound forecast continues across the unpriced positioning win
       weekday:{...snapshot.weekday,'51':band}}}),null);
   }
 });
+
+
+test('a real CTE southbound quote survives the rounded matched endpoint', () => {
+  const data = JSON.parse(readFileSync(new URL('./data/roads.json',import.meta.url)));
+  const tracker = new Tracker(data);
+  const matched = 'osm-way-167823735';
+  const successor = 'osm-way-482107096';
+  const gantry = 'osm-way-482108838';
+  const at = sgt('07:50:26','2026-12-17');
+  const forecast = (id,alongM,onUncertainCrossing) => forecastErp({
+    snapshot,tracker,state:state(id,alongM),accuracyM:3.8,now:at,speedKmh:72,vehicle:'car',onUncertainCrossing,
+  });
+
+  const sequence = [forecast(matched,0), forecast(matched,20.4074890777), forecast(successor,20)];
+  assert.deepEqual(sequence.map(q=>[q.gantry.id,q.price.min,Math.ceil(q.etaSeconds)]),
+    [[31,100,23],[31,100,22],[31,100,21]]);
+  assert.equal(forecast(matched,20.4).distanceM,sequence[1].distanceM);
+  assert.equal(forecast(matched,20.45).distanceM,sequence[1].distanceM);
+  for (const bad of [-0.001,NaN,Infinity,20.451])
+    assert.equal(forecast(matched,bad,()=>assert.fail('invalid offset is not a crossing')),null);
+
+  let crossings = 0;
+  assert.equal(forecast(gantry,17.02,()=>crossings++),null);
+  assert.equal(crossings,1,'charged crossing is signaled explicitly');
+
+  const pathEntryAt = tracker.pathEntryAt.bind(tracker);
+  tracker.pathEntryAt = (path,index,origin) => {
+    assert.equal(origin,20.4,'successor lookup receives the normalized matched origin');
+    return pathEntryAt(path,index,origin);
+  };
+  assert.equal(forecast(matched,20.4074890777).distanceM,sequence[1].distanceM);
+  tracker.pathEntryAt = () => 170.61;
+  assert.equal(forecast(matched,20.4),null,'successor offsets cannot use matched-endpoint tolerance');
+});
