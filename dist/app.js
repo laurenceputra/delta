@@ -4,13 +4,14 @@ import { DiagnosticsRecorder } from './diagnostics.js';
 import { formatDelta, speedTone, deltaTone, SpeedWarning } from './readings.js';
 import { SmoothDrivingController } from './motion-controller.js';
 import { forecastErp, GPS_HOLD_MS, pausedErp, VEHICLE_CLASSES } from './erp.js';
+import { createRecentErp } from './erp-recent.js';
 import { createErpLookup } from './erp-lookup.js';
 import { ERP_SNAPSHOT, LIVE_ERP_ENABLED } from './erp-snapshot.js';
 const speedWarningState = new SpeedWarning();
 function readingTone(element,tone){for(const name of ['good','caution','danger','neutral'])element.classList.toggle(`reading-${name}`,name===tone);}
 
 const $ = id => document.getElementById(id);
-const ui = Object.fromEntries(['driveSessionDialog','driveSessionMessage','resumeDriveButton','endDriveButton','driveView','driveDestination','erpLookup','erpDestination','parkedErpButton','erpStrip','erpSummary','erpLabel','erpMetrics','erpFarCutoff','erpDetail','showErpToggle','showExitsToggle','erpVehicle','exitsCard','motionEnableButton','motionCalibrateButton','motionBorderToggle','motionStatus','motionSummary','motionBorder','unevenMotion','clock','statusIcon','everydayViewButton','paceViewButton','signalSupport','appVersion','updateNotice','updateButton','themeSelect','wakeButton','settingsButton','safetyGate','parkedButton','demoSettings','speedWarning','deltaLabel','infoDrawer','closeInfoButton','drawerBackdrop','modeBadge','signalText','signalDot','setupPanel','liveButton','demoButton','drivePanel','changeModeButton','roadHeadingLabel','roadRef','roadDirection','instrumentGrid','speedStatus','speedValue','speedTrackFill','limitValue','limitContext','limitHeading','deltaValue','deltaDescription','exitList','elapsedLabel','elapsedValue','accuracyValue','updatedValue','roadNote','trackingDiagnostics','completedSummary','completedSummaryText','exitsTitle','exitForecastLabel','demoControls','demoRoad','demoDirection','demoSpeed','demoSpeedOutput','demoPlayButton','networkText','coverageText','sourceText','recordDiagnosticsButton','exportDiagnosticsButton','deleteDiagnosticsButton','clearDiagnosticsButton','uploadDiagnosticsButton','diagnosticsList','issueInput','uploadKeyInput','diagnosticsStatus','diagnosticsIndicator'].map(id => [id,$(id)]));
+const ui = Object.fromEntries(['collectRecentErp','clearRecentErp','manageErpJourneys','recentErpStatus','driveSessionDialog','driveSessionMessage','resumeDriveButton','endDriveButton','driveView','driveDestination','erpLookup','erpDestination','parkedErpButton','erpStrip','erpSummary','erpLabel','erpMetrics','erpFarCutoff','erpDetail','showErpToggle','showExitsToggle','erpVehicle','exitsCard','motionEnableButton','motionCalibrateButton','motionBorderToggle','motionStatus','motionSummary','motionBorder','unevenMotion','clock','statusIcon','everydayViewButton','paceViewButton','signalSupport','appVersion','updateNotice','updateButton','themeSelect','wakeButton','settingsButton','safetyGate','parkedButton','demoSettings','speedWarning','deltaLabel','infoDrawer','closeInfoButton','drawerBackdrop','modeBadge','signalText','signalDot','setupPanel','liveButton','demoButton','drivePanel','changeModeButton','roadHeadingLabel','roadRef','roadDirection','instrumentGrid','speedStatus','speedValue','speedTrackFill','limitValue','limitContext','limitHeading','deltaValue','deltaDescription','exitList','elapsedLabel','elapsedValue','accuracyValue','updatedValue','roadNote','trackingDiagnostics','completedSummary','completedSummaryText','exitsTitle','exitForecastLabel','demoControls','demoRoad','demoDirection','demoSpeed','demoSpeedOutput','demoPlayButton','networkText','coverageText','sourceText','recordDiagnosticsButton','exportDiagnosticsButton','deleteDiagnosticsButton','clearDiagnosticsButton','uploadDiagnosticsButton','diagnosticsList','issueInput','uploadKeyInput','diagnosticsStatus','diagnosticsIndicator'].map(id => [id,$(id)]));
 const STALE_MS = 15000;
 const GPS_PAUSE_MS = 2000;
 const GPS_CLOCK_TOLERANCE_MS = 250;
@@ -58,6 +59,7 @@ function initDashboardView(){
 function setSignal(message,tone='',support=''){ui.signalText.textContent=message;ui.signalSupport.textContent=support;const alert=mode==='live'&&['warn','caution','danger'].includes(tone);ui.statusIcon.hidden=!alert;ui.statusIcon.className=`status-icon ${tone}`;ui.modeBadge.hidden=alert;ui.signalDot.hidden=alert;ui.signalDot.className=`signal-dot ${tone}`;}
 function setMode(next) { if(mode==='live'&&next!=='live'&&diagnostics?.active)void diagnostics.stop();mode=next; if(next!=='live')smoothDriving?.disable(); ui.setupPanel.hidden=next!=='ready'; ui.drivePanel.hidden=next==='ready'; ui.demoControls.hidden=next!=='demo';ui.demoSettings.hidden=next!=='demo'; ui.modeBadge.textContent=next==='demo'?'DEMO · SIMULATED':next==='live'?'LIVE LOCATION':'READY'; ui.modeBadge.classList.toggle('demo',next==='demo'); }
 function clearSession() { speedWarningState.reset();
+  recentErp?.end();
   clearTimeout(displayTimer);
   displayTimer = null;
   displayFix = null;
@@ -390,7 +392,7 @@ function render(state, fix, sourceFix = false) {
       liveMotionObserved=false;
       freshMotionAt=null;
     } else if (sourceFix && state?.acceptedFix && sourceAge >= -GPS_CLOCK_TOLERANCE_MS &&
-        sourceAge < GPS_PAUSE_MS && (gpsSpeed > 1 || Number.isFinite(fix.speed) && fix.speed*3.6 > 1)) {
+        sourceAge < GPS_PAUSE_MS && (newDisplayFix && gpsSpeed > 1 || Number.isFinite(fix.speed) && fix.speed*3.6 > 1)) {
       liveMotionObserved=true;
       freshMotionAt=fix.timestamp;
     }
@@ -456,10 +458,10 @@ function render(state, fix, sourceFix = false) {
 function onFix(position){ if(mode!=='live')return; const c=position.coords;const fix={latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy,heading:c.heading,speed:c.speed,timestamp:position.timestamp};try{recordDiagnostic('fix',{fix,phase:'raw-callback'});
   if (fix.timestamp > Date.now() + GPS_CLOCK_TOLERANCE_MS ||
       (tracker.lastTime != null && fix.timestamp <= tracker.lastTime)) return;
-  const state=tracker.update(fix);if(state?.acceptedFix)lastFixTime=Date.now();recordDiagnostic('state',{fix,match:tracker?.diagnosticSnapshot?.()??null,state:{status:state.status,reason:state.reason,gpsStatus:state.gpsStatus,roadMatchStatus:state.roadMatchStatus,timingStatus:state.timingStatus,road:state.road,visualRoad:state.visualRoad,candidateRoad:state.candidateRoad,routeContext:state.routeContext,entryTime:state.entryTime,approachTime:state.approachTime,expresswayEntryTime:state.expresswayEntryTime,entryTimingAnchorAt:state.entryTimingAnchorAt,entryTimingSource:state.entryTimingSource,latestApproachFixAt:state.latestApproachFixAt,timingBasis:state.timingBasis,deltaSeconds:state.deltaSeconds,recovery:state.recovery,reconstructionStatus:state.reconstructionStatus,incompleteJourney:state.incompleteJourney,visualSpeedKmh:state.visualSpeedKmh,visualLimitKmh:state.visualLimitKmh,visualLimitSource:state.visualLimitSource,previousDelta:state.previousDelta,localEvidenceMs:tracker?.localEvidenceMs??null}});render(state,fix,true);}catch(err){recordDiagnostic('error',{message:String(err)});setSignal('Road data unavailable','warn');console.error(err);} }
-function invalidateLocation(message){const state=tracker?.invalidate(message,true);recordDiagnostic('signal',{message,state:state?{status:state.status,road:state.road,routeContext:state.routeContext,gpsStatus:state.gpsStatus,timingStatus:state.timingStatus,recovery:state.recovery,reconstructionStatus:state.reconstructionStatus}:null});if(state)render(state,null);else resetDashboard();const status=state?statusCopy(state,state.visualRoad||state.road||state.routeContext):null;if(!ui.signalText.closest('.session-strip').classList.contains('pace-road-merged'))setSignal(status?.main||message,'warn',dashboardView==='everyday'?status?.contextText||'No road context':status?.support||'No road context');}
+  const state=tracker.update(fix);recentErp?.observe(tracker,state,fix,Date.now(),ui.erpVehicle.value);if(state?.acceptedFix)lastFixTime=Date.now();recordDiagnostic('state',{fix,match:tracker?.diagnosticSnapshot?.()??null,state:{status:state.status,reason:state.reason,gpsStatus:state.gpsStatus,roadMatchStatus:state.roadMatchStatus,timingStatus:state.timingStatus,road:state.road,visualRoad:state.visualRoad,candidateRoad:state.candidateRoad,routeContext:state.routeContext,entryTime:state.entryTime,approachTime:state.approachTime,expresswayEntryTime:state.expresswayEntryTime,entryTimingAnchorAt:state.entryTimingAnchorAt,entryTimingSource:state.entryTimingSource,latestApproachFixAt:state.latestApproachFixAt,timingBasis:state.timingBasis,deltaSeconds:state.deltaSeconds,recovery:state.recovery,reconstructionStatus:state.reconstructionStatus,incompleteJourney:state.incompleteJourney,visualSpeedKmh:state.visualSpeedKmh,visualLimitKmh:state.visualLimitKmh,visualLimitSource:state.visualLimitSource,previousDelta:state.previousDelta,localEvidenceMs:tracker?.localEvidenceMs??null}});render(state,fix,true);}catch(err){recordDiagnostic('error',{message:String(err)});setSignal('Road data unavailable','warn');console.error(err);} }
+function invalidateLocation(message){recentErp?.gap();const state=tracker?.invalidate(message,true);recordDiagnostic('signal',{message,state:state?{status:state.status,road:state.road,routeContext:state.routeContext,gpsStatus:state.gpsStatus,timingStatus:state.timingStatus,recovery:state.recovery,reconstructionStatus:state.reconstructionStatus}:null});if(state)render(state,null);else resetDashboard();const status=state?statusCopy(state,state.visualRoad||state.road||state.routeContext):null;if(!ui.signalText.closest('.session-strip').classList.contains('pace-road-merged'))setSignal(status?.main||message,'warn',dashboardView==='everyday'?status?.contextText||'No road context':status?.support||'No road context');}
 function onLocationError(err){ if(mode!=='live')return;recordDiagnostic('error',{code:err.code,message:err.message||null});const text=err.code===1?'Location permission denied':err.code===2?'Location temporarily unavailable':'Location timed out';invalidateLocation(text); }
-function startLive(){if(!parkedConfirmed||startupUpdatePending||updateActivationPending)return;selectDestination('drive',false);erpParked=false;sessionStarted=true;closeInfoIfOpen();clearSession();resetDashboard();setMode('live');void smoothDriving.enable();setSignal('Requesting precise location…','warn');if(!roadsData||!tracker){setSignal('Road data unavailable · reload to retry','warn');return;}if(!navigator.geolocation){setSignal('Location unavailable in this browser','warn');return;}watchId=navigator.geolocation.watchPosition(onFix,onLocationError,{enableHighAccuracy:true,maximumAge:0,timeout:12000});staleTimer=setInterval(()=>{if(mode!=='live')return;const before=tracker?.state?.previousDelta;const state=tracker?.tick(Date.now());if(before!==state?.previousDelta)render(state,lastRenderedFix);if(lastKnownEntryTime)ui.elapsedValue.textContent=fmtTime((Date.now()-lastKnownEntryTime)/1000);refreshHeldAge(state);if(lastFixTime&&Date.now()-lastFixTime>STALE_MS){lastFixTime=0;invalidateLocation('Location stale · waiting for signal');}},1000);requestWake();}
+function startLive(){if(!parkedConfirmed||startupUpdatePending||updateActivationPending)return;selectDestination('drive',false);erpParked=false;sessionStarted=true;closeInfoIfOpen();clearSession();resetDashboard();setMode('live');void smoothDriving.enable();setSignal('Requesting precise location…','warn');if(!roadsData||!tracker){setSignal('Road data unavailable · reload to retry','warn');return;}if(!navigator.geolocation){setSignal('Location unavailable in this browser','warn');return;}recentErp?.start(Date.now(),ui.erpVehicle.value);watchId=navigator.geolocation.watchPosition(onFix,onLocationError,{enableHighAccuracy:true,maximumAge:0,timeout:12000});staleTimer=setInterval(()=>{if(mode!=='live')return;const before=tracker?.state?.previousDelta;const state=tracker?.tick(Date.now());if(before!==state?.previousDelta)render(state,lastRenderedFix);if(lastKnownEntryTime)ui.elapsedValue.textContent=fmtTime((Date.now()-lastKnownEntryTime)/1000);refreshHeldAge(state);if(lastFixTime&&Date.now()-lastFixTime>STALE_MS){lastFixTime=0;invalidateLocation('Location stale · waiting for signal');}},1000);requestWake();}
 function roadKey(road){return road.id||`${road.ref}|${road.direction}|${road.name}`;}
 function buildDemoChains(ref){const byId=new Map(roadList().map(r=>[r.id,r]));return (roadsData.chains||[]).filter(c=>c.ref===ref).sort((a,b)=>b.lengthM-a.lengthM).slice(0,2).map(meta=>{const chain=[],seen=new Set();let road=byId.get(meta.firstRoadId);while(road&&!seen.has(road.id)&&road.chainId===meta.id){chain.push(road);seen.add(road.id);road=byId.get(road.nextRoadIds?.[0]);}chain.demoDirection=meta.travelDirection;return chain;});}
 function populateDemo(){const refs=[...new Set(roadList().map(r=>r.ref).filter(Boolean))].sort();ui.demoRoad.replaceChildren(...refs.map(ref=>new Option(ref,ref)));if(refs.includes('BKE'))ui.demoRoad.value='BKE';updateDemoDirections();}
@@ -491,8 +493,8 @@ function recentSpeed() {
   if (age < -GPS_CLOCK_TOLERANCE_MS || age >= GPS_PAUSE_MS || !Number.isFinite(age)) return null;
   const raw=lastRenderedFix?.speed;
   const current=tracker?.state?.visualSpeedKmh ?? tracker?.state?.speedKmh;
-  return Number.isFinite(raw) || Number.isFinite(current) ?
-    Math.max(Number.isFinite(raw)?raw*3.6:0,Number.isFinite(current)?current:0) : null;
+  return Number.isFinite(raw) || !displayPaused && Number.isFinite(current) ?
+    Math.max(Number.isFinite(raw)?raw*3.6:0,!displayPaused && Number.isFinite(current)?current:0) : null;
 }
 function endParkedDrive() {
   if (mode==='live' && recentSpeed()>1) return false;
@@ -500,6 +502,7 @@ function endParkedDrive() {
   showReady();
   if (parkedConfirmed) {
     liveMotionObserved=false;
+    freshMotionAt=null;
     erpParked=true;
   }
   erpLookup?.sync();
@@ -512,7 +515,7 @@ function openDriveSession() {
 }
 async function requestWake(){if(!('wakeLock'in navigator)||document.visibilityState!=='visible'||mode==='ready')return;try{wakeLock=await navigator.wakeLock.request('screen');ui.wakeButton.setAttribute('aria-pressed','true');ui.wakeButton.textContent='Screen awake: on';wakeLock.addEventListener('release',()=>{wakeLock=null;ui.wakeButton.setAttribute('aria-pressed','false');ui.wakeButton.textContent='Screen awake: off';});}catch{ui.wakeButton.setAttribute('aria-pressed','false');ui.wakeButton.textContent='Screen awake unavailable';}}
 async function toggleWake(){if(wakeLock){await wakeLock.release();wakeLock=null;}else await requestWake();}
-let erpLookup;
+let erpLookup,recentErp;
 function isStationary() {
   const state=tracker?.state;
   const speed=state?.visualSpeedKmh ?? state?.speedKmh;
@@ -535,11 +538,24 @@ function selectDestination(destination, focus=true) {
   else if (focus) ui.driveDestination.focus();
 }
 function initDestinations() {
+  recentErp=createRecentErp(ERP_SNAPSHOT.reviewStatus==='approved'?ERP_SNAPSHOT.gantries:[],
+    localStorage,()=>erpLookup?.refreshRecent());
   erpLookup=createErpLookup(ui.erpLookup,() => roadsData,
     () => parkedConfirmed && (mode==='live' ? isStationary() : erpParked && !liveMotionObserved),
     () => parkedConfirmed && mode!=='live' && !liveMotionObserved && !erpParked,
     () => { erpParked=true; },
-    () => mode==='live', () => selectDestination('drive'), endParkedDrive);
+    () => mode==='live', () => selectDestination('drive'), endParkedDrive,recentErp);
+  ui.collectRecentErp.checked=recentErp.enabled();
+  ui.collectRecentErp.addEventListener('change',() => recentErp.setEnabled(ui.collectRecentErp.checked));
+  ui.clearRecentErp.addEventListener('click',() => {
+    if (!window.confirm('Clear recent ERP crossings on this device?')) return;
+    recentErp.clear();
+    ui.recentErpStatus.textContent='Recent ERP crossings cleared.';
+  });
+  ui.manageErpJourneys.addEventListener('click',() => {
+    selectDestination('erp');
+    erpLookup.showJourneys();
+  });
   ui.driveDestination.addEventListener('click',() => {
     if (!ui.driveView.hidden && ui.infoDrawer.hidden && mode!=='ready') openDriveSession();
     else selectDestination('drive');

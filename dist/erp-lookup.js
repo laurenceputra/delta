@@ -72,7 +72,7 @@ function verifiedTransition(gantry,vehicle,time,band,date,bands) {
   return { time:sgt(boundary).time,date:sgt(boundary).date,cents:after };
 }
 
-export function createErpLookup(root, getRoads, canUse, canConfirmParked, confirmParked, activeDrive, returnToDrive, endDrive) {
+export function createErpLookup(root, getRoads, canUse, canConfirmParked, confirmParked, activeDrive, returnToDrive, endDrive, recentErp) {
   let saved = new Set();
   try {
     const stored = JSON.parse(localStorage.getItem('delta-erp-saved'));
@@ -84,6 +84,7 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
   let catalogSource, catalog=[];
   let listTab='journeys', journeys=loadJourneys(), draft, editorStep, editorSavedOnly=false, editorQuery='', comparison;
   const expanded=new Set();
+  let recentExpanded=false;
 
   function gantries() {
     const data = getRoads();
@@ -538,9 +539,20 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
     const message=el('p');
     message.setAttribute('role','status');
     const baseLabel=draft.mode==='departure'?'Departure time':'First crossing time';
-    root.append(button(baseLabel+' · '+draft.time,()=>timingSheet(baseLabel,null),'lookup-action'),
-      el('p',draft.days.length?'Repeats'+repeatLabel(draft.days):'Singapore time'),
-      el('h3','Journey timeline'));
+    const timing=el('div',null,'lookup-controls');
+    const repeat=draft.days.length===0?'none':draft.days.length===7?'daily':
+      draft.days.join(',')==='1,2,3,4,5'?'weekdays':'custom';
+    const options=[['none','Once'],['weekdays','Weekdays'],['daily','Every day']];
+    if (repeat==='custom') options.push(['custom',draft.days.map(day=>weekdays[day]).join(', ')]);
+    const editStart=button(draft.time,()=>timingSheet(baseLabel,null),'lookup-action');
+    editStart.setAttribute('aria-label',baseLabel+' · '+draft.time);
+    timing.append(field(baseLabel,editStart),
+      field('Repeat',selectControl(options,repeat,value=>{
+        if (value==='daily') draft.days=[0,1,2,3,4,5,6];
+        else if (value==='weekdays') draft.days=[1,2,3,4,5];
+        else if (value==='none') draft.days=[];
+      })));
+    root.append(timing,el('h3','Journey timeline'));
     const start=sgtTime(selection.date,draft.time);
     let elapsed=draft.mode==='departure' ? draft.firstSeconds : 0;
     const timeline=el('div',null,'lookup-list');
@@ -552,7 +564,7 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
         sgtParts(start+elapsed*1000).time+' SGT'));
       if (index===0 && draft.mode==='departure' || index>0) {
         const seconds=index===0?draft.firstSeconds:draft.intervals[index-1];
-        row.append(button(seconds==null?'Set interval':duration(seconds),()=>timingSheet(
+        row.append(button(seconds==null?'Set interval':duration(seconds,index>0),()=>timingSheet(
           index===0?'Time to first gantry':'Time between gantries',index),'lookup-action'));
       }
       row.append(part);
@@ -569,8 +581,8 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
       journeys=next;open('list');
     },'primary-button journey-primary'));
   }
-  function duration(seconds) {
-    return seconds%60===0 ? Math.floor(seconds/60)+' min' :
+  function duration(seconds, asClock=false) {
+    return !asClock && seconds%60===0 ? Math.floor(seconds/60)+' min' :
       pad(Math.floor(seconds/60))+':'+pad(seconds%60);
   }
   function timingSheet(title,index) {
@@ -590,8 +602,8 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
     } else {
       let value=(index===0?draft.firstSeconds:draft.intervals[index-1]) ?? (index===0?0:15);
       const step=index===0?60:15, minimum=index===0?0:1;
-      const count=el('strong',duration(value));
-      const format=()=>{count.textContent=duration(value);};
+      const count=el('strong',duration(value,index>0));
+      const format=()=>{count.textContent=duration(value,index>0);};
       const bar=el('div',null,'journey-stepper');
       const minus=button('−',()=>{value=Math.max(minimum,value-step);format();},'lookup-action');
       const plus=button('+',()=>{value=Math.min(86_400,value+step);format();},'lookup-action');
@@ -662,7 +674,9 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
     if (alternatives.length) {
       root.append(el('h2','Start time options'));
       const list=el('div',null,'lookup-list');
-      for (const alternative of alternatives) {
+      const displayOptions=[...alternatives.filter(option=>option.time>=start),
+        ...alternatives.filter(option=>option.time<start).reverse()];
+      for (const alternative of displayOptions) {
         const current=alternative.time===start;
         const row=button(null,()=>move(alternative.time-start),'lookup-result');
         const time=el('span');
@@ -677,7 +691,25 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
       root.append(list);
     }
   }
-  function drawRecent() {}
+  function drawRecent(home) {
+    const suggestions=recentErp.suggestions(journeys);
+    if (!suggestions.length) return;
+    home.append(el('h2','Recent journeys'));
+    for (const suggestion of suggestions.slice(0,recentExpanded?suggestions.length:2)) {
+      const title=suggestion.ids.map(id=>findJourneyGantry(id).location).join(' → ');
+      const card=el('article',null,'journey-card');
+      card.append(el('strong',title),el('small',suggestion.band+' · '+suggestion.count+
+        (suggestion.count===1?' recent drive':' recent drives')));
+      const actions=el('div',null,'lookup-actions');
+      actions.append(button('Create journey',()=>startEditor(null,suggestion.ids,{...suggestion.timing,name:title.slice(0,64)}),'lookup-action'),
+        button('Dismiss',()=>recentErp.dismiss(suggestion.key),'lookup-action'));
+      card.append(actions);
+      home.append(card);
+    }
+    if (suggestions.length>2) home.append(button(recentExpanded?'Show fewer':'View more',()=>{
+      recentExpanded=!recentExpanded;refresh();
+    },'lookup-action'));
+  }
   function refresh() {
     if (nowMode) selection=sgt(Date.now());
     if (dateInput && dateInput.value!==selection.date) dateInput.value=selection.date;
@@ -752,6 +784,8 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
         (current.date!==selection.date || current.time!==selection.time)) refresh();
   },1000);
   return {
+    showJourneys() { listTab='journeys';open('list'); },
+    refreshRecent(){if (!root.hidden && access && screen==='list' && listTab==='journeys') refresh();},
     show() { access=canUse(); canConfirm=canConfirmParked(); render(); root.querySelector('h1')?.focus(); },
     refreshRoads() {
       if (root.hidden || !access) return;

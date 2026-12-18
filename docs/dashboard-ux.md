@@ -1,6 +1,6 @@
 # Dashboard UX standard
 
-This is a documentation-only standard for Delta’s Everyday and Pace dashboards. Route-aware guidance is deferred.
+This standard covers Delta’s Everyday and Pace dashboards, parked ERP lookup and journey comparisons.
 
 ## Everyday and Pace
 
@@ -19,6 +19,12 @@ Drive, ERP and Settings stay available in the bottom navigation above the device
 ERP pricing opens while parked. The startup gate offers parked lookup before any location request. During a live drive, a recent reliable stationary reading is required. Movement or a loss of reliable location locks lookup without interrupting Drive. Settings retains its own scroll area, update notice and Escape-to-close behavior.
 
 Search by gantry, expressway or direction and save gantries by ID on the device. **Saved only** filters the list to those gantries. The detail view shows the verified rate, its dated Singapore-time band and the next verified change when one is available. **Now** follows Singapore time. A custom date or time and a selected tariff row set the crossing time. Compare saved gantries using an editable crossing time for each included gantry. Deselect a gantry to leave it out of the total while keeping it saved. The total uses the selected vehicle and is unavailable if any rate is unverified. Comparison alternatives are tariff times for those gantries. They do not infer a route or advise how to drive.
+
+**My journeys** is the default ERP view. Use **All gantries** to expand expressways alphabetically and find gantries by direction and travel order. Ramps are grouped separately. Star a gantry directly in the list. Connected favourites can start a journey.
+
+A journey stores its vehicle, selected gantries, repeat days and either a departure time or first crossing time. The timing sheet uses one-minute steps to the first gantry and 15-second steps between gantries. Observed intervals can retain seconds. Linked gantries on the same directed route follow map order. Review other connections and set travel times manually where the map gives no estimate. The comparison uses Singapore time and shows the selected start plus nearby rate changes across all crossings. Temporary dates, offsets or edits do not change a saved journey.
+
+Delta can suggest recent journeys from live GPS observations that bracket reviewed gantries. The suggestions store only gantry IDs, times and vehicle class locally for up to 30 days. A recurring sequence needs at least three separate drives, and a suggestion uses first crossing time when departure timing is uncertain. Settings can stop collection, clear recent crossings or open saved journeys. An explicit parked end is available during weak or stale GPS, and a recent moving fix blocks ending until that evidence expires or a reliable stationary fix replaces it.
 
 ## ERP states
 

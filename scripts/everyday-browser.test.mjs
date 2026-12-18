@@ -841,3 +841,55 @@ test('parked startup and the journey editor fit small phones and compare without
     await page.close();
   } finally { await browser.close();await new Promise(resolve=>http.close(resolve)); }
 });
+
+test('live ERP saves only bracketed local crossings and parked ending handles stale GPS', async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:412,height:915},serviceWorkers:'block'});
+    const at=Date.parse('2026-12-17T07:50:26+08:00');
+    await page.clock.install({time:at-60_000});
+    await page.addInitScript(()=>{
+      navigator.geolocation.watchPosition=ok=>{window.geoOk=ok;return 1;};
+      navigator.geolocation.clearWatch=()=>{window.cleared=true;};
+    });
+    await page.goto(url);
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedButton').click();
+    await page.waitForFunction(()=>window.geoOk);
+    await page.clock.pauseAt(at);
+    const click=locator=>locator.evaluate(node=>node.click());
+    await page.evaluate(async()=>{
+      const {sampleAt}=await import('./engine.js');
+      const {roads}=await (await fetch('./data/roads.json')).json();
+      const ids=['osm-way-652551699','osm-way-482108838','osm-way-482108839'];
+      window.journeyFix=(index,along,accuracy,speed)=>window.geoOk({
+        coords:{...sampleAt(roads.find(road=>road.id===ids[index]),along),accuracy,speed},
+        timestamp:Date.now(),
+      });
+    });
+    for (const [index,along] of [[0,161],[0,181],[0,201],[0,221],[0,241],[1,17],[2,5]]) {
+      await page.clock.runFor(1000);
+      await page.evaluate(([index,along])=>window.journeyFix(index,along,5,20),[index,along]);
+    }
+    const captured=await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-recent')));
+    assert.deepEqual(captured.map(drive=>drive.events.map(event=>event.id)),[[31]]);
+    assert.deepEqual(Object.keys(captured[0].events[0]).sort(),['id','time']);
+    await click(page.locator('#driveDestination'));
+    assert.equal(await page.getByRole('dialog',{name:'Drive in progress'}).isVisible(),true);
+    await click(page.getByRole('button',{name:'Resume drive'}));
+    await click(page.locator('#erpDestination'));
+    await page.clock.runFor(500);
+    await page.evaluate(()=>window.journeyFix(2,6,24,0));
+    await click(page.getByRole('button',{name:'I’m parked — end drive'}));
+    assert.match(await page.locator('#erpLookup').innerText(),/Wait until parked/);
+    await page.clock.runFor(1700);
+    await click(page.getByRole('button',{name:'I’m parked — end drive'}));
+    assert.equal(await page.evaluate(()=>window.cleared),true);
+    const recent=page.locator('.journey-card').filter({hasText:'recent drive'});
+    assert.match(await recent.innerText(),/CTE after Braddell Rd/);
+    await click(recent.getByRole('button',{name:'Create journey'}));
+    assert.equal(await page.getByLabel('Time is based on').inputValue(),'first');
+    await page.close();
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
