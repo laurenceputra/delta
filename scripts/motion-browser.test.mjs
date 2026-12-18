@@ -47,6 +47,7 @@ async function motionPage(browser, url, permission = 'granted') {
         gravity: !!event.accelerationIncludingGravity });
     });
   }, permission);
+  await page.clock.install();
   await page.goto(url);
   await page.waitForFunction(() => document.querySelector('#signalText')?.textContent.includes('Ready'));
   await page.locator('#parkedButton').click();
@@ -66,8 +67,9 @@ async function motionPage(browser, url, permission = 'granted') {
 
 async function samples(page, count, acceleration = { x: 0, y: 0, z: 0 }, interval = 230,
   rotation = { alpha: 0, beta: 0, gamma: 0 }, gravity = { x: 0, y: 0, z: 9.81 }) {
-  await page.evaluate(async ({ count, acceleration, interval, rotation, gravity }) => {
-    for (let index = 0; index < count; index++) {
+  for (let index = 0; index < count; index++) {
+    await page.clock.runFor(interval);
+    await page.evaluate(({ acceleration, rotation, gravity }) => {
       const event = new Event('devicemotion');
       Object.defineProperties(event, {
         acceleration: { value: acceleration },
@@ -75,9 +77,8 @@ async function samples(page, count, acceleration = { x: 0, y: 0, z: 0 }, interva
         rotationRate: { value: rotation },
       });
       window.dispatchEvent(event);
-      await new Promise(resolve => setTimeout(resolve, interval));
-    }
-  }, { count, acceleration, interval, rotation, gravity });
+    }, { acceleration, rotation, gravity });
+  }
 }
 
 test('Smooth Driving defaults on, uses parked permission and works without recording', { timeout: 45000 }, async () => {
@@ -89,6 +90,7 @@ test('Smooth Driving defaults on, uses parked permission and works without recor
     const border = page.locator('#motionBorder');
     assert.equal(await toggle.isChecked(), true);
     assert.equal(await page.evaluate(() => window.motionPermissionInGesture), true);
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()+500)));
     await samples(page, 23, undefined, 150);
     assert.equal(await border.evaluate(node => node.classList.contains('neutral')), false);
     assert.equal(await page.locator('#diagnosticsIndicator').isVisible(), false);
@@ -124,6 +126,7 @@ test('Smooth Driving defaults on, uses parked permission and works without recor
     assert.equal(await border.evaluate(node => node.classList.contains('neutral')), false);
     await toggle.uncheck();
     assert.equal(await border.isVisible(), false);
+    await page.clock.resume();
     await page.reload();
     await page.locator('#parkedButton').click();
     await page.locator('#settingsButton').click();
@@ -131,6 +134,7 @@ test('Smooth Driving defaults on, uses parked permission and works without recor
     assert.equal(await border.isVisible(), false);
     assert.equal(await page.evaluate(() => window.motionPermissionInGesture), undefined);
     await toggle.check();
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()+500)));
     await samples(page, 23, undefined, 150);
     assert.equal(await border.isVisible(), true);
     await page.close();

@@ -12,6 +12,14 @@ This is a documentation-only standard for Delta’s Everyday and Pace dashboards
 - Pause the live readings immediately on a weak fix or GPS error, or after two seconds without a fresh reliable fix. Show neutral **Last known** speed in both views and any current-session delta in Pace until five seconds after the last reliable source fix. Then replace those numbers with dashes. Suppress live exit projections when paused. Label any retained road, limit and exits as last known. Pace hides retained exit distances during the pause, while Everyday marks visible retained distances as stale.
 - Keep dashboard content focused on the current drive. Keep Drive details off the dashboard.
 
+## Navigation and parked ERP pricing
+
+Drive, ERP and Settings stay available in the bottom navigation above the device safe area. Each destination has a labelled icon and a touch target of at least 44 px. Returning to Drive keeps the selected Everyday or Pace view and the existing location watch and session. Keep the next three exits clear of the navigation.
+
+ERP pricing opens while parked. The startup gate offers parked lookup before any location request. During a live drive, a recent reliable stationary reading is required. Movement or a loss of reliable location locks lookup without interrupting Drive. Settings retains its own scroll area, update notice and Escape-to-close behavior.
+
+Search by gantry, expressway or direction and save gantries by ID on the device. **Saved only** filters the list to those gantries. The detail view shows the verified rate, its dated Singapore-time band and the next verified change when one is available. **Now** follows Singapore time. A custom date or time and a selected tariff row set the crossing time. Compare saved gantries using an editable crossing time for each included gantry. Deselect a gantry to leave it out of the total while keeping it saved. The total uses the selected vehicle and is unavailable if any rate is unverified. Comparison alternatives are tariff times for those gantries. They do not infer a route or advise how to drive.
+
 ## ERP states
 
 | State | Everyday | Pace |

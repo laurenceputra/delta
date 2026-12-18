@@ -644,3 +644,140 @@ test('live ERP waits for two precise fixes after a pause and reserves space thro
     await new Promise(resolve => http.close(resolve));
   }
 });
+
+test('parked ERP lookup uses SGT schedules, saves gantries and compares chosen crossing times', async () => {
+  const { http, url } = await preview();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
+  try {
+    const context = await browser.newContext({ viewport:{width:412,height:915},serviceWorkers:'block' });
+    const page = await context.newPage();
+    const at = Date.parse('2026-12-17T17:54:00+08:00');
+    await page.clock.install({ time:at-60_000 });
+    await page.addInitScript(() => {
+      window.watchCount=0;
+      navigator.geolocation.watchPosition=()=>++window.watchCount;
+    });
+    await page.goto(url);
+    await page.waitForFunction(() => document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedErpButton').click();
+    assert.equal(await page.evaluate(()=>window.watchCount),0,'parked lookup requires no location request');
+    await page.clock.pauseAt(at);
+    const click = locator => locator.evaluate(node=>node.click());
+    const search = page.getByRole('searchbox');
+    await search.fill('pie westbound');
+    assert.match(await page.getByRole('button',{name:/PIE at Woodsville Flyover/}).innerText(),/PIE westbound/);
+    await search.fill('cte northbound');
+    const before = page.getByRole('button',{name:/CTE before PIE exit/});
+    const after = page.getByRole('button',{name:/CTE after PIE/});
+    assert.match(await before.innerText(),/CTE northbound/);
+    await click(after);
+    assert.match(await page.locator('.lookup-quote').innerText(),/\$4.00[\s\S]*\$3.50 from 17:55 SGT/);
+    await page.clock.runFor(60_000);
+    assert.match(await page.locator('.lookup-price').innerText(),/\$3.50/);
+    await click(page.getByRole('button',{name:'☆ Save'}));
+    await click(page.getByRole('button',{name:/17:35–17:55/}));
+    assert.equal(await page.locator('input[type=time]').inputValue(),'17:35');
+    assert.equal(await page.locator('.lookup-price').innerText(),'$4.00');
+    await click(page.getByRole('button',{name:/ERP pricing/}));
+    await click(before);
+    await page.locator('input[type=time]').fill('17:25');
+    assert.match(await page.locator('.lookup-quote').innerText(),/Unavailable[\s\S]*\$0.50 from 17:30 SGT/);
+    await click(page.getByRole('button',{name:'☆ Save'}));
+    await page.clock.resume();
+    await page.reload();
+    await page.waitForFunction(() => document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedErpButton').click();
+    await page.getByRole('button',{name:'Saved only'}).click();
+    assert.equal(await page.locator('.lookup-result').count(),2);
+    await page.getByRole('button',{name:'Compare saved gantries'}).click();
+    const fields = page.locator('.lookup-comparison-row input[type=time]');
+    assert.equal(await fields.count(),2);
+    await page.locator('#erpLookup input[type=date]').fill('2026-12-17');
+    await page.getByLabel('Crossing time for CTE before PIE exit').fill('17:50');
+    await page.getByLabel('Crossing time for CTE after PIE').fill('17:55');
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'$4.50');
+    await page.getByLabel('Crossing time for CTE before PIE exit').fill('17:55');
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'$4.00');
+    await page.getByRole('checkbox',{name:'Include CTE before PIE exit'}).uncheck();
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'$3.50');
+    await page.getByRole('checkbox',{name:'Include CTE before PIE exit'}).check();
+    await page.getByLabel('Crossing time for CTE before PIE exit').fill('18:00');
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'Unavailable');
+    await page.locator('#erpLookup input[type=date]').fill('2026-12-25');
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'$0.00');
+    await page.locator('#erpLookup input[type=date]').fill('2027-01-01');
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'Unavailable');
+    assert.equal(await page.evaluate(()=>window.watchCount),0);
+    await context.close();
+  } finally {
+    await browser.close();
+    await new Promise(resolve => http.close(resolve));
+  }
+});
+
+test('bottom destinations preserve the Drive watch and lock live ERP when movement resumes', async () => {
+  const { http, url } = await preview();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage({ viewport:{width:390,height:844},serviceWorkers:'block' });
+    await page.clock.install();
+    await page.addInitScript(() => {
+      window.watchCount=0;
+      window.clearCount=0;
+      navigator.geolocation.watchPosition = ok => { window.geoOk=ok; return ++window.watchCount; };
+      navigator.geolocation.clearWatch = () => { window.clearCount++; };
+    });
+    await page.goto(url);
+    await page.waitForFunction(() => document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedButton').click();
+    await page.waitForFunction(() => window.geoOk);
+    await page.locator('#paceViewButton').click();
+    await page.evaluate(async () => {
+      const { sampleAt } = await import('./engine.js');
+      const { roads } = await (await fetch('./data/roads.json')).json();
+      const road = roads.find(candidate=>candidate.id==='osm-way-583979026');
+      window.driveFix=(along,speed)=>window.geoOk({
+        coords:{...sampleAt(road,along),accuracy:5,speed},timestamp:Date.now()
+      });
+      window.driveFix(110,0);
+    });
+    await page.clock.runFor(1000);
+    await page.evaluate(()=>window.driveFix(110,0));
+    await page.locator('#erpDestination').click();
+    assert.equal(await page.getByRole('searchbox').isVisible(),true);
+    await page.clock.runFor(500);
+    await page.evaluate(()=>window.driveFix(130,20));
+    assert.equal(await page.getByRole('searchbox').count(),0);
+    assert.match(await page.locator('#erpLookup').innerText(),/available while parked/);
+    await page.locator('#settingsButton').click();
+    assert.equal(await page.locator('#infoDrawer').isVisible(),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#settingsButton').evaluate(node=>node===document.activeElement),true);
+    await page.locator('#driveDestination').click();
+    assert.equal(await page.locator('#paceViewButton').getAttribute('aria-pressed'),'true');
+    assert.deepEqual(await page.evaluate(()=>[window.watchCount,window.clearCount]),[1,0]);
+    await page.locator('#settingsButton').click();
+    await page.locator('#changeModeButton').click();
+    await page.locator('#erpDestination').click();
+    assert.equal(await page.getByRole('searchbox').count(),0);
+    assert.equal(await page.getByRole('button',{name:'I’m parked — browse ERP'}).isVisible(),false,
+      'leaving a moving live session cannot expose an override');
+    await page.locator('#driveDestination').click();
+    await page.locator('#liveButton').click();
+    await page.waitForFunction(() => window.watchCount===2);
+    await page.clock.runFor(500);
+    await page.evaluate(()=>window.driveFix(130,0));
+    await page.clock.runFor(500);
+    await page.evaluate(()=>window.driveFix(130,0));
+    await page.locator('#settingsButton').click();
+    await page.locator('#changeModeButton').click();
+    await page.locator('#erpDestination').click();
+    assert.equal(await page.getByRole('searchbox').count(),0,'leaving Live revokes stationary authorization');
+    await page.getByRole('button',{name:'I’m parked — browse ERP'}).click();
+    assert.equal(await page.getByRole('searchbox').isVisible(),true);
+    await page.close();
+  } finally {
+    await browser.close();
+    await new Promise(resolve => http.close(resolve));
+  }
+});

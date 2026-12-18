@@ -54,7 +54,7 @@ async function geometry(page) {
       lastExit: [...document.querySelectorAll('#exitList li')].at(-1)?.getBoundingClientRect().bottom,
       speedInk: ink('#speedValue'), speedUnitInk: ink('.speed-unit'), deltaInk: ink('#deltaValue'),
       track: rect('.speed-track'), limit: rect('#limitValue'), warning: rect('#speedWarning'),
-      gear: rect('#settingsButton') };
+      gear: rect('#settingsButton'), navigation: rect('.destination-bar') };
   });
 }
 
@@ -65,7 +65,7 @@ function check(g, label) {
   assert.ok(g.speed.y === g.delta.y && Math.abs(g.speed.height - g.delta.height) < 1,
     `${label}: instrument cards should align`);
   assert.ok(g.gear.width >= 44 && g.gear.height >= 44, `${label}: gear touch target`);
-  assert.ok(g.exits.bottom <= g.height - 15, `${label}: bottom gutter`);
+  assert.ok(g.exits.bottom <= g.navigation.y, `${label}: exits overlap navigation`);
   assert.ok(g.lastExit <= g.height - 16, `${label}: third exit visible`);
   if (!label.includes('stress') && !label.includes('ahead cap')) assert.ok(g.rowNames.every(row =>
     row.glyphBottom <= row.rowBottom + 1 && row.glyphTop >= row.rowTop - 1),

@@ -253,9 +253,13 @@ test('settings gate, persisted list, secret handling, and compact layout', { tim
         page.on('dialog', dialog => dialog.accept());
         await page.locator('#uploadKeyInput').fill('ephemeral-test-upload-secret');
         await page.locator('#issueInput').fill('Test issue');
+        const uploadRequest = page.waitForRequest(request => request.method()==='POST' &&
+          new URL(request.url()).pathname==='/api/diagnostics/recordings');
         await page.locator('#uploadDiagnosticsButton').click();
-        await page.waitForFunction(() => document.querySelector('#diagnosticsStatus').textContent.includes('verified'));
-        assert.match(await page.locator('#diagnosticsStatus').textContent(), new RegExp(manifest.recordingId));
+        const recordingId = (await uploadRequest).postDataJSON().manifest.recordingId;
+        await page.waitForFunction(id => document.querySelector('#diagnosticsStatus').textContent
+          .includes('Upload '+id+' verified'), recordingId);
+        assert.match(await page.locator('#diagnosticsStatus').textContent(), new RegExp(recordingId));
         assert.equal(await page.locator('#diagnosticsList option').count(), 0);
         assert.equal(await page.locator('#uploadKeyInput').inputValue(), '');
       }
