@@ -63,7 +63,7 @@ export function quoteWindow(snapshot, key, vehicle, earliest, latest) {
 export function pausedErp(snapshot, quote, fix, speedKmh, vehicle) {
   const seconds = GPS_HOLD_MS / 1000;
   const reach = fix.accuracy + Math.max(160, speedKmh + 20) / 3.6 * seconds + 0.5 * 5 * seconds ** 2;
-  if (!Number.isFinite(reach) || !quote || quote.gantry.ramp || quote.skippedGantries.length ||
+  if (!Number.isFinite(reach) || !quote || quote.price?.max === 0 || quote.gantry.ramp || quote.skippedGantries.length ||
       !quote.path.length || quote.distanceM <= reach) return null;
 
   // Forecast paths already prove each forward link. Chain IDs distinguish the
@@ -224,12 +224,14 @@ function canSkipUncertainCrossing(snapshot, {gantry,distanceM}, vehicle, accurac
     inspectWindow(snapshot,key,vehicle,earliest,latest)?.hasVerifiedRate === false;
 }
 
-export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh, vehicle, onUncertainCrossing }) {
+export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh, vehicle,
+  onUncertainCrossing, onFreeExhaustion }) {
   if (!Number.isFinite(now) || !Number.isFinite(speedKmh) || speedKmh < 10) return null;
   const date = singaporeDay(now).date;
   if (date < snapshot.from || date > snapshot.through) return null;
   const skippedGantries = [];
   let fallback = null;
+  let lastFreeDistance = -Infinity;
   const ahead = gantriesAhead(tracker, state, snapshot.gantries, accuracyM, now,true);
   let skippedUncertainCrossing = false;
   const etaFor = candidate => candidate.distanceM * 3.6 / speedKmh;
@@ -268,9 +270,16 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
     const rateWindow = (earliest,latest) => quoteWindow(snapshot,next.gantry.rateKey,vehicle,earliest,latest);
     const near = price && inspectWindow(snapshot,next.gantry.rateKey,vehicle,
       Math.max(now,arrive-120_000),arrive+120_000);
-    const cutoff = price && (window.changes[0] ?? near?.changes
+    const nearbyChanges = near?.changes
       .filter(change=>change.before!==null && change.after!==null && change.time>now)
-      .sort((a,b)=>Math.abs(a.time-arrive)-Math.abs(b.time-arrive))[0]);
+      .sort((a,b)=>Math.abs(a.time-arrive)-Math.abs(b.time-arrive));
+    const freeRise = price?.max === 0 && nearbyChanges?.find(change=>
+      change.time > arrivalWindow.latest && change.before === 0 && change.after > 0);
+    if (price?.max === 0 && !freeRise) {
+      lastFreeDistance = next.distanceM;
+      continue;
+    }
+    const cutoff = price && (freeRise || window.changes[0] || nearbyChanges?.[0]);
     const nextChange = cutoff || undefined;
     const guidance = close && cutoff && cutoff.time>now && !next.gantry.ramp && !skippedGantries.length &&
       !(price.min===price.max && ((cutoff.after<cutoff.before && arrive>=cutoff.time) ||
@@ -281,13 +290,14 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
       skippedGantries:[...skippedGantries] };
     if (price) {
       if (skippedGantries.length) {
-        if (!skippedUncertainCrossing && skippedGantries.length === 1 && closePair(fallback, next))
+        if (!skippedUncertainCrossing && skippedGantries.length === 1 &&
+            fallback.distanceM > lastFreeDistance && closePair(fallback, next))
           result.peek = { kind:'before', gantry:fallback.gantry };
       } else {
         const following = ahead.next().value;
         if (following && !following.uncertainCrossing && closePair(next, following)) {
           const secondPrice = rates(following, arrival(following))?.price;
-          if (secondPrice) result.peek = { kind:'then', gantry:following.gantry,
+          if (secondPrice?.max > 0) result.peek = { kind:'then', gantry:following.gantry,
             price:secondPrice, exitFirst:following.exitFirst,
             gapSeconds:etaFor(following)-etaSeconds };
         }
@@ -299,5 +309,6 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
     if (!window || window.hasVerifiedRate) return skippedUncertainCrossing ? null : result;
     skippedGantries.push(next.gantry);
   }
+  if (!skippedUncertainCrossing && !fallback && Number.isFinite(lastFreeDistance)) onFreeExhaustion?.();
   return skippedUncertainCrossing ? null : fallback;
 }

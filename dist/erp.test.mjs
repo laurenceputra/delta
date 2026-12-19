@@ -204,6 +204,48 @@ test('peek uses only an adjacent priced gantry within both spacing limits', () =
   assert.ok(snapshot.gantries.every(g=>g.location?.length));
 });
 
+test('verified free gantries yield to payable ones without masking missing rates or adding a peek', () => {
+  const way = road('mainline',12000), tracker = graph([way]);
+  const gantry = (id,atM,rateKey) => ({id,atM,rateKey,roadId:way.id,direction:'N'});
+  const free = gantry(1,500,'free'), paid = gantry(2,950,'35'), unknown = gantry(3,700,'54');
+  const freeLater = gantry(4,1200,'free'), paidLater = gantry(5,1400,'35');
+  const freeOutcomes = [];
+  const forecast = gantries => forecastErp({snapshot:{...snapshot,gantries,
+    weekday:{...snapshot.weekday,free:[[0,1440,0]]}},tracker,state:state(way.id),
+    now:sgt('08:10:00'),accuracyM:5,speedKmh:80,vehicle:'car',
+    onFreeExhaustion:()=>freeOutcomes.push(gantries)});
+
+  const quote = forecast([free,paid,freeLater,paidLater]);
+  assert.equal(quote.gantry,paid);
+  assert.deepEqual(quote.skippedGantries,[]);
+  assert.equal(quote.peek,undefined);
+  assert.equal(forecast([free,unknown]).gantry,unknown);
+  assert.equal(forecast([unknown,freeLater]).gantry,unknown);
+  assert.equal(forecast([free,{...paid,atM:10001}]),null);
+  assert.equal(forecast([free]),null);
+  assert.equal(freeOutcomes.length,2);
+});
+
+test('a verified free approach still quotes a nearby future charge and a window spanning it', () => {
+  const way = road('cutoff'), tracker = graph([way]);
+  const gantry = {id:1,atM:1000,rateKey:'opening',roadId:way.id,direction:'N'};
+  const tariff = {...snapshot,gantries:[gantry],weekday:{...snapshot.weekday,
+    opening:[[0,482,100],[482,485,0],[485,1440,200]]}};
+  let exhausted = false;
+  const forecast = clock => forecastErp({snapshot:tariff,tracker,state:state(way.id),accuracyM:5,
+    now:sgt(clock),speedKmh:80,vehicle:'car',onFreeExhaustion:()=>{exhausted=true;}});
+
+  const buffer = forecast('08:02:30');
+  assert.deepEqual([buffer.price.min,buffer.price.max],[0,0]);
+  assert.deepEqual(buffer.nextChange,{time:sgt('08:05:00'),before:0,after:200});
+  assert.ok(buffer.arrivalWindow.latest < buffer.nextChange.time);
+  assert.equal(pausedErp(tariff,buffer,{accuracy:5},80,'car'),null);
+  const mixed = forecast('08:04:15');
+  assert.deepEqual([mixed.price.min,mixed.price.max],[0,200]);
+  assert.equal(mixed.nextChange.time,sgt('08:05:00'));
+  assert.equal(exhausted,false);
+});
+
 test('earlier cutoff uses the real boundary and permits no false out-of-reach claim', () => {
   const now=sgt('08:04:30'), cutoff={time:now+30_000,before:200,after:300};
   const options={now,cutoff,speedKmh:90,limitKmh:90,accuracyM:10};

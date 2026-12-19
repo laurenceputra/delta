@@ -151,7 +151,6 @@ test('dashboard cards, exit rows, and Settings fit mobile and landscape viewport
     await page.goto(url);
     await page.evaluate(() => {
       document.querySelector('#safetyGate').hidden = true;
-      document.querySelector('#setupPanel').hidden = true;
       document.querySelector('#drivePanel').hidden = false;
       document.documentElement.dataset.dashboardView = 'pace';
     });

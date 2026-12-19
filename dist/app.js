@@ -11,7 +11,7 @@ const speedWarningState = new SpeedWarning();
 function readingTone(element,tone){for(const name of ['good','caution','danger','neutral'])element.classList.toggle(`reading-${name}`,name===tone);}
 
 const $ = id => document.getElementById(id);
-const ui = Object.fromEntries(['collectRecentErp','clearRecentErp','manageErpJourneys','recentErpStatus','driveSessionDialog','driveSessionMessage','resumeDriveButton','endDriveButton','driveView','driveDestination','erpLookup','erpDestination','parkedErpButton','erpStrip','erpSummary','erpLabel','erpMetrics','erpFarCutoff','erpDetail','showErpToggle','showExitsToggle','erpVehicle','exitsCard','motionEnableButton','motionCalibrateButton','motionBorderToggle','motionStatus','motionSummary','motionBorder','unevenMotion','clock','statusIcon','everydayViewButton','paceViewButton','signalSupport','appVersion','updateNotice','updateButton','themeSelect','wakeButton','settingsButton','safetyGate','parkedButton','demoSettings','speedWarning','deltaLabel','infoDrawer','closeInfoButton','drawerBackdrop','modeBadge','signalText','signalDot','setupPanel','liveButton','demoButton','drivePanel','changeModeButton','roadHeadingLabel','roadRef','roadDirection','instrumentGrid','speedStatus','speedValue','speedTrackFill','limitValue','limitContext','limitHeading','deltaValue','deltaDescription','exitList','elapsedLabel','elapsedValue','accuracyValue','updatedValue','roadNote','trackingDiagnostics','completedSummary','completedSummaryText','exitsTitle','exitForecastLabel','demoControls','demoRoad','demoDirection','demoSpeed','demoSpeedOutput','demoPlayButton','networkText','coverageText','sourceText','recordDiagnosticsButton','exportDiagnosticsButton','deleteDiagnosticsButton','clearDiagnosticsButton','uploadDiagnosticsButton','diagnosticsList','issueInput','uploadKeyInput','diagnosticsStatus','diagnosticsIndicator'].map(id => [id,$(id)]));
+const ui = Object.fromEntries(['collectRecentErp','clearRecentErp','manageErpJourneys','recentErpStatus','driveSessionDialog','driveSessionMessage','resumeDriveButton','endDriveButton','driveView','driveDestination','erpLookup','erpDestination','parkedErpButton','erpStrip','erpSummary','erpLabel','erpMetrics','erpFarCutoff','erpDetail','showErpToggle','showExitsToggle','erpVehicle','exitsCard','motionEnableButton','motionCalibrateButton','motionBorderToggle','motionStatus','motionSummary','motionBorder','unevenMotion','clock','statusIcon','everydayViewButton','paceViewButton','signalSupport','appVersion','updateNotice','updateButton','themeSelect','wakeButton','settingsButton','safetyGate','parkedButton','demoSettings','speedWarning','deltaLabel','infoDrawer','closeInfoButton','drawerBackdrop','modeBadge','signalText','signalDot','liveButton','demoButton','drivePanel','roadHeadingLabel','roadRef','roadDirection','instrumentGrid','speedStatus','speedValue','speedTrackFill','limitValue','limitContext','limitHeading','deltaValue','deltaDescription','exitList','elapsedLabel','elapsedValue','accuracyValue','updatedValue','roadNote','trackingDiagnostics','completedSummary','completedSummaryText','exitsTitle','exitForecastLabel','demoControls','demoRoad','demoDirection','demoSpeed','demoSpeedOutput','demoPlayButton','networkText','coverageText','sourceText','recordDiagnosticsButton','exportDiagnosticsButton','deleteDiagnosticsButton','clearDiagnosticsButton','uploadDiagnosticsButton','diagnosticsList','issueInput','uploadKeyInput','diagnosticsStatus','diagnosticsIndicator'].map(id => [id,$(id)]));
 const STALE_MS = 15000;
 const GPS_PAUSE_MS = 2000;
 const GPS_CLOCK_TOLERANCE_MS = 250;
@@ -19,8 +19,8 @@ let displayFix = null, displayTimer = null, displayPaused = false, lastFixWeak =
 const colorScheme=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(choice){const resolved=choice==='system'?(colorScheme.matches?'dark':'light'):choice;document.documentElement.dataset.theme=resolved;document.querySelector('meta[name="theme-color"]')?.setAttribute('content',resolved==='light'?'#e8efe5':'#101411');ui.themeSelect.value=choice;}
 function initTheme(){let choice='system';try{choice=localStorage.getItem('delta-theme')||'system';}catch{}if(!['system','light','dark'].includes(choice))choice='system';applyTheme(choice);ui.themeSelect.addEventListener('change',()=>{try{localStorage.setItem('delta-theme',ui.themeSelect.value);}catch{}applyTheme(ui.themeSelect.value);});colorScheme.addEventListener('change',()=>{if(ui.themeSelect.value==='system')applyTheme('system');});}
-let parkedConfirmed=false, dataReady=false, startLiveAfterLoad=false;
-let erpParked=false, liveMotionObserved=false, freshMotionAt=null;
+let parkedConfirmed=false, dataReady=false, pendingDrive=null;
+let freshMotionAt=null, wakeGeneration=0;
 let diagnostics=null;
 let smoothDriving=null;
 const diagnosticSelection=()=>ui.diagnosticsList.value;
@@ -57,8 +57,15 @@ function initDashboardView(){
   ui.paceViewButton.addEventListener('click',()=>setDashboardView('pace'));
 }
 function setSignal(message,tone='',support=''){ui.signalText.textContent=message;ui.signalSupport.textContent=support;const alert=mode==='live'&&['warn','caution','danger'].includes(tone);ui.statusIcon.hidden=!alert;ui.statusIcon.className=`status-icon ${tone}`;ui.modeBadge.hidden=alert;ui.signalDot.hidden=alert;ui.signalDot.className=`signal-dot ${tone}`;}
-function setMode(next) { if(mode==='live'&&next!=='live'&&diagnostics?.active)void diagnostics.stop();mode=next; if(next!=='live')smoothDriving?.disable(); ui.setupPanel.hidden=next!=='ready'; ui.drivePanel.hidden=next==='ready'; ui.demoControls.hidden=next!=='demo';ui.demoSettings.hidden=next!=='demo'; ui.modeBadge.textContent=next==='demo'?'DEMO · SIMULATED':next==='live'?'LIVE LOCATION':'READY'; ui.modeBadge.classList.toggle('demo',next==='demo'); }
+function setMode(next) { if(mode==='live'&&next!=='live'&&diagnostics?.active)void diagnostics.stop();mode=next; if(next!=='live')smoothDriving?.disable(); ui.drivePanel.hidden=false; ui.liveButton.hidden=next==='live'; ui.demoButton.hidden=next==='demo'; ui.demoControls.hidden=next!=='demo';ui.demoSettings.hidden=next!=='demo'; ui.modeBadge.textContent=next==='demo'?'DEMO · SIMULATED':next==='live'?'LIVE LOCATION':'READY'; ui.modeBadge.classList.toggle('demo',next==='demo'); }
 function clearSession() { speedWarningState.reset();
+  wakeGeneration++;
+  const previousWake=wakeLock;
+  wakeLock=null;
+  if (previousWake) void previousWake.release();
+  ui.wakeButton.setAttribute('aria-pressed','false');
+  ui.wakeButton.textContent='wakeLock'in navigator?'Screen awake: off':'Screen awake unavailable';
+  freshMotionAt=null;
   recentErp?.end();
   clearTimeout(displayTimer);
   displayTimer = null;
@@ -110,7 +117,7 @@ function statusCopy(state,road){
   return {main,support,contextText,gps,match,timing};
 }
 const erpTime = new Intl.DateTimeFormat('en-SG', { timeZone:'Asia/Singapore', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
-const erpDollars = cents => '$' + (cents / 100).toFixed(2);
+const erpDollars = cents => cents === 0 ? 'Free' : '$' + (cents / 100).toFixed(2);
 function initForecastSettings() {
   const toggles = [[ui.showErpToggle,'delta-show-erp'],[ui.showExitsToggle,'delta-show-exits']];
   try {
@@ -190,12 +197,14 @@ function renderErp(state,fix,heldFix,newDisplayFix,sourceFix) {
     state.confidence!=='high' || state.status!=='tracking';
   const show = enabled && ui.showErpToggle.checked;
   let crossing = false;
+  let freeExhaustion = false;
   const canForecast = show && !displayPaused && fix && tracker;
   const forecast = canForecast && forecastErp({snapshot:ERP_SNAPSHOT, tracker, state, accuracyM:fix.accuracy, now:fix.timestamp,
       speedKmh:state?.speedKmh, vehicle:ui.erpVehicle.value,
-      onUncertainCrossing:() => { crossing = sameMainline && !recovering; }});
+      onUncertainCrossing:() => { crossing = sameMainline && !recovering; },
+      onFreeExhaustion:() => { freeExhaustion = sameMainline && !recovering; }});
   const quote = forecast && (forecast.gantry.ramp || sameMainline && !recovering) ? forecast : null;
-  const keepPanel = show && erpConfirmedMainline && road?.kind==='expressway';
+  const keepPanel = show && !freeExhaustion && erpConfirmedMainline && road?.kind==='expressway';
   const vehicle = ui.erpVehicle.value;
   if (!keepPanel || crossing || (newDisplayFix && !quote && !checking) || state?.candidateRoad ||
       (lastConfirmedErp && (lastConfirmedErp.vehicle !== vehicle ||
@@ -236,7 +245,7 @@ function renderErp(state,fix,heldFix,newDisplayFix,sourceFix) {
     return;
   }
   const {price,nextChange,close,etaSeconds,exitFirst,guidance} = quote;
-  const money = cents => !close && cents%100===0 ? '$'+cents/100 : erpDollars(cents);
+  const money = cents => !close && cents>0 && cents%100===0 ? '$'+cents/100 : erpDollars(cents);
   const cost = price ? price.min===price.max ? money(price.min) :
     money(price.min)+'–'+money(price.max) : 'Rate not verified';
   const eta = pace ? fmtTime(Math.ceil(etaSeconds)) :
@@ -389,15 +398,12 @@ function render(state, fix, sourceFix = false) {
   renderErp(state,fix,heldFix,newDisplayFix,sourceFix);
   if (mode==='live') {
     if (newDisplayFix && isStationary()) {
-      liveMotionObserved=false;
       freshMotionAt=null;
     } else if (sourceFix && state?.acceptedFix && sourceAge >= -GPS_CLOCK_TOLERANCE_MS &&
         sourceAge < GPS_PAUSE_MS && (newDisplayFix && gpsSpeed > 1 || Number.isFinite(fix.speed) && fix.speed*3.6 > 1)) {
-      liveMotionObserved=true;
       freshMotionAt=fix.timestamp;
     }
   }
-  erpLookup?.sync();
   const exits=(held||displayPaused?(state?.heldExits?.length?state.heldExits:state?.exits||[]):(state?.exits||[])).slice(0,3);ui.exitsTitle.textContent=(held||displayPaused)&&exits.length?'Last known exits':'Next exits';ui.exitForecastLabel.textContent=(held||displayPaused)&&exits.length?'LAST KNOWN MAINLINE':exits.some(exit=>Number.isFinite(exit.projectedDeltaSeconds))?'CURRENT-SPEED PROJECTION':'EXPRESSWAY MAINLINE';
   ui.exitList.replaceChildren();
   if(!exits.length){const li=document.createElement('li');li.className='empty-exits';li.textContent=road?'Exits available on confirmed expressway mainlines.':'Upcoming exits will appear when the road is identified.';ui.exitList.append(li);}
@@ -461,7 +467,7 @@ function onFix(position){ if(mode!=='live')return; const c=position.coords;const
   const state=tracker.update(fix);recentErp?.observe(tracker,state,fix,Date.now(),ui.erpVehicle.value);if(state?.acceptedFix)lastFixTime=Date.now();recordDiagnostic('state',{fix,match:tracker?.diagnosticSnapshot?.()??null,state:{status:state.status,reason:state.reason,gpsStatus:state.gpsStatus,roadMatchStatus:state.roadMatchStatus,timingStatus:state.timingStatus,road:state.road,visualRoad:state.visualRoad,candidateRoad:state.candidateRoad,routeContext:state.routeContext,entryTime:state.entryTime,approachTime:state.approachTime,expresswayEntryTime:state.expresswayEntryTime,entryTimingAnchorAt:state.entryTimingAnchorAt,entryTimingSource:state.entryTimingSource,latestApproachFixAt:state.latestApproachFixAt,timingBasis:state.timingBasis,deltaSeconds:state.deltaSeconds,recovery:state.recovery,reconstructionStatus:state.reconstructionStatus,incompleteJourney:state.incompleteJourney,visualSpeedKmh:state.visualSpeedKmh,visualLimitKmh:state.visualLimitKmh,visualLimitSource:state.visualLimitSource,previousDelta:state.previousDelta,localEvidenceMs:tracker?.localEvidenceMs??null}});render(state,fix,true);}catch(err){recordDiagnostic('error',{message:String(err)});setSignal('Road data unavailable','warn');console.error(err);} }
 function invalidateLocation(message){recentErp?.gap();const state=tracker?.invalidate(message,true);recordDiagnostic('signal',{message,state:state?{status:state.status,road:state.road,routeContext:state.routeContext,gpsStatus:state.gpsStatus,timingStatus:state.timingStatus,recovery:state.recovery,reconstructionStatus:state.reconstructionStatus}:null});if(state)render(state,null);else resetDashboard();const status=state?statusCopy(state,state.visualRoad||state.road||state.routeContext):null;if(!ui.signalText.closest('.session-strip').classList.contains('pace-road-merged'))setSignal(status?.main||message,'warn',dashboardView==='everyday'?status?.contextText||'No road context':status?.support||'No road context');}
 function onLocationError(err){ if(mode!=='live')return;recordDiagnostic('error',{code:err.code,message:err.message||null});const text=err.code===1?'Location permission denied':err.code===2?'Location temporarily unavailable':'Location timed out';invalidateLocation(text); }
-function startLive(){if(!parkedConfirmed||startupUpdatePending||updateActivationPending)return;selectDestination('drive',false);erpParked=false;sessionStarted=true;closeInfoIfOpen();clearSession();resetDashboard();setMode('live');void smoothDriving.enable();setSignal('Requesting precise location…','warn');if(!roadsData||!tracker){setSignal('Road data unavailable · reload to retry','warn');return;}if(!navigator.geolocation){setSignal('Location unavailable in this browser','warn');return;}recentErp?.start(Date.now(),ui.erpVehicle.value);watchId=navigator.geolocation.watchPosition(onFix,onLocationError,{enableHighAccuracy:true,maximumAge:0,timeout:12000});staleTimer=setInterval(()=>{if(mode!=='live')return;const before=tracker?.state?.previousDelta;const state=tracker?.tick(Date.now());if(before!==state?.previousDelta)render(state,lastRenderedFix);if(lastKnownEntryTime)ui.elapsedValue.textContent=fmtTime((Date.now()-lastKnownEntryTime)/1000);refreshHeldAge(state);if(lastFixTime&&Date.now()-lastFixTime>STALE_MS){lastFixTime=0;invalidateLocation('Location stale · waiting for signal');}},1000);requestWake();}
+function startLive(){sessionStarted=true;clearSession();resetDashboard();setMode('live');void smoothDriving.enable();setSignal('Requesting precise location…','warn');if(!roadsData||!tracker){setSignal('Road data unavailable · reload to retry','warn');return;}if(!navigator.geolocation){setSignal('Location unavailable in this browser','warn');return;}recentErp?.start(Date.now(),ui.erpVehicle.value);watchId=navigator.geolocation.watchPosition(onFix,onLocationError,{enableHighAccuracy:true,maximumAge:0,timeout:12000});staleTimer=setInterval(()=>{if(mode!=='live')return;const before=tracker?.state?.previousDelta;const state=tracker?.tick(Date.now());if(before!==state?.previousDelta)render(state,lastRenderedFix);if(lastKnownEntryTime)ui.elapsedValue.textContent=fmtTime((Date.now()-lastKnownEntryTime)/1000);refreshHeldAge(state);if(lastFixTime&&Date.now()-lastFixTime>STALE_MS){lastFixTime=0;invalidateLocation('Location stale · waiting for signal');}},1000);requestWake();}
 function roadKey(road){return road.id||`${road.ref}|${road.direction}|${road.name}`;}
 function buildDemoChains(ref){const byId=new Map(roadList().map(r=>[r.id,r]));return (roadsData.chains||[]).filter(c=>c.ref===ref).sort((a,b)=>b.lengthM-a.lengthM).slice(0,2).map(meta=>{const chain=[],seen=new Set();let road=byId.get(meta.firstRoadId);while(road&&!seen.has(road.id)&&road.chainId===meta.id){chain.push(road);seen.add(road.id);road=byId.get(road.nextRoadIds?.[0]);}chain.demoDirection=meta.travelDirection;return chain;});}
 function populateDemo(){const refs=[...new Set(roadList().map(r=>r.ref).filter(Boolean))].sort();ui.demoRoad.replaceChildren(...refs.map(ref=>new Option(ref,ref)));if(refs.includes('BKE'))ui.demoRoad.value='BKE';updateDemoDirections();}
@@ -477,15 +483,23 @@ function selectDemoRoad(){demoChain=ui.demoDirection._chains?.[Number(ui.demoDir
   }
   tracker?.reset();displayFix=null;lastConfirmedErp=null;lastDelta=null;tickDemo(0);}
 function tickDemo(seconds=1){if(mode!=='demo'||!demoRoad||demoPaused)return;const speed=Number(ui.demoSpeed.value);ui.demoSpeedOutput.value=`${speed} km/h`;const length=demoChain.reduce((n,r)=>n+roadLengthM(r),0);if(Number.isFinite(length)&&length>0)demoDistance=(demoDistance+speed/3.6*seconds)%length;let remaining=demoDistance,segment=demoChain[0];for(const road of demoChain){const n=roadLengthM(road);if(remaining<=n){segment=road;break;}remaining-=n;}const point=sampleAt(segment,remaining);if(!point)return;if(seconds>0)demoClock+=seconds*1000;const fix={...point,accuracy:5,speed:speed/3.6,timestamp:demoClock};try{render(tracker.update(fix),fix,true);}catch(err){setSignal('Demo road unavailable','warn');console.error(err);}}
-function startDemo(){if(!parkedConfirmed||startupUpdatePending||updateActivationPending)return;selectDestination('drive',false);sessionStarted=true;closeInfoIfOpen();clearSession();resetDashboard();setMode('demo');if(!roadsData||!tracker){setSignal('Road data unavailable · reload to retry','warn');return;}populateDemo();demoTimer=setInterval(()=>tickDemo(1),1000);}
-function showReady(){
-  if(mode==='live')erpParked=false;
-  closeInfoIfOpen();
-  clearSession();
-  setMode('ready');
-  wakeLock?.release();
-  setSignal('Choose a mode to begin');
-  resetDashboard();
+function startDemo(){sessionStarted=true;clearSession();resetDashboard();setMode('demo');if(!roadsData||!tracker){setSignal('Road data unavailable · reload to retry','warn');return;}populateDemo();demoTimer=setInterval(()=>tickDemo(1),1000);}
+function launchPendingDrive() {
+  if (!dataReady || !pendingDrive) return;
+  const next=pendingDrive;
+  pendingDrive=null;
+  if (next===mode) return;
+  if (next==='live') startLive();
+  else startDemo();
+}
+function requestDrive(next) {
+  if (!parkedConfirmed || startupUpdatePending || updateActivationPending) return;
+  selectDestination('drive',false);
+  if (next===mode || next===pendingDrive) return;
+  pendingDrive=next;
+  if (next==='live') smoothDriving.preparePermission();
+  if (dataReady) launchPendingDrive();
+  else setSignal('Loading Singapore road names…');
 }
 function recentSpeed() {
   if (freshMotionAt!=null && Date.now()-freshMotionAt<GPS_PAUSE_MS) return Infinity;
@@ -499,13 +513,12 @@ function recentSpeed() {
 function endParkedDrive() {
   if (mode==='live' && recentSpeed()>1) return false;
   if (ui.driveSessionDialog.open) ui.driveSessionDialog.close();
-  showReady();
-  if (parkedConfirmed) {
-    liveMotionObserved=false;
-    freshMotionAt=null;
-    erpParked=true;
-  }
-  erpLookup?.sync();
+  pendingDrive=null;
+  clearSession();
+  setMode('ready');
+  resetDashboard();
+  setSignal('Drive ended');
+  selectDestination('erp');
   return true;
 }
 function openDriveSession() {
@@ -513,8 +526,33 @@ function openDriveSession() {
   ui.driveSessionDialog.showModal();
   ui.resumeDriveButton.focus();
 }
-async function requestWake(){if(!('wakeLock'in navigator)||document.visibilityState!=='visible'||mode==='ready')return;try{wakeLock=await navigator.wakeLock.request('screen');ui.wakeButton.setAttribute('aria-pressed','true');ui.wakeButton.textContent='Screen awake: on';wakeLock.addEventListener('release',()=>{wakeLock=null;ui.wakeButton.setAttribute('aria-pressed','false');ui.wakeButton.textContent='Screen awake: off';});}catch{ui.wakeButton.setAttribute('aria-pressed','false');ui.wakeButton.textContent='Screen awake unavailable';}}
-async function toggleWake(){if(wakeLock){await wakeLock.release();wakeLock=null;}else await requestWake();}
+async function requestWake(){
+  if (!('wakeLock' in navigator) || document.visibilityState!=='visible' || mode==='ready' || wakeLock) return;
+  const generation=wakeGeneration;
+  try {
+    const lock=await navigator.wakeLock.request('screen');
+    if (generation!==wakeGeneration || mode==='ready' || wakeLock) {await lock.release();return;}
+    wakeLock=lock;
+    ui.wakeButton.setAttribute('aria-pressed','true');
+    ui.wakeButton.textContent='Screen awake: on';
+    lock.addEventListener('release',()=>{
+      if (wakeLock!==lock) return;
+      wakeLock=null;
+      ui.wakeButton.setAttribute('aria-pressed','false');
+      ui.wakeButton.textContent='Screen awake: off';
+    });
+  } catch {
+    if (generation===wakeGeneration) ui.wakeButton.textContent='Screen awake unavailable';
+  }
+}
+async function toggleWake(){
+  if (!wakeLock) {await requestWake();return;}
+  const lock=wakeLock;
+  wakeLock=null;
+  ui.wakeButton.setAttribute('aria-pressed','false');
+  ui.wakeButton.textContent='Screen awake: off';
+  await lock.release();
+}
 let erpLookup,recentErp;
 function isStationary() {
   const state=tracker?.state;
@@ -541,11 +579,7 @@ function initDestinations() {
   recentErp=createRecentErp(ERP_SNAPSHOT.reviewStatus==='approved'?ERP_SNAPSHOT.gantries:[],
     localStorage,()=>erpLookup?.refreshRecent());
   recentErp.prune();
-  erpLookup=createErpLookup(ui.erpLookup,() => roadsData,
-    () => parkedConfirmed && (mode==='live' ? isStationary() : erpParked && !liveMotionObserved),
-    () => parkedConfirmed && mode!=='live' && !liveMotionObserved && !erpParked,
-    () => { erpParked=true; },
-    () => mode==='live', () => selectDestination('drive'), endParkedDrive,recentErp);
+  erpLookup=createErpLookup(ui.erpLookup,() => roadsData,recentErp);
   ui.collectRecentErp.checked=recentErp.enabled();
   ui.collectRecentErp.addEventListener('change',() => recentErp.setEnabled(ui.collectRecentErp.checked));
   ui.clearRecentErp.addEventListener('click',() => {
@@ -558,19 +592,19 @@ function initDestinations() {
     erpLookup.showJourneys();
   });
   ui.driveDestination.addEventListener('click',() => {
-    if (!ui.driveView.hidden && ui.infoDrawer.hidden && mode!=='ready') openDriveSession();
+    if (!parkedConfirmed) return;
+    if (mode==='ready') requestDrive('live');
+    else if (!ui.driveView.hidden && ui.infoDrawer.hidden) openDriveSession();
     else selectDestination('drive');
   });
   ui.resumeDriveButton.addEventListener('click',() => ui.driveSessionDialog.close());
   ui.endDriveButton.addEventListener('click',() => {
-    if (endParkedDrive()) ui.liveButton.focus();
-    else ui.driveSessionMessage.textContent='Wait until parked to end the drive.';
+    if (!endParkedDrive()) ui.driveSessionMessage.textContent='Wait until parked to end the drive.';
   });
-  ui.erpDestination.addEventListener('click',() => selectDestination('erp'));
+  ui.erpDestination.addEventListener('click',() => {if (parkedConfirmed) selectDestination('erp');});
   ui.parkedErpButton.addEventListener('click',() => {
     if (startupUpdatePending || updateActivationPending) return;
     parkedConfirmed=true;
-    erpParked=true;
     ui.safetyGate.hidden=true;
     selectDestination('erp');
   });
@@ -579,7 +613,23 @@ function openInfo(){lastFocus=document.activeElement;ui.drawerBackdrop.hidden=fa
 function closeInfoIfOpen(){if(!ui.infoDrawer.hidden)closeInfo();}
 function closeInfo(){ui.drawerBackdrop.hidden=true;ui.infoDrawer.hidden=true;ui.settingsButton.setAttribute('aria-expanded','false');lastFocus?.focus();}
 function syncVisibleHeight(){const height=window.visualViewport?.height||window.innerHeight;document.documentElement.style.setProperty('--visible-height',`${Math.round(height)}px`);}
-function initEvents(){initDestinations();smoothDriving=new SmoothDrivingController({ui,getContext:()=>({mode,parked:parkedConfirmed,speedKmh:tracker?.state?.visualSpeedKmh??tracker?.state?.speedKmh,gpsFresh:tracker?.state?.gpsStatus==='fresh', gpsFix:lastRenderedFix?.timestamp && Date.now()-lastRenderedFix.timestamp<2000 ? lastRenderedFix : null}),getDiagnostics:()=>diagnostics});smoothDriving.init();initTheme();initDashboardView();initForecastSettings();syncVisibleHeight();window.visualViewport?.addEventListener('resize',syncVisibleHeight);window.addEventListener('resize',syncVisibleHeight);ui.parkedButton.addEventListener('click',()=>{if(startupUpdatePending||updateActivationPending)return;parkedConfirmed=true;startLiveAfterLoad=true;smoothDriving.preparePermission();ui.safetyGate.hidden=true;if(dataReady)startLive();else setSignal('Loading Singapore road names…','warn');});if(!('wakeLock'in navigator)){ui.wakeButton.disabled=true;ui.wakeButton.textContent='Screen awake unavailable';}ui.liveButton.addEventListener('click',()=>{smoothDriving.preparePermission();startLive();});ui.demoButton.addEventListener('click',startDemo);ui.changeModeButton.addEventListener('click',showReady);ui.demoRoad.addEventListener('change',updateDemoDirections);ui.demoDirection.addEventListener('change',selectDemoRoad);ui.demoSpeed.addEventListener('input',()=>{ui.demoSpeedOutput.value=`${ui.demoSpeed.value} km/h`;});ui.demoPlayButton.addEventListener('click',()=>{demoPaused=!demoPaused;ui.demoPlayButton.textContent=demoPaused?'Resume demo':'Pause demo';setSignal(demoPaused?'DEMO · paused':'DEMO · simulated location',demoPaused?'warn':'good');});ui.wakeButton.addEventListener('click',toggleWake);ui.recordDiagnosticsButton.addEventListener('click',()=>diagnosticAction(async()=>{if(!parkedConfirmed)throw new Error('Confirm you are parked before recording.');if(!diagnostics)throw new Error('Local diagnostics unavailable.');if(diagnostics.active)await diagnostics.stop();else {if(mode!=='live')throw new Error('Start a live drive before recording diagnostics.');await diagnostics.start();recordDiagnosticsStart();}}));ui.exportDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.export(selectedDiagnostic(),ui.issueInput.value.trim())));ui.deleteDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.delete(selectedDiagnostic())));ui.clearDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.clear()));ui.uploadDiagnosticsButton.addEventListener('click',uploadSelected);ui.settingsButton.addEventListener('click',openInfo);ui.closeInfoButton.addEventListener('click',closeInfo);ui.drawerBackdrop.addEventListener('click',closeInfo);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){if(!ui.infoDrawer.hidden)closeInfo();else if(!ui.erpLookup.hidden)selectDestination('drive');}if(e.key==='Tab'&&!ui.infoDrawer.hidden){const focusable=[...ui.infoDrawer.querySelectorAll('button,a,[tabindex]:not([tabindex="-1"])')];if(e.shiftKey&&document.activeElement===focusable[0]){e.preventDefault();focusable.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===focusable.at(-1)){e.preventDefault();focusable[0]?.focus();}}});document.addEventListener('visibilitychange',()=>{recordDiagnostic('visibility',{visibilityState:document.visibilityState});if(document.visibilityState==='hidden')diagnostics?.checkpoint();if(document.visibilityState==='visible'&&mode!=='ready'&&!wakeLock)requestWake();});window.addEventListener('pagehide',()=>{if(smoothDriving?.enabled)smoothDriving.disable();recordDiagnostic('session',{action:'pagehide'});void diagnostics?.stop(true);clearSession();wakeLock?.release();});window.addEventListener('online',updateNetwork);window.addEventListener('offline',updateNetwork);}
+function initEvents(){initDestinations();smoothDriving=new SmoothDrivingController({ui,getContext:()=>({mode,parked:parkedConfirmed,speedKmh:tracker?.state?.visualSpeedKmh??tracker?.state?.speedKmh,gpsFresh:tracker?.state?.gpsStatus==='fresh', gpsFix:lastRenderedFix?.timestamp && Date.now()-lastRenderedFix.timestamp<2000 ? lastRenderedFix : null}),getDiagnostics:()=>diagnostics});smoothDriving.init();initTheme();initDashboardView();initForecastSettings();syncVisibleHeight();window.visualViewport?.addEventListener('resize',syncVisibleHeight);window.addEventListener('resize',syncVisibleHeight);ui.parkedButton.addEventListener('click',()=>{if(startupUpdatePending||updateActivationPending)return;parkedConfirmed=true;ui.safetyGate.hidden=true;requestDrive('live');});if(!('wakeLock'in navigator)){ui.wakeButton.disabled=true;ui.wakeButton.textContent='Screen awake unavailable';}ui.liveButton.addEventListener('click',()=>requestDrive('live'));ui.demoButton.addEventListener('click',()=>requestDrive('demo'));ui.demoRoad.addEventListener('change',updateDemoDirections);ui.demoDirection.addEventListener('change',selectDemoRoad);ui.demoSpeed.addEventListener('input',()=>{ui.demoSpeedOutput.value=`${ui.demoSpeed.value} km/h`;});ui.demoPlayButton.addEventListener('click',()=>{demoPaused=!demoPaused;ui.demoPlayButton.textContent=demoPaused?'Resume demo':'Pause demo';setSignal(demoPaused?'DEMO · paused':'DEMO · simulated location',demoPaused?'warn':'good');});ui.wakeButton.addEventListener('click',toggleWake);ui.recordDiagnosticsButton.addEventListener('click',()=>diagnosticAction(async()=>{if(!parkedConfirmed)throw new Error('Confirm you are parked before recording.');if(!diagnostics)throw new Error('Local diagnostics unavailable.');if(diagnostics.active)await diagnostics.stop();else {if(mode!=='live')throw new Error('Start a live drive before recording diagnostics.');await diagnostics.start();recordDiagnosticsStart();}}));ui.exportDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.export(selectedDiagnostic(),ui.issueInput.value.trim())));ui.deleteDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.delete(selectedDiagnostic())));ui.clearDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.clear()));ui.uploadDiagnosticsButton.addEventListener('click',uploadSelected);ui.settingsButton.addEventListener('click',openInfo);ui.closeInfoButton.addEventListener('click',closeInfo);ui.drawerBackdrop.addEventListener('click',closeInfo);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){if(!ui.infoDrawer.hidden)closeInfo();else if(!ui.erpLookup.hidden&&mode!=='ready')selectDestination('drive');}if(e.key==='Tab'&&!ui.infoDrawer.hidden){const focusable=[...ui.infoDrawer.querySelectorAll('button,a,[tabindex]:not([tabindex="-1"])')];if(e.shiftKey&&document.activeElement===focusable[0]){e.preventDefault();focusable.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===focusable.at(-1)){e.preventDefault();focusable[0]?.focus();}}});document.addEventListener('visibilitychange',()=>{recordDiagnostic('visibility',{visibilityState:document.visibilityState});if(document.visibilityState==='hidden')diagnostics?.checkpoint();if(document.visibilityState==='visible'&&mode!=='ready'&&!wakeLock)requestWake();});window.addEventListener('pagehide',()=>{
+  if (ui.driveSessionDialog.open) ui.driveSessionDialog.close();
+  pendingDrive=null;
+  if(smoothDriving?.enabled)smoothDriving.disable();
+  recordDiagnostic('session',{action:'pagehide'});
+  void diagnostics?.stop(true);
+  clearSession();
+});
+window.addEventListener('pageshow',event=>{
+  if (!event.persisted) return;
+  if (ui.driveSessionDialog.open) ui.driveSessionDialog.close();
+  if (mode==='ready') return;
+  setMode('ready');
+  resetDashboard();
+  setSignal('Drive ended');
+  if (parkedConfirmed) selectDestination('erp');
+});window.addEventListener('online',updateNetwork);window.addEventListener('offline',updateNetwork);}
 function updateNetwork(){ui.networkText.textContent=navigator.onLine?'LOCAL SESSION':'OFFLINE · LOCAL SESSION';}
 function updateClock(){ui.clock.textContent=new Date().toLocaleTimeString('en-SG',{hour:'2-digit',minute:'2-digit',hour12:false});}
 let updateRequested=false, updateRegistration=null, lastUpdateCheck=0, updateReloaded=false, controllerUpdateReady=false;
@@ -666,5 +716,5 @@ function setupServiceWorker(){
   setInterval(()=>{if(document.visibilityState==='visible')void checkForAppUpdate();},15*60*1000);
 }
 
-async function init(){initEvents();void initDiagnostics();ui.appVersion.textContent=`v${APP_VERSION} · build ${BUILD_ID}`;setupServiceWorker();updateClock();setInterval(updateClock,15000);updateNetwork();try{setSignal('Loading Singapore road names…','warn');const response=await fetch('./data/roads.json');if(!response.ok)throw new Error(`Road data ${response.status}`);roadsData=await response.json();erpLookup.refreshRoads();let localData={roads:[]};try{if('DecompressionStream'in window){const compressed=await fetch('./data/local-roads.json.gz');if(!compressed.ok)throw new Error('Compressed road data unavailable');localData=await new Response(compressed.body.pipeThrough(new DecompressionStream('gzip'))).json();}else{const plain=await fetch('./data/local-roads.json');if(!plain.ok)throw new Error('Local road data unavailable');localData=await plain.json();}}catch(error){const plain=await fetch('./data/local-roads.json');if(!plain.ok)throw new Error('Local road data unavailable');localData=await plain.json();}combinedData={...roadsData,localRoads:localData.roads||[]};tracker=new Tracker(combinedData);const meta=roadsData.metadata||{};ui.coverageText.textContent=`Coverage includes ${new Set(roadList().map(r=>r.ref)).size} expressway references and ${(localData.roads||[]).length.toLocaleString()} additional road and ramp segments. Road names and speed are available beyond expressways; delta activates only on confirmed mainlines. Speed limits and exit locations may be missing or outdated. Missing or implausible speed tags use a clearly marked assumed 50 km/h reference. Pace delta starts only after confirmed mainline tracking.`;ui.sourceText.textContent=`Road data: ${meta.sourceAttribution||'© OpenStreetMap contributors'} · ${meta.license||'ODbL-1.0'}. ${meta.note||'Map data may be incomplete.'}`;dataReady=true;if(startLiveAfterLoad)startLive();else setSignal('Ready · confirm while parked to continue');}catch(err){console.error(err);setSignal('Road data unavailable','warn');}}
+async function init(){initEvents();void initDiagnostics();ui.appVersion.textContent=`v${APP_VERSION} · build ${BUILD_ID}`;setupServiceWorker();updateClock();setInterval(updateClock,15000);updateNetwork();try{setSignal('Loading Singapore road names…','warn');const response=await fetch('./data/roads.json');if(!response.ok)throw new Error(`Road data ${response.status}`);roadsData=await response.json();erpLookup.refreshRoads();let localData={roads:[]};try{if('DecompressionStream'in window){const compressed=await fetch('./data/local-roads.json.gz');if(!compressed.ok)throw new Error('Compressed road data unavailable');localData=await new Response(compressed.body.pipeThrough(new DecompressionStream('gzip'))).json();}else{const plain=await fetch('./data/local-roads.json');if(!plain.ok)throw new Error('Local road data unavailable');localData=await plain.json();}}catch(error){const plain=await fetch('./data/local-roads.json');if(!plain.ok)throw new Error('Local road data unavailable');localData=await plain.json();}combinedData={...roadsData,localRoads:localData.roads||[]};tracker=new Tracker(combinedData);const meta=roadsData.metadata||{};ui.coverageText.textContent=`Coverage includes ${new Set(roadList().map(r=>r.ref)).size} expressway references and ${(localData.roads||[]).length.toLocaleString()} additional road and ramp segments. Road names and speed are available beyond expressways; delta activates only on confirmed mainlines. Speed limits and exit locations may be missing or outdated. Missing or implausible speed tags use a clearly marked assumed 50 km/h reference. Pace delta starts only after confirmed mainline tracking.`;ui.sourceText.textContent=`Road data: ${meta.sourceAttribution||'© OpenStreetMap contributors'} · ${meta.license||'ODbL-1.0'}. ${meta.note||'Map data may be incomplete.'}`;dataReady=true;if(pendingDrive)launchPendingDrive();else if(!parkedConfirmed)setSignal('Ready · confirm while parked to continue');}catch(err){console.error(err);setSignal('Road data unavailable','warn');}}
 init();

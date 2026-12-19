@@ -72,14 +72,14 @@ function verifiedTransition(gantry,vehicle,time,band,date,bands) {
   return { time:sgt(boundary).time,date:sgt(boundary).date,cents:after };
 }
 
-export function createErpLookup(root, getRoads, canUse, canConfirmParked, confirmParked, activeDrive, returnToDrive, endDrive, recentErp) {
+export function createErpLookup(root, getRoads, recentErp) {
   let saved = new Set();
   try {
     const stored = JSON.parse(localStorage.getItem('delta-erp-saved'));
     if (Array.isArray(stored)) saved = new Set(stored.filter(Number.isInteger));
   } catch {}
   let screen='list', selected=null, query='', savedOnly=false, nowMode=true, vehicle='car', selection=sgt(Date.now());
-  let access=false, canConfirm=false, crossings=new Map(), excluded=new Set(), scheduleKey='';
+  let crossings=new Map(), excluded=new Set(), scheduleKey='';
   let dateInput, timeInput, quoteCard, schedule, compareBody, updateResults;
   let catalogSource, catalog=[];
   let listTab='journeys', journeys=loadJourneys(), draft, editorStep, editorSavedOnly=false, editorQuery='', comparison;
@@ -743,24 +743,6 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
       screen==='editor'?(draft.name || 'Create journey'):screen==='journey'?comparison.journey.name:'ERP pricing';
     const heading=el('h1',title);
     heading.tabIndex=-1;
-    if (!access) {
-      heading.textContent='ERP pricing';
-      const confirmation=canConfirmParked();
-      root.append(heading,el('p',confirmation ? 'ERP lookup is available while parked.' :
-        'ERP lookup is available while parked. Wait for a reliable stationary GPS reading.','lookup-lock'));
-      if (confirmation) root.append(button('I’m parked — browse ERP',() => {
-        confirmParked();
-        sync();
-      },'lookup-action'));
-      if (activeDrive()) {
-        const note=el('p');
-        note.setAttribute('role','status');
-        root.append(button('Return to Drive',returnToDrive,'lookup-action'),button('I’m parked — end drive',() => {
-          if (!endDrive()) note.textContent='Wait until parked to end the drive.';
-        },'lookup-action'),note);
-      }
-      return;
-    }
     if (screen!=='list') root.append(button(screen==='editor' && editorStep>1?'‹  Previous step':'‹  ERP pricing',()=>{
       if (screen==='editor' && editorStep>1) {editorStep--;render();root.scrollTop=0;} else open('list');
     },'lookup-back'));
@@ -780,36 +762,27 @@ export function createErpLookup(root, getRoads, canUse, canConfirmParked, confir
     else drawCompare();
     refresh();
   }
-  function sync() {
-    if (root.hidden) return;
-    const allowed=canUse();
-    const confirmation=canConfirmParked();
-    if (access===allowed && canConfirm===confirmation) return;
-    const lookupHadFocus=root.contains(document.activeElement);
-    access=allowed;
-    canConfirm=confirmation;
-    render();
-    if (lookupHadFocus) root.querySelector('h1')?.focus();
-  }
   setInterval(() => {
     if (root.hidden) return;
-    sync();
     const current=sgt(Date.now());
-    if (access && nowMode && (screen==='detail' || screen==='list' && listTab==='journeys') &&
+    if (nowMode && (screen==='detail' || screen==='list' && listTab==='journeys') &&
         (current.date!==selection.date || current.time!==selection.time)) refresh();
   },1000);
   return {
     showJourneys() { listTab='journeys';open('list'); },
-    refreshRecent(){if (!root.hidden && access && screen==='list' && listTab==='journeys') refresh();},
-    show() { access=canUse(); canConfirm=canConfirmParked(); render(); root.querySelector('h1')?.focus(); },
+    refreshRecent(){if (!root.hidden && screen==='list' && listTab==='journeys') refresh();},
+    show() {
+      if (!root.firstElementChild) render();
+      else if (screen==='list' || screen==='detail') refresh();
+      root.querySelector('h1')?.focus();
+    },
     refreshRoads() {
-      if (root.hidden || !access) return;
+      if (!root.firstElementChild) return;
       if (screen==='list') updateResults?.();
       else if (selected) {
         selected=gantries().find(gantry=>gantry.id===selected.id) ?? selected;
         render();
       }
     },
-    sync,
   };
 }

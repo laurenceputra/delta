@@ -622,7 +622,7 @@ body.view-erp footer{display:none}
 :root[data-theme="dark"] .erp-lookup :is(input,select){color-scheme:dark}
 .lookup-now{align-self:end}
 .lookup-action{margin-top:10px}
-.lookup-quote,.lookup-total,.lookup-lock{
+.lookup-quote,.lookup-total{
   border-radius:15px;
   background:var(--lookup-card);
   padding:15px;
@@ -687,20 +687,6 @@ body.view-erp footer{display:none}
 }
 
 #parkedButton,#parkedErpButton{justify-content:center;text-align:center}
-body:has(.setup-panel:not([hidden])) #driveView > :is(.session-strip,.view-switch){
-  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
-}
-.setup-panel{
-  display:block;min-height:0;max-width:470px;margin-inline:auto;
-  padding:clamp(18px,6vh,50px) 0 18px;
-}
-.setup-copy h1{
-  margin:0 0 12px;font:800 clamp(2rem,7vw,3rem)/1.04 'DM Sans',sans-serif;
-  text-transform:none;letter-spacing:-.025em;
-}
-.setup-copy p{margin:0 0 18px}
-.setup-actions{padding-bottom:0}
-.setup-actions :is(.primary-button,.secondary-button){justify-content:center;min-height:44px}
 .delta-sheet{
   position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,540px);max-width:100%;
   border:0;border-radius:24px 24px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom));

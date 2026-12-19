@@ -346,7 +346,6 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       assert.equal(await page.locator('#showErpToggle').isChecked(),true);
       assert.equal(await page.locator('#showExitsToggle').isChecked(),true);
       assert.equal(await page.locator('#erpVehicle').inputValue(),'car');
-      await page.locator('#changeModeButton').click();
       await page.locator('#demoButton').click();
       await page.locator('#settingsButton').click();
       await page.locator('#demoRoad').selectOption('CTE');
@@ -528,6 +527,47 @@ test('a silent CTE gap holds a verified ERP amount until five seconds from the s
   }
 });
 
+
+test('BKE Dairy Farm hides a verified Saturday free quote in both Drive views', async () => {
+  const { http, url } = await preview();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
+  try {
+    for (const [day,unverified] of [['2026-12-12',false],['2026-12-14',true],['2027-01-04',false]]) {
+      const page = await browser.newPage({ viewport:{width:390,height:844},serviceWorkers:'block' });
+      const at = Date.parse(day+'T08:10:00+08:00');
+      await page.clock.install({ time:at-60_000 });
+      await page.addInitScript(() => {
+        navigator.geolocation.watchPosition = ok => { window.geoOk = ok; return 1; };
+        navigator.geolocation.clearWatch = () => {};
+      });
+      await page.goto(url);
+      await page.waitForFunction(() => document.querySelector('#signalText').textContent.includes('Ready'));
+      await page.locator('#parkedButton').click();
+      await page.waitForFunction(() => window.geoOk);
+      await page.clock.pauseAt(at);
+      await page.evaluate(async () => {
+        const { sampleAt } = await import('./engine.js');
+        const { roads } = await (await fetch('./data/roads.json')).json();
+        const road = roads.find(row => row.id === 'osm-way-256464657');
+        for (const [index,along] of [30,52,74,96].entries()) {
+          window.geoOk({coords:{...sampleAt(road,along),accuracy:5,speed:80/3.6},timestamp:Date.now()+(index-3)*1000});
+        }
+      });
+      assert.equal((await snapshot(page)).road,'BKE');
+      const strip = page.locator('#erpStrip');
+      for (const view of ['everydayViewButton','paceViewButton']) {
+        await page.evaluate(id => document.getElementById(id).click(),view);
+        assert.equal(await strip.isVisible(),day!=='2026-12-12');
+        if (unverified) assert.match(await strip.innerText(),/BKE after Dairy Farm Rd[\s\S]*Rate not verified/);
+        if (day==='2027-01-04') assert.match(await strip.innerText(),/No ERP estimate available/);
+      }
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    await new Promise(resolve => http.close(resolve));
+  }
+});
 
 test('both views show a conservative cutoff buffer at a far CTE quote', async () => {
   const { http, url } = await preview();
@@ -725,7 +765,7 @@ test('parked ERP lookup uses SGT schedules, saves gantries and compares chosen c
   }
 });
 
-test('bottom destinations preserve the Drive watch and lock live ERP when movement resumes', async () => {
+test('ERP preserves edits and the Drive watch across moving, weak and denied GPS', async () => {
   const { http, url } = await preview();
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
@@ -734,7 +774,7 @@ test('bottom destinations preserve the Drive watch and lock live ERP when moveme
     await page.addInitScript(() => {
       window.watchCount=0;
       window.clearCount=0;
-      navigator.geolocation.watchPosition = ok => { window.geoOk=ok; return ++window.watchCount; };
+      navigator.geolocation.watchPosition = (ok,error) => { window.geoOk=ok; window.geoError=error; return ++window.watchCount; };
       navigator.geolocation.clearWatch = () => { window.clearCount++; };
     });
     await page.goto(url);
@@ -754,11 +794,13 @@ test('bottom destinations preserve the Drive watch and lock live ERP when moveme
     await page.clock.runFor(1000);
     await page.evaluate(()=>window.driveFix(110,0));
     await page.locator('#erpDestination').click();
-    assert.equal(await page.getByRole('button',{name:'All gantries'}).isVisible(),true);
+    await page.getByRole('button',{name:'Create journey',exact:true}).click();
+    await page.getByLabel('Journey name').fill('Unfinished journey');
     await page.clock.runFor(500);
     await page.evaluate(()=>window.driveFix(130,20));
-    assert.equal(await page.getByRole('button',{name:'All gantries'}).count(),0);
-    assert.match(await page.locator('#erpLookup').innerText(),/available while parked/);
+    assert.equal(await page.getByLabel('Journey name').inputValue(),'Unfinished journey');
+    await page.evaluate(()=>window.geoError({code:1,message:'Denied'}));
+    assert.equal(await page.getByLabel('Journey name').inputValue(),'Unfinished journey');
     await page.locator('#settingsButton').click();
     assert.equal(await page.locator('#infoDrawer').isVisible(),true);
     await page.keyboard.press('Escape');
@@ -766,25 +808,15 @@ test('bottom destinations preserve the Drive watch and lock live ERP when moveme
     await page.locator('#driveDestination').click();
     assert.equal(await page.locator('#paceViewButton').getAttribute('aria-pressed'),'true');
     assert.deepEqual(await page.evaluate(()=>[window.watchCount,window.clearCount]),[1,0]);
-    await page.locator('#settingsButton').click();
-    await page.locator('#changeModeButton').click();
     await page.locator('#erpDestination').click();
-    assert.equal(await page.getByRole('button',{name:'All gantries'}).count(),0);
-    assert.equal(await page.getByRole('button',{name:'I’m parked — browse ERP'}).isVisible(),false,
-      'leaving a moving live session cannot expose an override');
-    await page.locator('#driveDestination').click();
+    assert.equal(await page.getByLabel('Journey name').inputValue(),'Unfinished journey');
+    await page.locator('#settingsButton').click();
+    await page.locator('#demoButton').click();
+    assert.equal(await page.locator('#modeBadge').innerText(),'DEMO · SIMULATED');
+    assert.deepEqual(await page.evaluate(()=>[window.watchCount,window.clearCount]),[1,1]);
+    await page.locator('#settingsButton').click();
     await page.locator('#liveButton').click();
     await page.waitForFunction(() => window.watchCount===2);
-    await page.clock.runFor(500);
-    await page.evaluate(()=>window.driveFix(130,0));
-    await page.clock.runFor(500);
-    await page.evaluate(()=>window.driveFix(130,0));
-    await page.locator('#settingsButton').click();
-    await page.locator('#changeModeButton').click();
-    await page.locator('#erpDestination').click();
-    assert.equal(await page.getByRole('button',{name:'All gantries'}).count(),0,'leaving Live revokes stationary authorization');
-    await page.getByRole('button',{name:'I’m parked — browse ERP'}).click();
-    assert.equal(await page.getByRole('button',{name:'All gantries'}).isVisible(),true);
     await page.close();
   } finally {
     await browser.close();
@@ -804,12 +836,9 @@ test('parked startup and the journey editor fit small phones and compare without
     await page.locator('#parkedErpButton').click();
     await page.clock.pauseAt(at);
     const click=locator=>locator.evaluate(node=>node.click());
-    await click(page.locator('#driveDestination'));
-    assert.equal(await page.locator('#setupTitle').innerText(),'Drive');
-    const bounds=await page.evaluate(()=>['liveButton','demoButton'].map(id=>document.getElementById(id).getBoundingClientRect().bottom)
-      .every(bottom=>bottom<document.querySelector('.destination-bar').getBoundingClientRect().top));
-    assert.equal(bounds,true);
-    await click(page.locator('#erpDestination'));
+    assert.equal(await page.locator('#setupPanel').count(),0);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#erpLookup').isVisible(),true,'Escape from idle ERP stays parked');
     await click(page.getByRole('button',{name:'Create journey',exact:true}));
     await page.getByLabel('Journey name').fill('Home to work');
     await click(page.getByRole('button',{name:'Continue'}));
@@ -887,17 +916,105 @@ test('live ERP saves only bracketed local crossings and parked ending handles st
     assert.equal(await page.getByRole('dialog',{name:'Drive in progress'}).isVisible(),true);
     await click(page.getByRole('button',{name:'Resume drive'}));
     await click(page.locator('#erpDestination'));
+    assert.equal(await page.getByRole('button',{name:'My journeys'}).isVisible(),true);
+    assert.equal(await page.locator('#erpLookup').getByRole('button',{name:'I’m parked — end drive'}).count(),0);
+    await click(page.locator('#driveDestination'));
+    await click(page.locator('#driveDestination'));
     await page.clock.runFor(500);
     await page.evaluate(()=>window.journeyFix(2,6,24,0));
     await click(page.getByRole('button',{name:'I’m parked — end drive'}));
-    assert.match(await page.locator('#erpLookup').innerText(),/Wait until parked/);
+    assert.match(await page.locator('#driveSessionDialog').innerText(),/Wait until parked/);
     await page.clock.runFor(1700);
     await click(page.getByRole('button',{name:'I’m parked — end drive'}));
+    assert.equal(await page.locator('#erpLookup').isVisible(),true);
     assert.equal(await page.evaluate(()=>window.cleared),true);
     const recent=page.locator('.journey-card').filter({hasText:'recent drive'});
     assert.match(await recent.innerText(),/CTE after Braddell Rd/);
     await click(recent.getByRole('button',{name:'Create journey'}));
     assert.equal(await page.getByLabel('Time is based on').inputValue(),'first');
+    await page.close();
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('a delayed drive launch keeps ERP focus and starts at most one requested watch', async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  let releaseMap;
+  const mapGate=new Promise(resolve=>{releaseMap=resolve;});
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+    await page.route('**/data/roads.json',async route=>{await mapGate;await route.continue();});
+    await page.addInitScript(()=>{
+      window.watches=0;
+      window.motionRequests=0;
+      window.wakeReleases=0;
+      Object.defineProperty(navigator,'wakeLock',{value:{request:async()=>{
+        const lock=new EventTarget();
+        lock.release=async()=>{
+          window.wakeReleases++;
+          setTimeout(()=>lock.dispatchEvent(new Event('release')),100);
+        };
+        return lock;
+      }}});
+      navigator.geolocation.watchPosition=()=>++window.watches;
+      navigator.geolocation.clearWatch=()=>{};
+      window.DeviceMotionEvent.requestPermission=()=>{window.motionRequests++;return Promise.resolve('granted');};
+    });
+    await page.goto(url);
+    await page.locator('#parkedErpButton').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#erpLookup').isVisible(),true);
+    assert.deepEqual(await page.evaluate(()=>[window.watches,window.motionRequests]),[0,0]);
+    await page.locator('#driveDestination').click();
+    await page.locator('#driveDestination').click();
+    assert.deepEqual(await page.evaluate(()=>[window.watches,window.motionRequests]),[0,1]);
+    await page.locator('#erpDestination').click();
+    await page.getByRole('button',{name:'Create journey',exact:true}).click();
+    await page.getByLabel('Journey name').fill('Map still loading');
+    releaseMap();
+    await page.waitForFunction(()=>window.watches===1);
+    assert.equal(await page.locator('#erpLookup').isVisible(),true);
+    assert.equal(await page.getByLabel('Journey name').inputValue(),'Map still loading');
+    assert.equal(await page.getByLabel('Journey name').evaluate(node=>node===document.activeElement),true);
+    await page.locator('#driveDestination').click();
+    assert.deepEqual(await page.evaluate(()=>[window.watches,window.motionRequests]),[1,1]);
+    await page.locator('#settingsButton').click();
+    await page.waitForFunction(()=>document.getElementById('wakeButton').getAttribute('aria-pressed')==='true');
+    await page.locator('#wakeButton').click();
+    assert.equal(await page.locator('#wakeButton').getAttribute('aria-pressed'),'false');
+    assert.equal(await page.locator('#wakeButton').innerText(),'Screen awake: off');
+    assert.equal(await page.evaluate(()=>window.wakeReleases),1);
+    await page.keyboard.press('Escape');
+    await page.locator('#driveDestination').click();
+    assert.equal(await page.locator('#driveSessionDialog').isVisible(),true);
+    await page.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    });
+    assert.equal(await page.locator('#driveSessionDialog').isVisible(),false);
+    assert.equal(await page.locator('#erpLookup').isVisible(),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(()=>window.watches),1,'a restored idle page cannot restart tracking on Escape');
+    await page.locator('#driveDestination').click();
+    assert.equal(await page.evaluate(()=>window.watches),2,'an explicit Drive tap starts the new watch');
+    await page.close();
+  } finally {releaseMap();await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('the initial live confirmation opens Drive and unavailable GPS does not gate ERP', async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:undefined}));
+    await page.goto(url);
+    await page.locator('#parkedButton').click();
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('unavailable'));
+    assert.equal(await page.locator('#drivePanel').isVisible(),true);
+    assert.equal(await page.locator('#setupPanel').count(),0);
+    await page.locator('#erpDestination').click();
+    assert.equal(await page.getByRole('button',{name:'My journeys'}).isVisible(),true);
+    assert.equal(await page.locator('#erpLookup').getByRole('button',{name:'Return to Drive'}).count(),0);
     await page.close();
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
