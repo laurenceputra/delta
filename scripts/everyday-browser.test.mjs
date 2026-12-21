@@ -307,13 +307,14 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
         await page.evaluate(() => window.replayCte(148,24));
         const erp=page.locator('#erpStrip');
         assert.equal(await erp.isVisible(),true);
-        assert.equal((await erp.innerText()).trim(),'Checking GPS · estimate paused','weak fix removes price and ETA');
+        assert.match(await erp.innerText(),/Projected · GPS paused/);
         assert.equal(await page.locator('#roadHeadingLabel').innerText(),'LAST KNOWN ROAD');
         assert.equal(await page.locator('#limitHeading').innerText(),'LAST KNOWN LIMIT');
         await page.evaluate(() => document.getElementById('paceViewButton').click());
-        assert.match(await erp.innerText(),/Last confirmed ERP · CTE before Braddell Rd/);
-        assert.match(await erp.innerText(),/Estimate paused/);
-        assert.doesNotMatch(await erp.innerText(),/\$|\d+:\d+|km\/h/);
+        assert.match(await erp.innerText(),/CTE before Braddell Rd/);
+        assert.match(await erp.innerText(),/Projected · GPS paused/);
+        assert.match(await erp.innerText(),/\d+:\d+/);
+        assert.doesNotMatch(await erp.innerText(),/km\/h/);
         assert.equal(await page.locator('#speedValue').innerText(),'80');
         assert.equal(await page.locator('#speedStatus').innerText(),'LAST KNOWN');
         assert.match(await page.locator('#deltaValue').innerText(),/[+−-]?\d/);
@@ -330,7 +331,7 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
         await page.clock.runFor(5000);
         await page.evaluate(() => window.replayCte(238,24));
         assert.equal(await page.locator('#speedValue').innerText(),'—','repeated weak GPS does not extend the hold');
-        assert.doesNotMatch(await erp.innerText(),/\$|Last confirmed ERP/);
+        assert.match(await erp.innerText(),/Projected · GPS paused/);
         await page.clock.runFor(1000);
         await page.evaluate(() => window.replayCte(260,5));
         await page.clock.runFor(1000);
@@ -340,7 +341,7 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       }
       await page.evaluate(() => window.geoError({code:2,message:'No GPS signal'}));
       assert.equal(await page.locator('#erpStrip').isVisible(),true,'confirmed mainline keeps the panel during GPS loss');
-      assert.equal((await page.locator('#erpStrip').innerText()).trim(),'Checking GPS · estimate paused');
+      assert.match(await page.locator('#erpStrip').innerText(),/Projected · GPS paused/);
 
       await page.locator('#settingsButton').click();
       assert.equal(await page.locator('#showErpToggle').isChecked(),true);
@@ -442,11 +443,11 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
 });
 
 
-test('a silent CTE gap holds a verified ERP amount until five seconds from the source fix', async () => {
+for (const width of [320,412]) test(`a silent CTE gap projects ERP after the five-second speed and pace hold at ${width}px`, async () => {
   const { http, url } = await preview();
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
-    const page = await browser.newPage({ viewport:{width:412,height:915}, serviceWorkers:'block' });
+    const page = await browser.newPage({ viewport:{width,height:width===320 ? 568 : 915}, serviceWorkers:'block' });
     const lastFixTime = Date.parse('2026-12-08T08:35:00+08:00');
     await page.clock.install({ time:lastFixTime-60_000 });
     await page.addInitScript(() => {
@@ -483,7 +484,7 @@ test('a silent CTE gap holds a verified ERP amount until five seconds from the s
     await page.clock.runFor(1999);
     const live = await view();
     assert.equal(live.signalSupport,'GPS live');
-    assert.ok(Math.max(...live.insets)-Math.min(...live.insets) <= 1,
+    if (width === 412) assert.ok(Math.max(...live.insets)-Math.min(...live.insets) <= 1,
       `Live Pace heading, ERP, speed and exits share a left inset: ${live.insets}`);
     assert.match(live.erpMetrics,/\$4(?:\.00)? · \d+:\d+/);
     assert.match(live.projection,/s$/);
@@ -499,27 +500,56 @@ test('a silent CTE gap holds a verified ERP amount until five seconds from the s
     assert.equal(paused.projection,'—');
     assert.equal(paused.warning,false);
     assert.equal(paused.instrumentY,live.instrumentY);
-    assert.equal(paused.erpMetrics,'$4.00');
+    assert.match(paused.erpMetrics,/\$4\.00 · \d+:\d+/);
     assert.equal(paused.erpFarCutoff,'');
-    assert.equal(paused.erpDetail,'Last estimate · GPS paused');
-    await page.evaluate(() => document.getElementById('everydayViewButton').click());
-    assert.equal((await view()).erpMetrics,'$4.00','Everyday retains the same eligible price');
-    await page.evaluate(() => document.getElementById('paceViewButton').click());
+    assert.match(paused.erpDetail,/Projected · GPS paused/);
+    for (const button of ['everydayViewButton','paceViewButton']) {
+      await page.evaluate(id => document.getElementById(id).click(),button);
+      assert.equal((await view()).erpMetrics,paused.erpMetrics,'both views retain the same price and ETA');
+      await page.evaluate(() => document.getElementById('showExitsToggle').click());
+      assert.equal(await page.locator('#exitsCard').isVisible(),false);
+      assert.match((await view()).erpDetail,/Projected · GPS paused/);
+      await page.evaluate(() => document.getElementById('showExitsToggle').click());
+      await page.evaluate(() => document.getElementById('showErpToggle').click());
+      assert.equal(await page.locator('#erpStrip').isVisible(),false);
+      assert.equal((await snapshot(page)).rows,3);
+      await page.evaluate(() => document.getElementById('showErpToggle').click());
+      assert.match((await view()).erpDetail,/Projected · GPS paused/);
+    }
     await page.clock.runFor(2999);
-    assert.equal((await view()).erpMetrics,'$4.00');
+    assert.notEqual((await view()).erpMetrics,paused.erpMetrics,'ETA ticks down through the silent gap');
     await page.clock.runFor(1);
     const expired = await view();
     assert.equal(expired.speedValue,'—');
     assert.equal(expired.deltaValue,'—');
-    assert.equal(expired.erpMetrics,'');
-    assert.equal(expired.erpLabel,'Checking GPS · estimate paused');
+    assert.match(expired.erpMetrics,/\$4\.00 · \d+:\d+/);
+    assert.equal(expired.erpLabel.split(' · ')[0],live.erpLabel.split(' · ')[0]);
+    const vehicle = value => page.evaluate(value => {
+      const input = document.getElementById('erpVehicle');
+      input.value = value;
+      input.dispatchEvent(new Event('change'));
+    },value);
+    await vehicle('motorcycle');
+    const motorcycle = await view();
+    assert.match(motorcycle.erpMetrics,/\$2\.00 · \d+:\d+/);
+    assert.equal(motorcycle.erpLabel,expired.erpLabel);
+    assert.match(motorcycle.erpDetail,/Projected · GPS paused/);
+    await vehicle('car');
     await page.evaluate(() => window.cteFix(286));
-    assert.equal((await view()).erpMetrics,'','the first reliable fix is insufficient to resume ERP');
+    assert.match((await view()).erpDetail,/Projected · GPS paused/,'the first reliable fix is insufficient to resume ERP');
     await page.clock.runFor(1000);
     await page.evaluate(() => window.cteFix(308));
     const recovered = await view();
     assert.equal(recovered.speedValue,'80','valid fixes recover after future and older callbacks');
     assert.match(recovered.erpMetrics,/\$4(?:\.00)? · \d+:\d+/,'Pace restores a fresh price and ETA');
+    assert.doesNotMatch(recovered.erpDetail,/Projected/);
+    await page.clock.runFor(8*60_000);
+    const overdue = await view();
+    assert.equal(overdue.erpLabel,recovered.erpLabel.split(' · ')[0]);
+    assert.match(overdue.erpMetrics,/Now \$[\d.]+ · ETA uncertain/);
+    assert.match(overdue.erpDetail,/Projected · GPS paused/);
+    assert.equal(overdue.instrumentY,live.instrumentY);
+    assert.equal(await page.evaluate(() => localStorage.getItem('delta-erp-recent')),null);
     await page.close();
   } finally {
     await browser.close();
@@ -606,7 +636,8 @@ test('both views show a conservative cutoff buffer at a far CTE quote', async ()
     await page.clock.runFor(1000);
     await page.evaluate(() => window.bufferFix(148,24));
     assert.match(await strip.innerText(),/paused/i);
-    assert.doesNotMatch(await strip.innerText(),/to spare|SGT|\d+:\d+|km\/h/);
+    assert.match(await strip.innerText(),/Rises 08:05 SGT \(\d+:\d+\)/);
+    assert.doesNotMatch(await strip.innerText(),/to spare|km\/h/);
     await page.close();
   } finally {
     await browser.close();
@@ -660,15 +691,16 @@ test('live ERP waits for two precise fixes after a pause and reserves space thro
     assert.match(await strip.innerText(),/GPS .*paused/);
     await fix(186,19);
     await fix(207,18);
-    assert.equal(await metrics.innerText(),'');
+    assert.match(await strip.innerText(),/Projected · GPS paused/);
     await page.evaluate(() => {
       window.precisionFix(0,207,18);
       document.getElementById('everydayViewButton').click();
       document.getElementById('paceViewButton').click();
     });
-    assert.equal(await metrics.innerText(),'','duplicate callbacks and rerenders cannot finish recovery');
+    assert.match(await strip.innerText(),/Projected · GPS paused/,'duplicate callbacks and rerenders cannot finish recovery');
     await fix(228,18);
     assert.match(await metrics.innerText(),/\$1.00 · \d+:\d+/);
+    assert.doesNotMatch(await strip.innerText(),/Projected/);
     const steady = await snapshot(page);
     const instrumentY = (await page.locator('#instrumentGrid').boundingBox()).y;
     await fix(4,18,1);

@@ -16,7 +16,6 @@ const CLOSE_SECONDS = 120;
 const MATCHED_ENDPOINT_TOLERANCE_M = 0.05;
 export const GPS_HOLD_MS = 5000;
 const BUFFER_MS = 10_000;
-const MIN_SUGGESTED_AVERAGE_KMH = 60;
 
 function singaporeDay(time) {
   const day = Math.floor((time + SGT_OFFSET) / DAY) * DAY;
@@ -58,33 +57,54 @@ export function quoteWindow(snapshot, key, vehicle, earliest, latest) {
   return inspectWindow(snapshot, key, vehicle, earliest, latest)?.price ?? null;
 }
 
-// Allow for high approach speeds, further acceleration, and position error
-// across the entire hold. The mapped limit is not a bound on actual travel.
-export function pausedErp(snapshot, quote, fix, speedKmh, vehicle) {
-  const seconds = GPS_HOLD_MS / 1000;
-  const reach = fix.accuracy + Math.max(160, speedKmh + 20) / 3.6 * seconds + 0.5 * 5 * seconds ** 2;
-  if (!Number.isFinite(reach) || !quote || quote.price?.max === 0 || quote.gantry.ramp || quote.skippedGantries.length ||
-      !quote.path.length || quote.distanceM <= reach) return null;
-
-  // Forecast paths already prove each forward link. Chain IDs distinguish the
-  // carriageways while allowing a cardinal heading change through a bend.
-  const chainId = quote.path[0].road.chainId;
-  if (quote.path.some(({ road }) => road.ref !== quote.ref || road.tunnel ||
-      (chainId ? road.chainId !== chainId : road.direction !== quote.gantry.direction))) return null;
-
-  const original = quote.price;
-  const interval = quote.arrivalWindow;
-  const rate = !quote.exitFirst && original?.min === original?.max && interval &&
-    quoteWindow(snapshot, quote.gantry.rateKey, vehicle, interval.earliest - GPS_HOLD_MS, interval.latest + GPS_HOLD_MS);
-  return { name: quote.gantry.location || quote.ref + ' ERP',
-    cents: rate && rate.min === rate.max && rate.min === original.min ? rate.min : null };
+export function projectErp(snapshot, quote, now, vehicle) {
+  const elapsed = Math.max(0, now - quote.observedAt);
+  const etaSeconds = Math.max(0, quote.etaSeconds - elapsed / 1000);
+  // Inflate the source-time window as speed and progress become less certain.
+  const earliest = quote.arrivalWindow.earliest - elapsed * .5;
+  const latest = quote.arrivalWindow.latest + elapsed * .5;
+  const window = earliest > now && quoteWindow(snapshot, quote.gantry.rateKey, vehicle, earliest, latest);
+  const scheduledCents = window ? null : rateAt(snapshot, quote.gantry.rateKey, vehicle, now);
+  const schedule = scheduledCents == null ? null : inspectWindow(snapshot, quote.gantry.rateKey, vehicle,
+    now, now + Math.min(HORIZON_SECONDS * 1000, Math.max(120_000, latest - now)));
+  let nextChange = (window?.changes ?? schedule?.changes)?.find(change =>
+    change.time > now && change.before != null && change.after != null);
+  const cachedCutoff = quote.nextChange?.time;
+  if (!nextChange && (window || scheduledCents != null) && cachedCutoff > now) {
+    const before = rateAt(snapshot, quote.gantry.rateKey, vehicle, cachedCutoff - 1);
+    const after = rateAt(snapshot, quote.gantry.rateKey, vehicle, cachedCutoff);
+    if (before != null && after != null && before !== after) nextChange = {time:cachedCutoff, before, after};
+  }
+  return { ...quote, etaSeconds, close: etaSeconds <= CLOSE_SECONDS,
+    price: window || null, scheduledCents, nextChange,
+    arrivalWindow: { earliest, latest }, guidance:null, peek:null, projected:true };
 }
 
-// Follow a unique same-expressway mainline. After an observed ramp turn, only
-// quote a gantry on the confirmed ramp link itself.
+function joiningApproach(tracker, ramp, transition) {
+  if (transition.classification !== 'joining' || !transition.boundary || !transition.toRoadId ||
+      transition.candidatePaths.some(path => path.kind !== 'joining' || path.toRoadId !== transition.toRoadId)) return null;
+  const routes = transition.candidatePaths.map(path => {
+    const index = path.linkIds.indexOf(ramp.road.id);
+    return index >= 0 ? path.linkIds.slice(index) : [];
+  });
+  const links = routes[0];
+  if (!links?.length || routes.some(route =>
+    route.length !== links.length || route.some((id, i) => id !== links[i]))) return null;
+  const road = tracker.byId.get(transition.toRoadId);
+  const path = [...links.map(id => tracker.routeById.get(id)), road];
+  if (!road || !tracker.isMainline(road) || path.some(link => !link)) return null;
+  const entry = tracker.rampEntryAt(road, transition.boundary.coordinate);
+  if (!Number.isFinite(entry)) return null;
+  const distance = tracker.pathTravel(path, ramp.match.alongM, entry);
+  if (!Number.isFinite(distance) || distance < 0) return null;
+  return { road, entry, distance, links };
+}
+
+// Follow a unique directed mainline, optionally from a confirmed joining link.
 function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertainCrossing = false) {
   const ramp = tracker.lastRampFix;
-  if (state?.acceptedFix && state.gpsStatus === 'fresh' &&
+  let joining;
+  if (state?.acceptedFix && state.gpsStatus === 'fresh' && !state.candidateRoad &&
       tracker.rampTransition?.confidence === 'confirmed' && ramp &&
       ramp.time === now && accuracyM > 0 && accuracyM <= 12 &&
       ramp.match.distanceM <= 8 && !ramp.road.tunnel && tracker.rampLinks?.has(ramp.road.id)) {
@@ -96,20 +116,22 @@ function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertain
       if (distanceM > accuracyM && distanceM <= HORIZON_M)
         yield { gantry, distanceM, exitFirst:false, path:[], ref:gantry.ref };
     }
-    return null;
+    joining = joiningApproach(tracker, ramp, tracker.rampTransition);
+    if (!joining) return null;
   }
-  if (state?.status !== 'tracking' || state.confidence !== 'high' ||
+  if (!joining && (state?.status !== 'tracking' || state.confidence !== 'high' ||
       state.gpsStatus !== 'fresh' || state.inTunnel || state.provisional ||
       state.acceptedFix !== true || !Number.isFinite(state.alongM) ||
-      !Number.isFinite(accuracyM) || accuracyM <= 0 || accuracyM > 20) return null;
-  let road = tracker.byId.get(state.road?.id);
+      !Number.isFinite(accuracyM) || accuracyM <= 0 || accuracyM > 20)) return null;
+  let road = joining?.road ?? tracker.byId.get(state.road?.id);
   const ref = road?.ref;
   if (!ref) return null;
   const matchedLength = road.lengthM || roadLengthM(road);
-  if (!Number.isFinite(matchedLength) || state.alongM < 0 ||
-      state.alongM > matchedLength + MATCHED_ENDPOINT_TOLERANCE_M) return null;
-  const matchedEntry = Math.min(state.alongM, matchedLength);
-  let entry = matchedEntry, base = 0;
+  const alongM = joining?.entry ?? state.alongM;
+  if (!Number.isFinite(matchedLength) || alongM < 0 ||
+      alongM > matchedLength + MATCHED_ENDPOINT_TOLERANCE_M) return null;
+  const matchedEntry = Math.min(alongM, matchedLength);
+  let entry = matchedEntry, base = joining?.distance ?? 0;
   const seen = new Set(), path = [];
   let firstExit = Infinity;
   while (ref && road?.ref === ref && tracker.isMainline(road) && !seen.has(road.id) && base <= HORIZON_M) {
@@ -137,7 +159,7 @@ function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertain
       if (distanceM < 0) continue;
       if (distanceM > HORIZON_M || candidates.some(g => g !== gantry && g.atM === gantry.atM)) return null;
       yield { gantry, distanceM, exitFirst: firstExit < distanceM,
-        path:[...path.slice(0,-1), {...path.at(-1),end:gantry.atM}], ref };
+        path:[...path.slice(0,-1), {...path.at(-1),end:gantry.atM}], ref, joining:joining?.links };
     }
     base += length - entry;
     const next = tracker.successors(road).filter(r => r.ref === ref && tracker.isMainline(r));
@@ -166,13 +188,15 @@ export function approachLimit(path) {
   return limits.size === 1 ? [...limits][0] : null;
 }
 
-export function lowerAverage({ now, distanceM, accuracyM, speedKmh, limitKmh, cutoff, rateWindow }) {
-  if (![now, distanceM, accuracyM, speedKmh, limitKmh].every(Number.isFinite) ||
+export function lowerAverage({ now, distanceM, accuracyM, speedKmh, smoothedSpeedKmh = speedKmh, limitKmh, cutoff, rateWindow }) {
+  if (![now, distanceM, accuracyM, speedKmh, smoothedSpeedKmh, limitKmh].every(Number.isFinite) ||
       accuracyM <= 0 || distanceM <= accuracyM || speedKmh <= 0 || cutoff?.after == null ||
-      cutoff?.before == null || cutoff.after >= cutoff.before || cutoff.time <= now ||
-      distanceM * 3.6 / speedKmh > CLOSE_SECONDS) return null;
-  const average = Math.floor((distanceM - accuracyM) * 3600 / (cutoff.time + BUFFER_MS - now));
-  if (average >= speedKmh || average > limitKmh || average < MIN_SUGGESTED_AVERAGE_KMH) return null;
+      cutoff?.before == null || cutoff.after >= cutoff.before || cutoff.time <= now) return null;
+  const arrivalBound = (distanceM - accuracyM) * 3600 / (cutoff.time + BUFFER_MS - now);
+  // Avoid asking for a reduction if either reading already clears the cutoff buffer.
+  if (arrivalBound >= Math.min(speedKmh, smoothedSpeedKmh)) return null;
+  const average = Math.floor(Math.min(arrivalBound, limitKmh));
+  if (average <= 0 || average < Math.min(smoothedSpeedKmh - 10, 60)) return null;
   const early = now + (distanceM - accuracyM) * 3600 / average;
   const late = now + (distanceM + accuracyM) * 3600 / average;
   const quote = rateWindow(early, late);
@@ -180,14 +204,14 @@ export function lowerAverage({ now, distanceM, accuracyM, speedKmh, limitKmh, cu
   return average;
 }
 
-export function cutoffGuidance({now,distanceM,accuracyM,speedKmh,limitKmh,cutoff,rateWindow}) {
+export function cutoffGuidance({now,distanceM,accuracyM,speedKmh,smoothedSpeedKmh,limitKmh,cutoff,rateWindow}) {
   if (!cutoff || !Number.isFinite(limitKmh) || cutoff.time <= now ||
-      distanceM <= accuracyM || distanceM*3.6/speedKmh > CLOSE_SECONDS) return null;
+      distanceM <= accuracyM) return null;
   if (cutoff.after < cutoff.before) {
-    const average = lowerAverage({now,distanceM,accuracyM,speedKmh,limitKmh,cutoff,rateWindow});
+    const average = lowerAverage({now,distanceM,accuracyM,speedKmh,smoothedSpeedKmh,limitKmh,cutoff,rateWindow});
     return average===null ? null : { kind:'slower', average, lane:average<70 };
   }
-  if (cutoff.before >= cutoff.after) return null;
+  if (cutoff.before >= cutoff.after || distanceM*3.6/speedKmh > CLOSE_SECONDS) return null;
   const duration = cutoff.time-now;
   // Crossing exactly at the cutoff incurs the new tariff.
   const optimistic = (distanceM-accuracyM)*3600/duration;
@@ -224,7 +248,7 @@ function canSkipUncertainCrossing(snapshot, {gantry,distanceM}, vehicle, accurac
     inspectWindow(snapshot,key,vehicle,earliest,latest)?.hasVerifiedRate === false;
 }
 
-export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh, vehicle,
+export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh, smoothedSpeedKmh, vehicle,
   onUncertainCrossing, onFreeExhaustion }) {
   if (!Number.isFinite(now) || !Number.isFinite(speedKmh) || speedKmh < 10) return null;
   const date = singaporeDay(now).date;
@@ -281,12 +305,12 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
     }
     const cutoff = price && (freeRise || window.changes[0] || nearbyChanges?.[0]);
     const nextChange = cutoff || undefined;
-    const guidance = close && cutoff && cutoff.time>now && !next.gantry.ramp && !skippedGantries.length &&
+    const guidance = cutoff && cutoff.time>now && !next.gantry.ramp && !next.joining && !skippedGantries.length &&
       !(price.min===price.max && ((cutoff.after<cutoff.before && arrive>=cutoff.time) ||
       (cutoff.before<cutoff.after && arrive<cutoff.time))) ?
-      cutoffGuidance({now,distanceM:next.distanceM,accuracyM,speedKmh,
+      cutoffGuidance({now,distanceM:next.distanceM,accuracyM,speedKmh,smoothedSpeedKmh,
         limitKmh:approachLimit(next.path),cutoff,rateWindow}) : null;
-    const result = { ...next, etaSeconds, close, price, nextChange, guidance, arrivalWindow,
+    const result = { ...next, etaSeconds, close, price, nextChange, guidance, arrivalWindow, observedAt:now,
       skippedGantries:[...skippedGantries] };
     if (price) {
       if (skippedGantries.length) {

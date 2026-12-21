@@ -756,6 +756,11 @@ export class Tracker {
       i === path.length - 1 ? toM : road.lengthM || roadLengthM(road)));
   }
 
+  rampEntryAt(road, coordinate) {
+    const match = Array.isArray(coordinate) && project([coordinate[1], coordinate[0]], road);
+    return match && match.distanceM <= 2 ? match.alongM : null;
+  }
+
   pathEntryAt(path, index, fromM) {
     if (index === 0) return fromM;
     const key = `${path[index - 1].id}:${path[index].id}`;

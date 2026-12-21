@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Tracker, sampleAt, distanceM } from './engine.js';
-import { approachLimit, cutoffGuidance, forecastErp, lowerAverage, nextGantry, pausedErp, quoteWindow, rateAt } from './erp.js';
+import { Tracker, sampleAt, distanceM, roadLengthM } from './engine.js';
+import { approachLimit, cutoffGuidance, forecastErp, lowerAverage, nextGantry, projectErp, quoteWindow, rateAt } from './erp.js';
 import { ERP_SNAPSHOT as snapshot, LIVE_ERP_ENABLED } from './erp-snapshot.js';
 
 const sgt = (clock, day='2026-12-08') => Date.parse(day+'T'+clock+'+08:00');
@@ -163,6 +163,36 @@ test('ramp quotes require a current confirmed fix already on the reviewed direct
   }
 });
 
+test('a confirmed Upper Cross entry includes the remaining ramp in a conditional CTE forecast', () => {
+  const data=JSON.parse(readFileSync(new URL('./data/roads.json',import.meta.url)));
+  data.localRoads=JSON.parse(readFileSync(new URL('./data/local-roads.json',import.meta.url))).roads;
+  const tracker=new Tracker(data);
+  const path = data.rampGraph.paths.find(candidate => candidate.kind === 'joining' &&
+    candidate.fromRoadId === 'osm-way-996698202' && candidate.toRoadId === 'osm-way-174552486' &&
+    candidate.linkIds.includes('osm-way-480919516'));
+  const road = tracker.routeById.get('osm-way-480919516');
+  const now = sgt('17:53:03','2026-12-21');
+  const rampState = {status:'local',acceptedFix:true,gpsStatus:'fresh',road:{id:road.id},alongM:25};
+  tracker.lastRampFix = {road,time:now,match:{alongM:25,distanceM:4}};
+  const confirmed = {...tracker.rampTransitionForPaths([path]),confidence:'confirmed'};
+  tracker.rampTransition = confirmed;
+  const request = {snapshot,tracker,state:rampState,accuracyM:10,now,speedKmh:37,vehicle:'car'};
+  const ramp = forecastErp(request);
+  assert.equal(ramp.gantry.id,46);
+  assert.equal(ramp.path[0].road.id,path.toRoadId);
+  assert.equal(ramp.guidance,null);
+  const mainline = forecastErp({...request,state:state(path.toRoadId),now:now+1});
+  const rampDistance = roadLengthM(road) - 25 + roadLengthM(tracker.routeById.get(path.linkIds.at(-1)));
+  assert.ok(Math.abs(ramp.distanceM-mainline.distanceM-rampDistance)<0.05);
+  assert.equal(forecastErp({...request,state:{...rampState,candidateRoad:{id:'another'}}}),null);
+  tracker.rampTransition = {...confirmed,confidence:'provisional'};
+  assert.equal(forecastErp(request),null);
+  tracker.rampTransition = {...confirmed,classification:'leaving'};
+  assert.equal(forecastErp(request),null);
+  tracker.rampTransition = {...confirmed,candidatePaths:[path,{...path,linkIds:[road.id]}]};
+  assert.equal(forecastErp(request),null);
+});
+
 test('missing evening rate at CTE 51 gives way to the verified price at downstream 46', () => {
   const way=road('cte',4000), tracker=graph([way]);
   const gantries=[
@@ -239,7 +269,6 @@ test('a verified free approach still quotes a nearby future charge and a window 
   assert.deepEqual([buffer.price.min,buffer.price.max],[0,0]);
   assert.deepEqual(buffer.nextChange,{time:sgt('08:05:00'),before:0,after:200});
   assert.ok(buffer.arrivalWindow.latest < buffer.nextChange.time);
-  assert.equal(pausedErp(tariff,buffer,{accuracy:5},80,'car'),null);
   const mixed = forecast('08:04:15');
   assert.deepEqual([mixed.price.min,mixed.price.max],[0,200]);
   assert.equal(mixed.nextChange.time,sgt('08:05:00'));
@@ -265,37 +294,62 @@ test('forecast offers a buffered later-rate threshold when the current ETA strad
   assert.equal(forecastErp({...opts,speedKmh:60}).guidance,null,'current pace already gets cheaper rate');
 });
 
-test('brief GPS pause retains only an unchanged verified tariff for an unpassed directed gantry', () => {
-  const way = road('cte',4000);
-  const tracker = graph([way]);
-  const gantry = { id:35, roadId:way.id, direction:'N', atM:1000, rateKey:'35', location:'Reviewed gantry' };
-  const tariff = { ...snapshot, gantries:[gantry] };
-  const fix = { accuracy:5 };
-  const forecast = now => forecastErp({ snapshot:tariff, tracker, state:state(way.id),
-    accuracyM:fix.accuracy, now, speedKmh:80, vehicle:'car' });
-  const quote = forecast(sgt('08:10:00'));
-  const hold = (candidate, speedKmh=80) => pausedErp(tariff,candidate,fix,speedKmh,'car');
-  assert.deepEqual(hold(quote),{ name:gantry.location, cents:300 });
-  assert.deepEqual(hold({ ...quote, exitFirst:true }),{ name:gantry.location, cents:null });
-  assert.equal(hold({ ...quote, distanceM:280 }),null,'allow for acceleration above the mapped limit');
-  assert.equal(hold({ ...quote, distanceM:340 },210),null,'allow for an already fast approach');
-  assert.equal(hold({ ...quote, skippedGantries:[gantry] }),null);
-  assert.equal(hold({ ...quote, gantry:{...gantry,ramp:true} }),null);
-  assert.equal(hold({ ...quote, path:[{road:{...way,direction:'S'}}] }),null);
-  const first = { ...way, chainId:'cte-north', direction:'E' };
-  const second = { ...way, chainId:'cte-north' };
-  assert.deepEqual(hold({ ...quote, path:[{road:first},{road:second}] }),
-    { name:gantry.location, cents:300 },'a validated directed chain can turn through a different compass heading');
-  assert.equal(hold({ ...quote, path:[{road:first},{road:{...second,chainId:'cte-south'}}] }),null);
-
-
-  const cutoff = sgt('08:05:00');
-  const transition = { ...quote, price:{ min:200,max:200 },
-    arrivalWindow:{ earliest:cutoff-20_000,latest:cutoff-2_000 } };
-  assert.equal(quoteWindow(tariff,'35','car',cutoff-20_000,cutoff-2_000).min,200);
-  assert.equal(hold(transition).cents,null,'the expanded window crosses a tariff change');
+test('a GPS gap widens the window, keeps the same gantry and falls back to the schedule', () => {
+  const now = sgt('17:53:00');
+  const cutoff = sgt('17:55:00');
+  const gantry = { id:46, roadId:'cte', direction:'N', atM:2300, rateKey:'46,67' };
+  const tracker = graph([road(gantry.roadId,4000)]);
+  const quote = forecastErp({ snapshot:{...snapshot,gantries:[gantry]}, tracker,
+    state:state(gantry.roadId), accuracyM:5, now, speedKmh:80, vehicle:'car' });
+  assert.equal(quote.price.min,400);
+  assert.equal(quote.price.max,400);
+  const repriced = projectErp(snapshot,quote,now,'heavy');
+  assert.equal(repriced.price.min,600);
+  assert.deepEqual(repriced.nextChange,{time:cutoff,before:600,after:525});
+  const widened = projectErp(snapshot,quote,now+12_000,'car');
+  assert.equal(widened.gantry,gantry);
+  assert.equal(widened.etaSeconds,91.5);
+  assert.deepEqual(widened.price,{min:350,max:400,changes:[{time:cutoff,before:400,after:350}]});
+  assert.equal(widened.guidance,null);
+  assert.equal(widened.peek,null);
+  const late = projectErp(snapshot,quote,cutoff+1000,'car');
+  assert.equal(late.gantry,gantry);
+  assert.equal(late.etaSeconds,0);
+  assert.equal(late.price,null);
+  assert.equal(late.scheduledCents,350);
+  const unverified = projectErp(snapshot,quote,sgt('17:55:00','2027-01-01'),'car');
+  assert.equal(unverified.price,null);
+  assert.equal(unverified.scheduledCents,null);
+  assert.equal(unverified.nextChange,undefined);
 });
 
+test('lower-rate guidance extends beyond two minutes and follows the current-speed floor', () => {
+  const now=sgt('17:52:00'), time=now+170_000, accuracyM=5;
+  const options={now,accuracyM,limitKmh:90,cutoff:{time,before:400,after:350},
+    rateWindow:early=>early>=time+10_000 ? {min:350,max:350} : null};
+  const at = kmh => kmh*180_000/3600+accuracyM;
+  assert.deepEqual(cutoffGuidance({...options,speedKmh:92,distanceM:at(69.9)}),
+    {kind:'slower',average:69,lane:true});
+  assert.deepEqual(cutoffGuidance({...options,speedKmh:92,distanceM:at(70.1)}),
+    {kind:'slower',average:70,lane:false});
+  assert.equal(lowerAverage({...options,speedKmh:66,distanceM:at(56.1)}),56);
+  assert.equal(lowerAverage({...options,speedKmh:66,distanceM:at(55.9)}),null);
+  assert.equal(lowerAverage({...options,speedKmh:74,distanceM:at(59.9)}),null);
+  assert.equal(lowerAverage({...options,speedKmh:74,smoothedSpeedKmh:66,distanceM:at(56.1)}),56);
+  assert.equal(lowerAverage({...options,speedKmh:60,smoothedSpeedKmh:67,distanceM:at(61)}),null);
+  assert.equal(lowerAverage({...options,speedKmh:64,smoothedSpeedKmh:80,distanceM:at(67)}),null,
+    'current speed already clears the ten-second buffer');
+  assert.equal(lowerAverage({...options,speedKmh:80,smoothedSpeedKmh:64,distanceM:at(67)}),null,
+    'smoothed speed already clears the ten-second buffer');
+  assert.equal(lowerAverage({...options,speedKmh:80,smoothedSpeedKmh:80,distanceM:at(67)}),67);
+  assert.equal(lowerAverage({...options,speedKmh:90,limitKmh:75,distanceM:at(80)}),75);
+  const tracker=graph([road('cte',6000)]);
+  const gantry={id:46,roadId:'cte',direction:'N',atM:at(70.1),rateKey:'46,67'};
+  const quote=forecastErp({snapshot:{...snapshot,gantries:[gantry]},tracker,state:state('cte'),
+    accuracyM,now:sgt('17:52:10'),speedKmh:92,vehicle:'car'});
+  assert.ok(quote.etaSeconds > 120);
+  assert.deepEqual(quote.guidance,{kind:'slower',average:70,lane:false});
+});
 
 test('real CTE northbound forecast continues across the unpriced positioning window at gantry 51', () => {
   const data = JSON.parse(readFileSync(new URL('./data/roads.json',import.meta.url)));

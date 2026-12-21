@@ -3,7 +3,7 @@ import { Tracker, sampleAt, roadLengthM } from './engine.js';
 import { DiagnosticsRecorder } from './diagnostics.js';
 import { formatDelta, speedTone, deltaTone, SpeedWarning } from './readings.js';
 import { SmoothDrivingController } from './motion-controller.js';
-import { forecastErp, GPS_HOLD_MS, pausedErp, VEHICLE_CLASSES } from './erp.js';
+import { forecastErp, GPS_HOLD_MS, projectErp, VEHICLE_CLASSES } from './erp.js';
 import { createRecentErp } from './erp-recent.js';
 import { createErpLookup } from './erp-lookup.js';
 import { ERP_SNAPSHOT, LIVE_ERP_ENABLED } from './erp-snapshot.js';
@@ -71,7 +71,7 @@ function clearSession() { speedWarningState.reset();
   displayTimer = null;
   displayFix = null;
   displayPaused = lastFixWeak = false; recordDiagnostic('session',{action:'reset',mode});if(watchId!==null){navigator.geolocation?.clearWatch(watchId);watchId=null;} clearInterval(staleTimer);clearInterval(demoTimer);staleTimer=demoTimer=null; lastFixTime=0;lastDelta=null;lastKnownEntryTime=null;lastRenderedFix=null; tracker?.reset(); demoPaused=false; ui.demoPlayButton.textContent='Pause demo'; }
-function resetDashboard() { ui.signalText.closest('.session-strip').classList.remove('pace-road-merged'); erpConfirmedMainline=null; erpGpsRecovery=null; erpCrossing=null; lastConfirmedErp=null; ui.erpStrip.style.minHeight=''; ui.erpStrip.hidden=true; ui.trackingDiagnostics.textContent='Waiting for a reliable road match.';ui.completedSummary.hidden=true;ui.roadRef.parentElement.classList.remove('transition-heading');ui.roadHeadingLabel.textContent='CURRENT ROAD';ui.roadRef.textContent='—';ui.roadDirection.textContent='Locating road';ui.speedValue.textContent='—';ui.speedStatus.textContent='—';ui.speedTrackFill.style.transition='none';ui.speedTrackFill.style.width='0%';ui.limitHeading.textContent='CURRENT LIMIT';ui.limitValue.textContent='UNKNOWN';ui.limitContext.textContent='MAP DATA UNAVAILABLE';ui.deltaValue.textContent='—';ui.deltaLabel.textContent='REFERENCE INACTIVE';ui.speedWarning.classList.remove('is-visible');ui.speedWarning.setAttribute('aria-hidden','true');readingTone(ui.speedValue,'neutral');readingTone(ui.deltaValue,'neutral');ui.deltaDescription.textContent='Waiting for a known road limit';ui.exitsTitle.textContent='Next exits';ui.exitList.innerHTML='<li class="empty-exits">Upcoming exits will appear when the road is identified.</li>';ui.elapsedValue.textContent='00:00';ui.accuracyValue.textContent='—';ui.updatedValue.textContent='—';ui.completedSummary.hidden=true;ui.completedSummaryText.textContent='';ui.roadNote.textContent='Road and speed data may be incomplete. Follow signs and road conditions.'; }
+function resetDashboard() { ui.signalText.closest('.session-strip').classList.remove('pace-road-merged'); erpConfirmedMainline=null; erpGpsRecovery=null; erpCrossing=null; lastConfirmedErp=null; erpProjectionActive=false; erpPanelLayouts={}; erpSpeed=null; ui.erpStrip.style.minHeight=''; ui.erpStrip.hidden=true; ui.trackingDiagnostics.textContent='Waiting for a reliable road match.';ui.completedSummary.hidden=true;ui.roadRef.parentElement.classList.remove('transition-heading');ui.roadHeadingLabel.textContent='CURRENT ROAD';ui.roadRef.textContent='—';ui.roadDirection.textContent='Locating road';ui.speedValue.textContent='—';ui.speedStatus.textContent='—';ui.speedTrackFill.style.transition='none';ui.speedTrackFill.style.width='0%';ui.limitHeading.textContent='CURRENT LIMIT';ui.limitValue.textContent='UNKNOWN';ui.limitContext.textContent='MAP DATA UNAVAILABLE';ui.deltaValue.textContent='—';ui.deltaLabel.textContent='REFERENCE INACTIVE';ui.speedWarning.classList.remove('is-visible');ui.speedWarning.setAttribute('aria-hidden','true');readingTone(ui.speedValue,'neutral');readingTone(ui.deltaValue,'neutral');ui.deltaDescription.textContent='Waiting for a known road limit';ui.exitsTitle.textContent='Next exits';ui.exitList.innerHTML='<li class="empty-exits">Upcoming exits will appear when the road is identified.</li>';ui.elapsedValue.textContent='00:00';ui.accuracyValue.textContent='—';ui.updatedValue.textContent='—';ui.completedSummary.hidden=true;ui.completedSummaryText.textContent='';ui.roadNote.textContent='Road and speed data may be incomplete. Follow signs and road conditions.'; }
 function refreshHeldAge(state){
   if(displayPaused || state?.previousDelta)return;
   if(!['held','recovering','unresolved'].includes(state?.deltaStatus)||!Number.isFinite(state?.lastValidDeltaSeconds))return;
@@ -134,7 +134,6 @@ function initForecastSettings() {
     update();
   });
   ui.erpVehicle.addEventListener('change', () => {
-    lastConfirmedErp = null;
     try { localStorage.setItem('delta-erp-vehicle',ui.erpVehicle.value); } catch {}
     update();
   });
@@ -144,135 +143,169 @@ let erpConfirmedMainline = null;
 let erpGpsRecovery = null;
 let erpCrossing = null;
 let lastConfirmedErp = null;
+let erpProjectionActive = false;
+let erpPanelLayouts = {};
+let erpSpeed = null;
 function directedRoadKey(road) {
   return tracker?.byId.get(road?.id)?.chainId ?? road?.id;
 }
-function renderErp(state,fix,heldFix,newDisplayFix,sourceFix) {
+function renderErp(state,fix,newDisplayFix,sourceFix) {
   const enabled = mode==='demo' || mode==='live' && LIVE_ERP_ENABLED && ERP_SNAPSHOT.reviewStatus==='approved';
+  const show = enabled && ui.showErpToggle.checked;
+  const pace = dashboardView==='pace';
+  const vehicle = ui.erpVehicle.value;
   const road = state?.visualRoad || state?.road;
   const matched = state?.road;
-  const sameMainline = road?.kind==='expressway' && matched?.kind==='expressway' &&
-    road.ref===matched.ref && road.direction===matched.direction;
   const chain = directedRoadKey(road);
+  const sameMainline = road?.kind==='expressway' && matched?.kind==='expressway' &&
+    chain === directedRoadKey(matched);
   const confirmed = sameMainline && state.status === 'tracking' && !state.provisional;
-  const knownChain = road?.kind === 'expressway' && ERP_SNAPSHOT.gantries.some(gantry => !gantry.ramp &&
-    directedRoadKey({id:gantry.roadId}) === chain);
-  if (erpGpsRecovery && (road && road.kind !== 'expressway' ||
-      erpGpsRecovery.sessionId !== state?.sessionId)) erpGpsRecovery = null;
-  if (mode === 'live' && erpConfirmedMainline?.sessionId === state?.sessionId &&
-      erpConfirmedMainline?.eligible && displayPaused) {
-    erpGpsRecovery = { sessionId:state.sessionId, chain, streak:0 };
-  }
-  const changedSession = state?.sessionId != null && erpConfirmedMainline?.sessionId != null &&
-    state.sessionId !== erpConfirmedMainline.sessionId;
-  if (changedSession || (road && (road.kind !== 'expressway' || erpConfirmedMainline?.chain !== chain))) {
-    erpConfirmedMainline = null;
-    erpCrossing = null;
-  }
-  if (confirmed && (knownChain || !displayPaused)) {
-    erpConfirmedMainline ??= { chain, sessionId:state.sessionId, eligible:false };
+  const fresh = state?.acceptedFix && state.gpsStatus === 'fresh' && !displayPaused;
+  const matchedMainline = fresh && confirmed && state.confidence === 'high' && !state.candidateRoad;
+  const freshMainline = matchedMainline && !state.inTunnel;
+  const confirmedRamp = fresh && road?.kind === 'ramp' && tracker.lastRampFix?.time === fix?.timestamp &&
+    tracker.rampTransition?.confidence === 'confirmed' && !state.candidateRoad;
+  const completed = lastConfirmedErp && state?.completedSession &&
+    state.completedSession !== lastConfirmedErp.completedSession;
+  const newEntry = lastConfirmedErp?.sessionId != null &&
+    state?.incompleteJourney?.sessionId === lastConfirmedErp.sessionId &&
+    state.incompleteJourney.reasonCode === 'new-proven-entry';
+  const sameApproach = lastConfirmedErp && (lastConfirmedErp.pathIds.includes(road?.id) ||
+    (matchedMainline && lastConfirmedErp.chain === chain) ||
+    (confirmedRamp && lastConfirmedErp.quote.joining?.includes(road.id) &&
+      tracker.rampTransition.classification === 'joining' &&
+      tracker.rampTransition.toRoadId === lastConfirmedErp.quote.path[0].road.id));
+  const divergent = lastConfirmedErp && newDisplayFix && (
+    (matchedMainline || confirmedRamp) && !sameApproach ||
+    road?.kind === 'local' && state.status === 'local' && !state.candidateRoad &&
+      !state.recovery && state.roadMatchStatus === 'identified');
+  if (completed || newEntry || divergent) {
+    lastConfirmedErp = null;
+    erpGpsRecovery = null;
   }
 
-  const freshMainline = confirmed && state.confidence === 'high' && state.gpsStatus === 'fresh' &&
-    state.acceptedFix && !displayPaused;
+  if (fresh && road && (!sameMainline || erpConfirmedMainline?.chain !== chain)) erpConfirmedMainline = null;
+  if (confirmed && (!displayPaused || ERP_SNAPSHOT.gantries.some(gantry =>
+    !gantry.ramp && directedRoadKey({id:gantry.roadId}) === chain)))
+    erpConfirmedMainline ??= {chain, eligible:false};
+  if (!freshMainline) erpSpeed = null;
+  else if (newDisplayFix && Number.isFinite(state.speedKmh)) {
+    const elapsed = erpSpeed && erpSpeed.chain === chain ? fix.timestamp - erpSpeed.time : Infinity;
+    const weight = 1 - Math.exp(-elapsed / 3000);
+    const previous = erpSpeed?.kmh ?? state.speedKmh;
+    erpSpeed = {kmh:previous + weight * (state.speedKmh - previous), time:fix.timestamp, chain};
+  }
   const eligible = freshMainline && Number.isFinite(state.speedKmh) && state.speedKmh >= 10;
+  if (eligible) erpConfirmedMainline.eligible = true;
+
+  if (mode === 'live' && lastConfirmedErp && (displayPaused || !freshMainline && !confirmedRamp))
+    erpGpsRecovery = {streak:0};
   if (erpGpsRecovery && sourceFix) {
-    if (erpGpsRecovery.chain !== chain) {
-      erpGpsRecovery.chain = chain;
-      erpGpsRecovery.streak = 0;
-    }
-    const recoveringFix = freshMainline && newDisplayFix && fix.accuracy <= 18 && chain === directedRoadKey(matched);
-    erpGpsRecovery.streak = recoveringFix ? erpGpsRecovery.streak+1 : 0;
+    const precise = sameApproach && newDisplayFix && (freshMainline || confirmedRamp) && fix.accuracy <= 18;
+    erpGpsRecovery.streak = precise ? erpGpsRecovery.streak + 1 : 0;
     if (erpGpsRecovery.streak >= 2) erpGpsRecovery = null;
   }
-  if (eligible) {
-    erpConfirmedMainline.eligible = true;
-    erpConfirmedMainline.sessionId = state.sessionId;
-  }
-
-  const pace = dashboardView==='pace';
-  const waiting = knownChain && erpConfirmedMainline && !erpConfirmedMainline.eligible;
   const recovering = !!erpGpsRecovery;
-  const checking = displayPaused || recovering || !fix || !state?.acceptedFix || state.gpsStatus!=='fresh' ||
-    state.confidence!=='high' || state.status!=='tracking';
-  const show = enabled && ui.showErpToggle.checked;
+  const waiting = erpConfirmedMainline && !erpConfirmedMainline.eligible;
+  const checking = displayPaused || recovering || !freshMainline;
   let crossing = false;
   let freeExhaustion = false;
-  const canForecast = show && !displayPaused && fix && tracker;
-  const forecast = canForecast && forecastErp({snapshot:ERP_SNAPSHOT, tracker, state, accuracyM:fix.accuracy, now:fix.timestamp,
-      speedKmh:state?.speedKmh, vehicle:ui.erpVehicle.value,
-      onUncertainCrossing:() => { crossing = sameMainline && !recovering; },
-      onFreeExhaustion:() => { freeExhaustion = sameMainline && !recovering; }});
-  const quote = forecast && (forecast.gantry.ramp || sameMainline && !recovering) ? forecast : null;
+  const canForecast = enabled && fresh && fix && tracker && !recovering && (freshMainline || confirmedRamp);
+  const forecast = canForecast ? forecastErp({snapshot:ERP_SNAPSHOT, tracker, state, accuracyM:fix.accuracy, now:fix.timestamp,
+    speedKmh:state.speedKmh, smoothedSpeedKmh:erpSpeed?.kmh, vehicle,
+    onUncertainCrossing:() => { crossing = sameMainline; },
+    onFreeExhaustion:() => { freeExhaustion = sameMainline; }}) : null;
+  let passed = false;
+  if (freshMainline && newDisplayFix && !recovering && lastConfirmedErp) {
+    const { gantry, path } = lastConfirmedErp.quote;
+    if (matched.id === gantry.roadId) passed = state.alongM - fix.accuracy > gantry.atM;
+    else if (sameApproach && !lastConfirmedErp.pathIds.includes(matched.id)) {
+      const route = tracker.forwardPath(path.at(-1).road, tracker.byId.get(matched.id));
+      passed = !!route?.every(segment => segment.ref === lastConfirmedErp.quote.ref && tracker.isMainline(segment)) &&
+        tracker.pathTravel(route, gantry.atM, state.alongM) > fix.accuracy;
+    }
+  }
+  if (crossing || freeExhaustion || passed || forecast?.gantry.ramp) lastConfirmedErp = null;
+  if (mode === 'live' && newDisplayFix && forecast && !forecast.gantry.ramp) {
+    lastConfirmedErp = {
+      quote:forecast, sessionId:state.sessionId, completedSession:state.completedSession,
+      chain:directedRoadKey(forecast.path.at(-1).road),
+      pathIds:forecast.path.map(({road}) => road.id)
+    };
+  }
+  const projected = lastConfirmedErp && !forecast;
+  erpProjectionActive = !!projected;
+  const quote = show && (projected ? projectErp(ERP_SNAPSHOT,lastConfirmedErp.quote,Date.now(),vehicle) : forecast);
   const keepPanel = show && !freeExhaustion && erpConfirmedMainline && road?.kind==='expressway';
-  const vehicle = ui.erpVehicle.value;
-  if (!keepPanel || crossing || (newDisplayFix && !quote && !checking) || state?.candidateRoad ||
-      (lastConfirmedErp && (lastConfirmedErp.vehicle !== vehicle ||
-        lastConfirmedErp.sessionId !== state?.sessionId ||
-        !lastConfirmedErp.pathIds.includes(road?.id) || !lastConfirmedErp.pathIds.includes(matched?.id) ||
-        (matched?.id === lastConfirmedErp.gantry.roadId &&
-          state.alongM + (fix?.accuracy ?? 0) >= lastConfirmedErp.gantry.atM)))) {
-    lastConfirmedErp = null;
-  }
-  if (quote && sameMainline && newDisplayFix && state.sessionId && !state.candidateRoad) {
-    const reading = pausedErp(ERP_SNAPSHOT, quote, fix, state.speedKmh, vehicle);
-    lastConfirmedErp = reading ? { ...reading, vehicle, sessionId:state.sessionId,
-      gantry:quote.gantry, pathIds:quote.path.map(({ road }) => road.id) } : null;
-  }
-  const heldErp = keepPanel && checking && heldFix ? lastConfirmedErp : null;
   if (crossing && !erpCrossing && !ui.erpStrip.hidden) {
-    erpCrossing = { height:ui.erpStrip.offsetHeight, hadPeek:ui.erpStrip.classList.contains('has-peek') };
+    erpCrossing = { height:ui.erpStrip.getBoundingClientRect().height, hadPeek:ui.erpStrip.classList.contains('has-peek') };
   } else if (!crossing && canForecast && (quote || eligible && !recovering)) {
     erpCrossing = null;
   }
-  ui.erpStrip.style.minHeight = show && erpCrossing ? erpCrossing.height+'px' : '';
+  const reserved = projected ? erpPanelLayouts[dashboardView] : erpCrossing;
+  ui.erpStrip.style.minHeight = show && reserved ? reserved.height+'px' : '';
   ui.erpStrip.hidden = !quote && !keepPanel;
-  ui.erpStrip.classList.toggle('has-peek',!!(quote?.peek || erpCrossing?.hadPeek));
+  ui.erpStrip.classList.toggle('is-projected', !!quote?.projected);
+  ui.erpStrip.classList.toggle('has-peek',!!(quote?.peek || reserved?.hadPeek));
   ui.erpStrip.classList.toggle('is-unavailable',!quote && !crossing && (waiting || !checking));
   ui.erpMetrics.textContent = '';
   ui.erpFarCutoff.textContent = '';
   ui.erpDetail.textContent = '';
   ui.erpDetail.hidden = true;
   if (!quote) {
-    ui.erpLabel.textContent = heldErp && pace ? 'Last confirmed ERP · '+heldErp.name : keepPanel ?
-      (crossing || waiting ? 'Checking ERP ahead' :
-        checking ? 'Checking GPS · estimate paused' : 'No ERP estimate available') : '';
-    if (heldErp?.cents != null) {
-      ui.erpMetrics.textContent = erpDollars(heldErp.cents);
-      ui.erpDetail.textContent = 'Last estimate · GPS paused';
-      ui.erpDetail.hidden = false;
-    } else if (heldErp && pace) ui.erpMetrics.textContent = 'Estimate paused';
+    ui.erpLabel.textContent = keepPanel ? (crossing || waiting ? 'Checking ERP ahead' :
+      checking ? 'Checking GPS · estimate paused' : 'No ERP estimate available') : '';
     return;
   }
   const {price,nextChange,close,etaSeconds,exitFirst,guidance} = quote;
   const money = cents => !close && cents>0 && cents%100===0 ? '$'+cents/100 : erpDollars(cents);
   const cost = price ? price.min===price.max ? money(price.min) :
-    money(price.min)+'–'+money(price.max) : 'Rate not verified';
-  const eta = pace ? fmtTime(Math.ceil(etaSeconds)) :
+    money(price.min)+'–'+money(price.max) : quote.scheduledCents != null ?
+      'Now '+money(quote.scheduledCents) : 'Rate not verified';
+  const eta = projected && !etaSeconds ? 'ETA uncertain' :
+    pace || projected ? fmtTime(Math.ceil(etaSeconds)) :
     close ? fmtTime(Math.ceil(etaSeconds)) : '~'+Math.ceil(etaSeconds/60)+'m';
   const time = nextChange ? erpTime.format(nextChange.time) : '';
   const skipped = price ? quote.skippedGantries.length : 0;
   const name = quote.gantry.location || quote.ref+' ERP ahead';
-  ui.erpLabel.textContent = pace ? name+(exitFirst?' · if you stay on '+quote.ref:'') :
+  const conditional = quote.joining || exitFirst;
+  ui.erpLabel.textContent = projected || quote.joining || pace ? name+(conditional && !projected ? ' · if you stay on '+quote.ref : '') :
     exitFirst?'If you stay on '+quote.ref:name;
   const ordered = pace && price?.changes.length===1 && nextChange;
   ui.erpMetrics.textContent = (ordered ? erpDollars(nextChange.before)+' → '+erpDollars(nextChange.after) : cost)+' · '+eta;
   const beforeCutoff = price && nextChange && quote.arrivalWindow.latest < nextChange.time;
-  const bufferMs = beforeCutoff && nextChange.after > nextChange.before ?
+  const bufferMs = !projected && beforeCutoff && nextChange.after > nextChange.before ?
     nextChange.time - quote.arrivalWindow.latest : 0;
   const buffer = bufferMs > 0 ? (bufferMs < 1000 ? '<1s' : Math.floor(bufferMs/1000)+'s') : '';
   const upwardChange = price && nextChange && nextChange.after > nextChange.before;
-  const upcomingDrop = beforeCutoff && nextChange.after < nextChange.before;
+  const lowerRate = nextChange && nextChange.after < nextChange.before;
+  const upcomingDrop = beforeCutoff && lowerRate;
   const cutoffDetail = buffer ? `Est. ${buffer} to spare · rises ${time} SGT` :
     upcomingDrop ? `${erpDollars(nextChange.after)} from ${time} SGT` :
     upwardChange ? `Rises ${time} SGT` : '';
-  ui.erpFarCutoff.textContent = !pace&&!close&&time&&!cutoffDetail?time+' SGT':'';
+  ui.erpFarCutoff.textContent = !projected&&!pace&&!close&&time&&!cutoffDetail&&guidance?.kind!=='slower'?time+' SGT':'';
   const details = [];
+  if (projected) {
+    ui.erpDetail.hidden = false;
+    const detail = ['Projected · GPS paused' + (conditional ? ' · if you stay on '+quote.ref : '')];
+    if (quote.scheduledCents != null && !nextChange) detail.push('Current schedule');
+    if (nextChange) {
+      const remaining = fmtTime(Math.ceil((nextChange.time-Date.now())/1000));
+      detail.push(lowerRate ? `${erpDollars(nextChange.after)} at ${time} SGT (${remaining}) · Save up to ${erpDollars(nextChange.before-nextChange.after)}` :
+        `Rises ${time} SGT (${remaining})`);
+    }
+    else if (!price && quote.scheduledCents == null) detail.push('Schedule unavailable');
+    ui.erpDetail.textContent = detail.join(' · ');
+    return;
+  }
   const peek = (cutoffDetail || pace && (ordered || guidance)) && quote.peek?.kind==='then' ? null : quote.peek;
-  if (!pace && !cutoffDetail && exitFirst && (!peek || peek.kind==='before') && (close || skipped)) details.push(name);
+  if (!pace && !quote.joining && !cutoffDetail && exitFirst && (!peek || peek.kind==='before') && (close || skipped)) details.push(name);
+  if (quote.joining) details.push('Entry projection');
+  if (lowerRate && (upcomingDrop || price.min !== price.max || guidance?.kind==='slower'))
+    details.push(erpDollars(nextChange.before-nextChange.after)+' potential savings');
   if (!price) details.push('Rate unavailable for your ETA');
   else if (cutoffDetail) {
-    details.push(pace && upcomingDrop && guidance?.kind==='slower' ?
+    details.push(upcomingDrop && guidance?.kind==='slower' ?
       cutoffDetail + ' · ≤'+guidance.average+' km/h avg' : cutoffDetail);
     if (pace && upcomingDrop && guidance?.kind==='slower' && guidance.lane)
       details.push('Consider a slower lane if safe and permitted.');
@@ -287,6 +320,7 @@ function renderErp(state,fix,heldFix,newDisplayFix,sourceFix) {
       details.push('At current pace: '+cheaper);
     else details.push(band);
   }
+  else if (guidance?.kind==='slower') details.push(erpDollars(nextChange.after)+' from '+time+' SGT · ≤'+guidance.average+' km/h avg');
   else if (close && time && !peek) details.push('At '+time+' SGT '+erpDollars(nextChange.before)+' → '+erpDollars(nextChange.after));
   if (peek?.kind==='before') details.push('Before that: '+peek.gantry.location+' · rate unverified');
   else if (peek?.kind==='then') {
@@ -300,6 +334,7 @@ function renderErp(state,fix,heldFix,newDisplayFix,sourceFix) {
   if (close && !details.length) details.push(mode==='demo'?'Simulated · archived rate':'Current-speed estimate');
   ui.erpDetail.hidden = details.length===0;
   ui.erpDetail.textContent = details.join(pace?'\n':' · ');
+  erpPanelLayouts[dashboardView] = {height:ui.erpStrip.getBoundingClientRect().height, hadPeek:!!quote.peek};
 
 }
 
@@ -339,7 +374,6 @@ function render(state, fix, sourceFix = false) {
   }
   if (age >= GPS_HOLD_MS) {
     displayFix = null;
-    lastConfirmedErp = null;
   }
   if (displayPaused && status.gps !== 'unavailable') {
     status.gps = lastFixWeak && heldFix ? 'weak' : 'unavailable';
@@ -395,7 +429,7 @@ function render(state, fix, sourceFix = false) {
   ui.elapsedLabel.textContent=state?.timingBasis==='since entrance approach'?'Since approach':state?.timingBasis==='since mainline entry'?'Since mainline':'Elapsed drive';ui.elapsedValue.textContent=fmtTime(state?.elapsedClockSeconds??state?.elapsedSeconds);
   ui.accuracyValue.textContent=Number.isFinite(fix?.accuracy)?`±${Math.round(fix.accuracy)} m`:'—';
   ui.updatedValue.textContent=fix?.timestamp?new Date(fix.timestamp).toLocaleTimeString('en-SG',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'—';
-  renderErp(state,fix,heldFix,newDisplayFix,sourceFix);
+  renderErp(state,fix,newDisplayFix,sourceFix);
   if (mode==='live') {
     if (newDisplayFix && isStationary()) {
       freshMotionAt=null;
@@ -467,7 +501,7 @@ function onFix(position){ if(mode!=='live')return; const c=position.coords;const
   const state=tracker.update(fix);recentErp?.observe(tracker,state,fix,Date.now(),ui.erpVehicle.value);if(state?.acceptedFix)lastFixTime=Date.now();recordDiagnostic('state',{fix,match:tracker?.diagnosticSnapshot?.()??null,state:{status:state.status,reason:state.reason,gpsStatus:state.gpsStatus,roadMatchStatus:state.roadMatchStatus,timingStatus:state.timingStatus,road:state.road,visualRoad:state.visualRoad,candidateRoad:state.candidateRoad,routeContext:state.routeContext,entryTime:state.entryTime,approachTime:state.approachTime,expresswayEntryTime:state.expresswayEntryTime,entryTimingAnchorAt:state.entryTimingAnchorAt,entryTimingSource:state.entryTimingSource,latestApproachFixAt:state.latestApproachFixAt,timingBasis:state.timingBasis,deltaSeconds:state.deltaSeconds,recovery:state.recovery,reconstructionStatus:state.reconstructionStatus,incompleteJourney:state.incompleteJourney,visualSpeedKmh:state.visualSpeedKmh,visualLimitKmh:state.visualLimitKmh,visualLimitSource:state.visualLimitSource,previousDelta:state.previousDelta,localEvidenceMs:tracker?.localEvidenceMs??null}});render(state,fix,true);}catch(err){recordDiagnostic('error',{message:String(err)});setSignal('Road data unavailable','warn');console.error(err);} }
 function invalidateLocation(message){recentErp?.gap();const state=tracker?.invalidate(message,true);recordDiagnostic('signal',{message,state:state?{status:state.status,road:state.road,routeContext:state.routeContext,gpsStatus:state.gpsStatus,timingStatus:state.timingStatus,recovery:state.recovery,reconstructionStatus:state.reconstructionStatus}:null});if(state)render(state,null);else resetDashboard();const status=state?statusCopy(state,state.visualRoad||state.road||state.routeContext):null;if(!ui.signalText.closest('.session-strip').classList.contains('pace-road-merged'))setSignal(status?.main||message,'warn',dashboardView==='everyday'?status?.contextText||'No road context':status?.support||'No road context');}
 function onLocationError(err){ if(mode!=='live')return;recordDiagnostic('error',{code:err.code,message:err.message||null});const text=err.code===1?'Location permission denied':err.code===2?'Location temporarily unavailable':'Location timed out';invalidateLocation(text); }
-function startLive(){sessionStarted=true;clearSession();resetDashboard();setMode('live');void smoothDriving.enable();setSignal('Requesting precise location…','warn');if(!roadsData||!tracker){setSignal('Road data unavailable · reload to retry','warn');return;}if(!navigator.geolocation){setSignal('Location unavailable in this browser','warn');return;}recentErp?.start(Date.now(),ui.erpVehicle.value);watchId=navigator.geolocation.watchPosition(onFix,onLocationError,{enableHighAccuracy:true,maximumAge:0,timeout:12000});staleTimer=setInterval(()=>{if(mode!=='live')return;const before=tracker?.state?.previousDelta;const state=tracker?.tick(Date.now());if(before!==state?.previousDelta)render(state,lastRenderedFix);if(lastKnownEntryTime)ui.elapsedValue.textContent=fmtTime((Date.now()-lastKnownEntryTime)/1000);refreshHeldAge(state);if(lastFixTime&&Date.now()-lastFixTime>STALE_MS){lastFixTime=0;invalidateLocation('Location stale · waiting for signal');}},1000);requestWake();}
+function startLive(){sessionStarted=true;clearSession();resetDashboard();setMode('live');void smoothDriving.enable();setSignal('Requesting precise location…','warn');if(!roadsData||!tracker){setSignal('Road data unavailable · reload to retry','warn');return;}if(!navigator.geolocation){setSignal('Location unavailable in this browser','warn');return;}recentErp?.start(Date.now(),ui.erpVehicle.value);watchId=navigator.geolocation.watchPosition(onFix,onLocationError,{enableHighAccuracy:true,maximumAge:0,timeout:12000});staleTimer=setInterval(()=>{if(mode!=='live')return;const before=tracker?.state?.previousDelta;const state=tracker?.tick(Date.now());if(before!==state?.previousDelta)render(state,lastRenderedFix);else if(erpProjectionActive)renderErp(state,lastRenderedFix,false,false);if(lastKnownEntryTime)ui.elapsedValue.textContent=fmtTime((Date.now()-lastKnownEntryTime)/1000);refreshHeldAge(state);if(lastFixTime&&Date.now()-lastFixTime>STALE_MS){lastFixTime=0;invalidateLocation('Location stale · waiting for signal');}},1000);requestWake();}
 function roadKey(road){return road.id||`${road.ref}|${road.direction}|${road.name}`;}
 function buildDemoChains(ref){const byId=new Map(roadList().map(r=>[r.id,r]));return (roadsData.chains||[]).filter(c=>c.ref===ref).sort((a,b)=>b.lengthM-a.lengthM).slice(0,2).map(meta=>{const chain=[],seen=new Set();let road=byId.get(meta.firstRoadId);while(road&&!seen.has(road.id)&&road.chainId===meta.id){chain.push(road);seen.add(road.id);road=byId.get(road.nextRoadIds?.[0]);}chain.demoDirection=meta.travelDirection;return chain;});}
 function populateDemo(){const refs=[...new Set(roadList().map(r=>r.ref).filter(Boolean))].sort();ui.demoRoad.replaceChildren(...refs.map(ref=>new Option(ref,ref)));if(refs.includes('BKE'))ui.demoRoad.value='BKE';updateDemoDirections();}
