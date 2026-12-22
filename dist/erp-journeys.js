@@ -133,7 +133,8 @@ export function loadJourneys(storage=localStorage) {
   try {
     const value=JSON.parse(storage.getItem(STORAGE));
     return Array.isArray(value) ? value.filter(journey=>journey && typeof journey.id==='string' &&
-      typeof journey.name==='string' && Array.isArray(journey.gantries) && Array.isArray(journey.intervals)) : [];
+      typeof journey.name==='string' && Array.isArray(journey.gantries) && Array.isArray(journey.intervals))
+      .map(journey=>({...journey,routeId:journey.routeId ?? journey.id+':primary'})) : [];
   } catch { return []; }
 }
 export function storeJourneys(journeys,storage=localStorage) {

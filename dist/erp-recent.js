@@ -3,6 +3,8 @@ import { roadLengthM } from './engine.js';
 import { VEHICLE_CLASSES } from './erp.js';
 import { approximateOrigin, originZone, overlapsOriginZone, sameApproximateOrigin } from './erp-origins.js';
 
+import { PENDING_ENTRANCE_MS, resolveJourneyRoute, recordRouteEvidence } from './erp-routes.js';
+
 const KEY='delta-erp-recent';
 const ENABLED='delta-erp-recent-enabled';
 const DISMISSED='delta-erp-recent-dismissed';
@@ -44,7 +46,7 @@ export function observedTimings(drives, ids) {
   }));
 }
 
-export function recentSuggestions(drives, journeys, dismissed=[], zones=[]) {
+export function recentSuggestions(drives, journeys, dismissed=[], zones=[], includeAssigned=false) {
   const saved=new Set(journeys.map(journey=>journeySignature(journey.gantries)));
   const groups=new Map();
   for (const drive of drives) {
@@ -54,11 +56,16 @@ export function recentSuggestions(drives, journeys, dismissed=[], zones=[]) {
     const band=time<'12:00'?'Morning':'Evening';
     const key=band+':'+signature+':'+(drive.vehicle ?? 'car');
     if (saved.has(signature) || dismissed.includes(key)) continue;
-    const base = key + ':' + (drive.zoneId ?? (drive.origin ? 'approximate' : 'unknown'));
+    if (drive.excluded || drive.routeAssignment && !includeAssigned) continue;
+    const evidence=drive.routeEvidence;
+    const path=!includeAssigned && evidence && !evidence.conflict &&
+      (evidence.entrance || evidence.checkpoints?.length) ?
+      JSON.stringify([evidence.entrance ?? '',evidence.checkpoints ?? []]) : '';
+    const base = key + ':' + (drive.zoneId ?? (drive.origin ? 'approximate' : 'unknown')) + (path ? ':'+path : '');
     const matching = [...groups.values()].filter(group => group.base === base &&
       (!drive.origin || drive.zoneId || group.drives.every(item => sameApproximateOrigin(item.origin,drive.origin))));
     const group = matching.length === 1 ? matching[0] : {
-      base,key:groups.has(base) ? base+':'+(drive.id || groups.size) : base,ids,band,drives:[],
+      base,routeEvidence:path ? evidence : null,key:groups.has(base) ? base+':'+(drive.id || groups.size) : base,ids,band,drives:[],
       originLabel:zones.find(zone=>zone.id===drive.zoneId)?.name ?? (drive.origin ? 'Approximate origin' : 'Origin unrecorded')
     };
     groups.set(group.key,group);
@@ -73,7 +80,7 @@ export function recentSuggestions(drives, journeys, dismissed=[], zones=[]) {
     const reliable=starts.length>=(samples.length>=3?3:1);
     const durations=starts.map(sample=>Math.round((sample.events[0].time-sample.startedAt)/1000));
     const base=reliable ? (starts[0]?.startedAt ?? samples[0].events[0].time) : samples[0].events[0].time;
-    return { key:group.key,ids:group.ids,band:group.band,zoneId:samples[0].zoneId,originLabel:group.originLabel,stats:observedTimings(samples,group.ids),count:samples.length,latest:samples[0].events[0].time,
+    return { key:group.key,ids:group.ids,band:group.band,zoneId:samples[0].zoneId,routeEvidence:group.routeEvidence,originLabel:group.originLabel,stats:observedTimings(samples,group.ids),count:samples.length,latest:samples[0].events[0].time,
       recurring:samples.length>=3, timing:{
         vehicle:samples[0].vehicle ?? 'car',
         mode:reliable?'departure':'first',
@@ -94,11 +101,13 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
   let enabled=read(storage,ENABLED,true)!==false;
   const settings={retention:30,origins:false,selected:'none',zones:[],...read(storage,SETTINGS,{})};
   const storeSettings=()=>{write(storage,SETTINGS,settings);notify();};
-  let entryAnchor=null;
+  let entryAnchor=null, routeProgress={};
   let drives=read(storage,KEY,[]);
   drives=Array.isArray(drives) ? drives.filter(drive=>Array.isArray(drive?.events)).map(drive=>({
     id:drive.id ?? 'legacy-'+drive.openedAt+'-'+drive.events[0]?.time,
     zoneId:drive.zoneId ?? null, origin:drive.origin ?? null,
+    routeEvidence:drive.routeEvidence ?? {checkpoints:[]}, routeAssignment:drive.routeAssignment ?? null,
+    excluded:drive.excluded===true,
     openedAt:finite(drive.openedAt)?drive.openedAt:null,
     startedAt:finite(drive.startedAt)?drive.startedAt:null,
     departureSource:hasObservedDeparture(drive)?'observed':finite(drive.startedAt)?'legacy':null,
@@ -117,11 +126,17 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       now-drive.events.at(-1).time<=settings.retention*DAY).slice(-LIMIT);
     if (valid.length!==drives.length) {drives=valid;save();}
   }
-  function gap() { prior=null;pending.clear();stationary=null;departureCandidate=null; }
+  function gap(interrupted=true) {
+    prior=null;pending.clear();stationary=null;departureCandidate=null;
+    if (interrupted && active?.routeEvidence.checkpoints.length && !active.routeEvidence.checkpointGap) {
+      active.routeEvidence.checkpointGap=true;
+      if (drives.includes(active)) {save();notify();}
+    }
+  }
   function start(at=Date.now(),vehicle='car') {
-    gap();
-    entryAnchor=null;
-    active={id:crypto.randomUUID(),openedAt:at,startedAt:null,vehicle:Object.hasOwn(VEHICLE_CLASSES,vehicle)?vehicle:'car',events:[]};
+    gap(false);
+    entryAnchor=null;routeProgress={};
+    active={id:crypto.randomUUID(),openedAt:at,startedAt:null,routeEvidence:{checkpoints:[]},vehicle:Object.hasOwn(VEHICLE_CLASSES,vehicle)?vehicle:'car',events:[]};
     lastMovementAt=null;
   }
   function observe(tracker,state,fix,now=Date.now(),vehicle='car') {
@@ -159,6 +174,7 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
         departureCandidate=null;
       }
     }
+    if (recordRouteEvidence(active.routeEvidence,routeProgress,tracker,state,fix) && drives.includes(active)) {save();notify();}
     const ramp=tracker.lastRampFix;
     const matchedRamp=tracker.rampTransition?.confidence==='confirmed' && ramp?.time===time;
     const road=matchedRamp ? ramp.road : tracker.byId.get(state.road?.id);
@@ -235,20 +251,35 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
   return {
     start,
     gap,
-    end(){gap();active=null;},
+    end(){gap(false);active=null;},
     observe,
     prune,
     suggestions(journeys,now=Date.now()){prune(now);return recentSuggestions(drives,journeys,dismissed,settings.zones);},
     history(now=Date.now()){prune(now);return structuredClone(drives).reverse();},
-    timings(ids,vehicle,origin=null,now=Date.now()){
+    activeRouteEvidence(now=Date.now()){
+      if (!active) return null;
+      const {routeEvidence,events,zoneId,vehicle}=active;
+      return structuredClone({routeEvidence,events,zoneId,vehicle,
+        pendingEntrance:now-routeProgress.pendingEntrance?.at<=PENDING_ENTRANCE_MS ? routeProgress.pendingEntrance.id : null});
+    },
+    timings(ids,vehicle,origin=null,now=Date.now(),routeContext=null){
       prune(now);
-      const matching=drives.filter(drive=>drive.vehicle===vehicle && (!origin || drive.zoneId===origin));
-      const cohorts=recentSuggestions(matching,[],[],settings.zones)
+      const matching=drives.filter(drive=>!drive.excluded && drive.vehicle===vehicle &&
+        (!origin || drive.zoneId===origin || routeContext && drive.routeAssignment?.routeId===routeContext.routeId) &&
+        (!routeContext || resolveJourneyRoute(routeContext.journeys ?? [routeContext.journey],drive).route?.routeId===routeContext.routeId));
+      const cohorts=recentSuggestions(matching,[],[],settings.zones,!!routeContext)
         .filter(suggestion=>journeySignature(suggestion.ids)===journeySignature(ids));
       const qualified=cohorts.filter(cohort=>cohort.stats.some(row =>
         [row.departure,row.entry,row.interval].some(stat=>stat?.median!=null)));
       if (qualified.length===1) return qualified[0].stats;
       return cohorts.length===1 ? cohorts[0].stats : [];
+    },
+    assignRoute(id,routeAssignment,excluded=false){
+      const drive=drives.find(item=>item.id===id);
+      if (!drive) return false;
+      drive.routeAssignment=routeAssignment;
+      drive.excluded=excluded;
+      save();notify();return true;
     },
     settings:()=>structuredClone(settings),
     configure(values){

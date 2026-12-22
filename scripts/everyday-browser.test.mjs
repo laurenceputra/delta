@@ -979,8 +979,27 @@ test('live ERP saves only bracketed local crossings and parked ending handles st
     assert.match(await page.locator('#erpLookup').innerText(),/Manual fallback/);
     await click(page.getByRole('button',{name:'Save journey',exact:true}));
     assert.match(await page.locator('#erpLookup').innerText(),/Morning CTE/);
+    await click(page.getByRole('button',{name:'Manage routes'}));
+    await click(page.getByRole('button',{name:'Add alternative route'}));
+    await page.getByLabel('Route name').fill('Via PIE');
+    await page.getByLabel('Road checkpoints in order').fill('PIE E');
+    await click(page.getByRole('button',{name:'Continue',exact:true}));
+    await click(page.getByRole('button',{name:'Continue',exact:true}));
+    await click(page.getByRole('button',{name:'Save journey',exact:true}));
+    assert.match(await page.locator('#erpLookup').innerText(),/Via PIE/);
+    await click(page.getByRole('button',{name:/ERP pricing/}));
     await click(page.getByRole('button',{name:'Drive history'}));
     assert.match(await page.locator('#erpLookup').innerText(),/GPS-bracketed/);
+    await page.getByLabel('Route assignment').selectOption({label:'Morning CTE · Via PIE'});
+    assert.match(await page.locator('#erpLookup').innerText(),/Via PIE · manual/);
+    await page.reload();
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await click(page.locator('#parkedErpButton'));
+    await click(page.getByRole('button',{name:'Drive history'}));
+    assert.equal(await page.locator('.journey-card').count(),1);
+    assert.match(await page.locator('#erpLookup').innerText(),/Via PIE · manual/);
+    await page.getByLabel('Route assignment').selectOption('exclude');
+    assert.match(await page.locator('#erpLookup').innerText(),/Excluded from route timing/);
     await click(page.locator('#settingsButton'));
     await page.evaluate(()=>{window.confirm=()=>true;});
     await click(page.locator('#clearRecentErp'));
@@ -1096,11 +1115,16 @@ test('automatic ERP comparisons use observed inputs and preserve saved manual of
       localStorage.setItem('delta-erp-journeys',JSON.stringify([{
         id:'fixed-journey',name:'Evening CTE',mode:'departure',time:'17:49:00',vehicle:'car',
         gantries:[51,46],days:[],firstSeconds:60,intervals:[120],
+      },{
+        id:'route-validation',name:'Motorcycle CTE',mode:'departure',time:'17:49:00',vehicle:'motorcycle',
+        timingSource:'observed',gantries:[51,46],days:[],firstSeconds:null,intervals:[null],
       }]));
       localStorage.setItem('delta-erp-recent',JSON.stringify([40,45,50].map((duration,index)=>{
         const time=at-index*86400_000;
-        return {id:'drive-'+index,vehicle:'car',events:[{id:51,time},{id:46,time:time+duration*1000}]};
-      })));
+        const events=[{id:51,time},{id:46,time:time+duration*1000}];
+        return [{id:'drive-'+index,vehicle:'car',events},{id:'motorcycle-'+index,vehicle:'motorcycle',
+          departureSource:'observed',startedAt:time-60_000,routeEvidence:{checkpoints:['CTE N']},events}];
+      }).flat()));
     },at);
     await page.goto(url);
     await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
@@ -1122,5 +1146,27 @@ test('automatic ERP comparisons use observed inputs and preserve saved manual of
     assert.deepEqual(stored.gantries,[51,46]);
     assert.equal(stored.firstSeconds,60);
     assert.deepEqual(stored.intervals,[120]);
+    await page.getByRole('button',{name:/ERP pricing/}).click();
+    await journey.getByRole('button',{name:'Manage routes'}).click();
+    await page.getByRole('button',{name:'Add alternative route'}).click();
+    await page.getByLabel('Route name').fill('Via other entrance');
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByRole('button',{name:'02:00',exact:true}).click();
+    await page.getByRole('button',{name:'Increase interval'}).click();
+    await page.getByRole('button',{name:'Apply interval'}).click();
+    await page.getByRole('button',{name:'Save journey',exact:true}).click();
+    const [withAlternative]=await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-journeys')));
+    assert.deepEqual(withAlternative.intervals,[120]);
+    assert.deepEqual(withAlternative.alternatives[0].intervals,[135]);
+    assert.deepEqual(withAlternative.alternatives[0].gantries,[51,46]);
+    await page.getByRole('button',{name:/ERP pricing/}).click();
+    await page.locator('.journey-card').filter({hasText:'Motorcycle CTE'}).getByRole('button',{name:'Manage routes'}).click();
+    await page.getByRole('button',{name:'Edit route',exact:true}).click();
+    await page.getByLabel('Road checkpoints in order').fill('KPE N');
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByRole('button',{name:'Save journey',exact:true}).click();
+    assert.match(await page.locator('#erpLookup').innerText(),/Set the missing travel times/);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });

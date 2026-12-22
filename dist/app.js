@@ -664,7 +664,7 @@ function initDestinations() {
   recentErp=createRecentErp(ERP_SNAPSHOT.reviewStatus==='approved'?ERP_SNAPSHOT.gantries:[],
     localStorage,()=>erpLookup?.refreshRecent());
   recentErp.prune();
-  erpLookup=createErpLookup(ui.erpLookup,() => roadsData,recentErp);
+  erpLookup=createErpLookup(ui.erpLookup,() => roadsData,recentErp,() => combinedData ?? roadsData);
   initErpHistorySettings();
   ui.collectRecentErp.checked=recentErp.enabled();
   ui.collectRecentErp.addEventListener('change',() => recentErp.setEnabled(ui.collectRecentErp.checked));

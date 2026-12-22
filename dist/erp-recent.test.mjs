@@ -33,7 +33,7 @@ test('a tracked gantry is persisted immediately from a bracketing pair across br
   const [drive]=JSON.parse(memory.getItem(KEY));
   assert.equal(typeof drive.id,'string');
   const {id,...payload}=drive;
-  assert.deepEqual(payload,{openedAt:clock,startedAt:null,vehicle:'motorcycle',events:[{id:7,time:clock+1800}]});
+  assert.deepEqual(payload,{openedAt:clock,startedAt:null,vehicle:'motorcycle',routeEvidence:{checkpoints:[]},events:[{id:7,time:clock+1800}]});
   const [suggestion]=observer.suggestions([],clock+5000);
   assert.equal(suggestion.timing.mode,'first');
   assert.equal(suggestion.timing.vehicle,'motorcycle');
@@ -178,4 +178,20 @@ test('legacy departure estimates remain visible but cannot train automatic depar
   assert.equal(observer.history(clock+4000)[0].departureSource,'legacy');
   assert.equal(observer.timings([7],'car',null,clock+4000)[0].departure,null);
   assert.equal(observer.suggestions([],clock+4000)[0].timing.mode,'first');
+});
+
+test('route corrections survive reload and move one observation without copying it',()=>{
+  const {observer,memory,send}=fixture();
+  send(0,38);send(1,50);send(2,62);
+  const [drive]=observer.history(clock+3000);
+  const journey={id:'journey',gantries:[7],alternatives:[{routeId:'other',gantries:[7],entrance:'different|ramp'}]};
+  assert.equal(observer.assignRoute(drive.id,{journeyId:'journey',routeId:'other'}),true);
+  const reloaded=createRecentErp([],memory);
+  assert.equal(reloaded.history(clock+3000).length,1);
+  assert.equal(reloaded.history(clock+3000)[0].routeAssignment.routeId,'other');
+  assert.deepEqual(reloaded.timings([7],'car',null,clock+3000,{journey,routeId:'journey:primary'}),[]);
+  assert.equal(reloaded.timings([7],'car',null,clock+3000,{journey,routeId:'other'}).length,1);
+  reloaded.assignRoute(drive.id,null,true);
+  assert.equal(reloaded.history(clock+3000)[0].excluded,true);
+  assert.deepEqual(reloaded.timings([7],'car',null,clock+3000,{journey,routeId:'other'}),[]);
 });
