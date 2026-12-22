@@ -40,6 +40,8 @@ Observed results show sample counts, travel durations and crossing-time ranges. 
 
 Manual schedule estimates appear separately and remain available without observed history where the route has suitable manual offsets. Older or excluded observations and incomplete or ambiguous matches do not enter the analysis. An unverified tariff stays unavailable. The planner runs on this device using existing journey data and does not provide navigation.
 
+Settings groups appearance, forecasts, ERP history, drive controls and diagnostics under a persistent header. Toggle rows are tappable across their labels. Starting zone fields open when you choose **Add starting zone** or **Edit selected zone**. Validation appears next to the relevant field, and GPS status appears beneath the save action. Delete and clear actions sit below a separator.
+
 ## ERP states
 
 | State | Everyday | Pace |

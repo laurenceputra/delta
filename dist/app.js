@@ -647,7 +647,26 @@ function initErpHistorySettings() {
   const retention=$('erpRetention'), enabled=$('erpOriginsEnabled'), source=$('erpOriginChoice');
   const name=$('erpOriginName'), radius=$('erpOriginRadius'), panel=$('erpOriginSettings');
   const add=$('erpOriginAdd'), edit=$('erpOriginEdit'), remove=$('erpOriginDelete');
+  const form=$('erpOriginForm'), title=$('erpOriginFormTitle'), save=$('erpOriginSave');
+  const notice=$('erpOriginFormStatus');
+  let editing=null, request=0;
   const status=text=>{ui.recentErpStatus.textContent=text;};
+  const fieldError=(field,message='')=>{
+    const output=$(field.id+'Error');
+    output.textContent=message;output.hidden=!message;
+    if (message) field.setAttribute('aria-invalid','true');
+    else field.removeAttribute('aria-invalid');
+  };
+  [name,radius].forEach(field=>field.addEventListener('input',()=>fieldError(field)));
+  const formStatus=message=>{
+    notice.textContent=message;
+    notice.hidden=!message;
+    if (message) notice.scrollIntoView({block:'nearest'});
+  };
+  const closeForm=()=>{
+    request++;form.hidden=true;editing=null;save.disabled=false;
+    fieldError(name);fieldError(radius);formStatus('');
+  };
   const refresh=()=>{
     const settings=recentErp.settings();
     retention.value=settings.retention;
@@ -656,40 +675,69 @@ function initErpHistorySettings() {
     source.replaceChildren(new Option('No origin zone','none'),new Option('Automatic starting areas','auto'),
       ...settings.zones.map(zone=>new Option(zone.name,zone.id)));
     source.value=settings.selected;
-    const zone=settings.zones.find(zone=>zone.id===settings.selected);
+    const hasZone=settings.zones.some(zone=>zone.id===settings.selected);
+    edit.hidden=remove.hidden=!settings.origins || !hasZone;
+  };
+  const openForm=zone=>{
+    closeForm();
+    status('');
+    editing=zone?.id ?? null;
+    title.textContent=zone?'Edit starting zone':'Add starting zone';
+    save.textContent=zone?'Save zone changes':'Create zone from current GPS';
     name.value=zone?.name ?? '';
     radius.value=zone?.radius ?? 250;
-    edit.disabled=remove.disabled=!zone;
+    form.hidden=false;
+    name.focus({preventScroll:true});
+    title.scrollIntoView({block:'nearest'});
   };
   retention.addEventListener('change',()=>recentErp.configure({retention:Number(retention.value)}));
   enabled.addEventListener('change',()=>{
+    closeForm();
     recentErp.configure({origins:enabled.checked});
     refresh();
-    if (!enabled.checked) status('Stored starting locations and zones erased.');
+    status(enabled.checked?'':'Stored starting locations and zones erased.');
   });
-  source.addEventListener('change',()=>{recentErp.configure({selected:source.value});refresh();});
-  const details=()=>({name:name.value,radius:radius.valueAsNumber});
-  edit.addEventListener('click',()=>{
-    status(recentErp.saveZone({...details(),id:source.value}) ? 'Zone updated.' : 'Enter a name and radius from 100 to 2,000 m.');
-    if (recentErp.settings().zones.some(zone=>zone.id===source.value && zone.name===name.value.trim())) refresh();
+  source.addEventListener('change',()=>{
+    closeForm();status('');recentErp.configure({selected:source.value});refresh();
+  });
+  add.addEventListener('click',()=>openForm());
+  edit.addEventListener('click',()=>openForm(recentErp.settings().zones.find(zone=>zone.id===source.value)));
+  $('erpOriginCancel').addEventListener('click',()=>{
+    const trigger=editing ? edit : add;
+    closeForm();trigger.focus();
   });
   remove.addEventListener('click',()=>{
     if (!window.confirm('Delete this starting zone?')) return;
-    recentErp.deleteZone(source.value);refresh();status('Zone deleted.');
+    recentErp.deleteZone(source.value);closeForm();refresh();status('Zone deleted.');source.focus();
   });
-  add.addEventListener('click',()=>{
-    const zone=details();
-    if (!zone.name.trim() || !(zone.radius>=100 && zone.radius<=2000)) {
-      status('Enter a name and radius from 100 to 2,000 m.');return;
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    formStatus('');
+    const label=name.value.trim(), metres=radius.valueAsNumber;
+    const invalidName=!label, invalidRadius=!Number.isInteger(metres) || metres<100 || metres>2000;
+    fieldError(name,invalidName?'Enter a zone name.':'');
+    fieldError(radius,invalidRadius?'Enter a whole number from 100 to 2,000 m.':'');
+    if (invalidName || invalidRadius) { (invalidName ? name : radius).focus(); return; }
+    const finish=message=>{closeForm();refresh();status(message);source.focus();};
+    if (editing) {
+      if (recentErp.saveZone({id:editing,name:label,radius:metres})) finish('Zone updated.');
+      else formStatus('The zone could not be saved.');
+      return;
     }
-    if (!navigator.geolocation) {status('Current GPS is unavailable.');return;}
-    add.disabled=true;
+    if (!navigator.geolocation) {formStatus('Current GPS is unavailable. No zone was saved.');return;}
+    const token=++request;
+    save.disabled=true;
     navigator.geolocation.getCurrentPosition(({coords})=>{
-      add.disabled=false;
-      if (!recentErp.saveZone({...zone,fix:coords})) {status('A reliable current GPS fix is needed.');return;}
-      refresh();status('Starting zone saved.');
-    },()=>{add.disabled=false;status('Current GPS is unavailable. No zone was saved.');},
-    {enableHighAccuracy:true,maximumAge:0,timeout:12000});
+      if (token!==request) return;
+      save.disabled=false;
+      if (!recentErp.saveZone({name:label,radius:metres,fix:coords})) {
+        formStatus('A reliable current GPS fix is needed.');return;
+      }
+      finish('Starting zone saved.');
+    },()=>{
+      if (token!==request) return;
+      save.disabled=false;formStatus('Current GPS is unavailable. No zone was saved.');
+    },{enableHighAccuracy:true,maximumAge:0,timeout:12000});
   });
   refresh();
 }
@@ -729,11 +777,11 @@ function initDestinations() {
     selectDestination('erp');
   });
 }
-function openInfo(){lastFocus=document.activeElement;ui.drawerBackdrop.hidden=false;ui.infoDrawer.hidden=false;ui.infoDrawer.scrollTop=0;ui.settingsButton.setAttribute('aria-expanded','true');ui.infoDrawer.focus();}
+function openInfo(){lastFocus=document.activeElement;ui.drawerBackdrop.hidden=false;ui.infoDrawer.hidden=false;ui.infoDrawer.scrollTop=0;ui.settingsButton.setAttribute('aria-expanded','true');ui.closeInfoButton.focus();}
 function closeInfoIfOpen(){if(!ui.infoDrawer.hidden)closeInfo();}
 function closeInfo(){ui.drawerBackdrop.hidden=true;ui.infoDrawer.hidden=true;ui.settingsButton.setAttribute('aria-expanded','false');lastFocus?.focus();}
 function syncVisibleHeight(){const height=window.visualViewport?.height||window.innerHeight;document.documentElement.style.setProperty('--visible-height',`${Math.round(height)}px`);}
-function initEvents(){initDestinations();smoothDriving=new SmoothDrivingController({ui,getContext:()=>({mode,parked:parkedConfirmed,speedKmh:tracker?.state?.visualSpeedKmh??tracker?.state?.speedKmh,gpsFresh:tracker?.state?.gpsStatus==='fresh', gpsFix:lastRenderedFix?.timestamp && Date.now()-lastRenderedFix.timestamp<2000 ? lastRenderedFix : null}),getDiagnostics:()=>diagnostics});smoothDriving.init();initTheme();initDashboardView();initForecastSettings();syncVisibleHeight();window.visualViewport?.addEventListener('resize',syncVisibleHeight);window.addEventListener('resize',syncVisibleHeight);ui.parkedButton.addEventListener('click',()=>{if(startupUpdatePending||updateActivationPending)return;parkedConfirmed=true;ui.safetyGate.hidden=true;requestDrive('live');});if(!('wakeLock'in navigator)){ui.wakeButton.disabled=true;ui.wakeButton.textContent='Screen awake unavailable';}ui.liveButton.addEventListener('click',()=>requestDrive('live'));ui.demoButton.addEventListener('click',()=>requestDrive('demo'));ui.demoRoad.addEventListener('change',updateDemoDirections);ui.demoDirection.addEventListener('change',selectDemoRoad);ui.demoSpeed.addEventListener('input',()=>{ui.demoSpeedOutput.value=`${ui.demoSpeed.value} km/h`;});ui.demoPlayButton.addEventListener('click',()=>{demoPaused=!demoPaused;ui.demoPlayButton.textContent=demoPaused?'Resume demo':'Pause demo';setSignal(demoPaused?'DEMO · paused':'DEMO · simulated location',demoPaused?'warn':'good');});ui.wakeButton.addEventListener('click',toggleWake);ui.recordDiagnosticsButton.addEventListener('click',()=>diagnosticAction(async()=>{if(!parkedConfirmed)throw new Error('Confirm you are parked before recording.');if(!diagnostics)throw new Error('Local diagnostics unavailable.');if(diagnostics.active)await diagnostics.stop();else {if(mode!=='live')throw new Error('Start a live drive before recording diagnostics.');await diagnostics.start();recordDiagnosticsStart();}}));ui.exportDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.export(selectedDiagnostic(),ui.issueInput.value.trim())));ui.deleteDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.delete(selectedDiagnostic())));ui.clearDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.clear()));ui.uploadDiagnosticsButton.addEventListener('click',uploadSelected);ui.settingsButton.addEventListener('click',openInfo);ui.closeInfoButton.addEventListener('click',closeInfo);ui.drawerBackdrop.addEventListener('click',closeInfo);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){if(!ui.infoDrawer.hidden)closeInfo();else if(!ui.erpLookup.hidden&&mode!=='ready')selectDestination('drive');}if(e.key==='Tab'&&!ui.infoDrawer.hidden){const focusable=[...ui.infoDrawer.querySelectorAll('button,a,[tabindex]:not([tabindex="-1"])')];if(e.shiftKey&&document.activeElement===focusable[0]){e.preventDefault();focusable.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===focusable.at(-1)){e.preventDefault();focusable[0]?.focus();}}});document.addEventListener('visibilitychange',()=>{recordDiagnostic('visibility',{visibilityState:document.visibilityState});if(document.visibilityState==='hidden')diagnostics?.checkpoint();if(document.visibilityState==='visible'&&mode!=='ready'&&!wakeLock)requestWake();});window.addEventListener('pagehide',()=>{
+function initEvents(){initDestinations();smoothDriving=new SmoothDrivingController({ui,getContext:()=>({mode,parked:parkedConfirmed,speedKmh:tracker?.state?.visualSpeedKmh??tracker?.state?.speedKmh,gpsFresh:tracker?.state?.gpsStatus==='fresh', gpsFix:lastRenderedFix?.timestamp && Date.now()-lastRenderedFix.timestamp<2000 ? lastRenderedFix : null}),getDiagnostics:()=>diagnostics});smoothDriving.init();initTheme();initDashboardView();initForecastSettings();syncVisibleHeight();window.visualViewport?.addEventListener('resize',syncVisibleHeight);window.addEventListener('resize',syncVisibleHeight);ui.parkedButton.addEventListener('click',()=>{if(startupUpdatePending||updateActivationPending)return;parkedConfirmed=true;ui.safetyGate.hidden=true;requestDrive('live');});if(!('wakeLock'in navigator)){ui.wakeButton.disabled=true;ui.wakeButton.textContent='Screen awake unavailable';}ui.liveButton.addEventListener('click',()=>requestDrive('live'));ui.demoButton.addEventListener('click',()=>requestDrive('demo'));ui.demoRoad.addEventListener('change',updateDemoDirections);ui.demoDirection.addEventListener('change',selectDemoRoad);ui.demoSpeed.addEventListener('input',()=>{ui.demoSpeedOutput.value=`${ui.demoSpeed.value} km/h`;});ui.demoPlayButton.addEventListener('click',()=>{demoPaused=!demoPaused;ui.demoPlayButton.textContent=demoPaused?'Resume demo':'Pause demo';setSignal(demoPaused?'DEMO · paused':'DEMO · simulated location',demoPaused?'warn':'good');});ui.wakeButton.addEventListener('click',toggleWake);ui.recordDiagnosticsButton.addEventListener('click',()=>diagnosticAction(async()=>{if(!parkedConfirmed)throw new Error('Confirm you are parked before recording.');if(!diagnostics)throw new Error('Local diagnostics unavailable.');if(diagnostics.active)await diagnostics.stop();else {if(mode!=='live')throw new Error('Start a live drive before recording diagnostics.');await diagnostics.start();recordDiagnosticsStart();}}));ui.exportDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.export(selectedDiagnostic(),ui.issueInput.value.trim())));ui.deleteDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.delete(selectedDiagnostic())));ui.clearDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.clear()));ui.uploadDiagnosticsButton.addEventListener('click',uploadSelected);ui.settingsButton.addEventListener('click',openInfo);ui.closeInfoButton.addEventListener('click',closeInfo);ui.drawerBackdrop.addEventListener('click',closeInfo);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){if(!ui.infoDrawer.hidden)closeInfo();else if(!ui.erpLookup.hidden&&mode!=='ready')selectDestination('drive');}if(e.key==='Tab'&&!ui.infoDrawer.hidden){const focusable=[...ui.infoDrawer.querySelectorAll('button,a,input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(control=>!control.disabled && control.getClientRects().length);if(e.shiftKey&&document.activeElement===focusable[0]){e.preventDefault();focusable.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===focusable.at(-1)){e.preventDefault();focusable[0]?.focus();}}});document.addEventListener('visibilitychange',()=>{recordDiagnostic('visibility',{visibilityState:document.visibilityState});if(document.visibilityState==='hidden')diagnostics?.checkpoint();if(document.visibilityState==='visible'&&mode!=='ready'&&!wakeLock)requestWake();});window.addEventListener('pagehide',()=>{
   if (ui.driveSessionDialog.open) ui.driveSessionDialog.close();
   pendingDrive=null;
   if(smoothDriving?.enabled)smoothDriving.disable();

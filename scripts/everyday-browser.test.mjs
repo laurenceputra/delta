@@ -1005,16 +1005,27 @@ test('live ERP saves only bracketed local crossings and parked ending handles st
     await click(page.locator('#clearRecentErp'));
     assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-recent'))),[]);
     await click(page.locator('#erpOriginsEnabled'));
+    assert.equal(await page.locator('#erpOriginForm').isVisible(),false);
+    await click(page.locator('#erpOriginAdd'));
+    await click(page.locator('#erpOriginSave'));
+    assert.match(await page.locator('#erpOriginNameError').innerText(),/Enter a zone name/);
     await page.getByLabel('Zone name').fill('Home');
     await page.evaluate(()=>{navigator.geolocation.getCurrentPosition=(_,error)=>error({code:1});});
     await click(page.getByRole('button',{name:'Create zone from current GPS'}));
-    assert.match(await page.locator('#recentErpStatus').innerText(),/No zone was saved/);
+    assert.match(await page.locator('#erpOriginFormStatus').innerText(),/No zone was saved/);
     await page.evaluate(()=>{navigator.geolocation.getCurrentPosition=ok=>ok({coords:{latitude:1.30123,longitude:103.80123,accuracy:8}});});
     await click(page.getByRole('button',{name:'Create zone from current GPS'}));
     assert.match(await page.locator('#recentErpStatus').innerText(),/Starting zone saved/);
+    assert.equal(await page.locator('#erpOriginForm').isVisible(),false);
+    await click(page.locator('#erpOriginEdit'));
+    await page.getByLabel('Zone radius (m)').fill('99');
+    await click(page.locator('#erpOriginSave'));
+    assert.match(await page.locator('#erpOriginRadiusError').innerText(),/100 to 2,000/);
     await page.getByLabel('Zone radius (m)').fill('350');
     await click(page.getByRole('button',{name:'Save zone changes'}));
+    await click(page.locator('#erpOriginEdit'));
     assert.equal(await page.getByLabel('Zone radius (m)').inputValue(),'350');
+    await click(page.locator('#erpOriginCancel'));
     await click(page.locator('#erpOriginsEnabled'));
     assert.match(await page.locator('#recentErpStatus').innerText(),/locations and zones erased/);
     await page.close();
@@ -1278,5 +1289,54 @@ test('ERP planner compares correlated route history and manual schedules on a na
     assert.match(await main.innerText(),/No comparable observed drives/);
     await page.getByRole('button',{name:/ERP pricing/}).click();
     assert.equal(await page.getByRole('button',{name:'Compare',exact:true}).isVisible(),true);
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('mobile Settings keeps the header and origin validation usable while scrolling', async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    await page.goto(url);
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedErpButton').click();
+    await page.locator('#settingsButton').click();
+    const drawer=page.locator('#infoDrawer');
+    const header=drawer.locator('.drawer-head');
+    const close=drawer.getByRole('button',{name:'Close settings'});
+    assert.equal(await close.evaluate(button=>document.activeElement===button),true);
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await drawer.evaluate(node=>node.contains(document.activeElement)),true);
+    await page.keyboard.press('Tab');
+    assert.equal(await close.evaluate(button=>document.activeElement===button),true);
+    await drawer.locator('#updateNotice').evaluate(node=>{node.hidden=false;});
+    const updateBox=await drawer.locator('#updateButton').boundingBox();
+    assert.ok(updateBox.height>=44);
+    assert.equal(await drawer.locator('#updateButton').evaluate(node=>getComputedStyle(node).fontSize),'16px');
+    await drawer.locator('#updateNotice').evaluate(node=>{node.hidden=true;});
+    const withinDrawer=()=>drawer.evaluate(node=>node.scrollWidth<=node.clientWidth);
+    assert.equal(await withinDrawer(),true);
+    const highlights=await page.locator('.destination-bar .destination').evaluateAll(nodes=>
+      nodes.filter(node=>getComputedStyle(node).backgroundColor!=='rgba(0, 0, 0, 0)').map(node=>node.id));
+    assert.deepEqual(highlights,['settingsButton']);
+    await drawer.locator('label.settings-toggle').filter({hasText:'Store approximate starting locations'}).click();
+    await drawer.getByRole('button',{name:'Add starting zone'}).click();
+    const name=drawer.locator('#erpOriginName');
+    const label=drawer.locator('label[for="erpOriginName"]');
+    const [fieldBox,labelBox,headerBox,drawerBox]=await Promise.all([name.boundingBox(),label.boundingBox(),header.boundingBox(),drawer.boundingBox()]);
+    assert.ok(labelBox.y+labelBox.height<=fieldBox.y);
+    assert.equal(headerBox.y,drawerBox.y);
+    assert.equal(await close.isVisible(),true);
+    assert.equal(await name.evaluate(node=>getComputedStyle(node).fontSize),'16px');
+    await drawer.locator('#erpOriginSave').click();
+    assert.equal(await name.getAttribute('aria-invalid'),'true');
+    const error=drawer.locator('#erpOriginNameError');
+    assert.equal(await error.isVisible(),true);
+    assert.notEqual(await error.evaluate(node=>getComputedStyle(node).color),
+      await drawer.locator('#erpOriginRadiusHint').evaluate(node=>getComputedStyle(node).color));
+    assert.equal(await withinDrawer(),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await drawer.isVisible(),false);
+    assert.equal(await page.locator('#settingsButton').evaluate(node=>document.activeElement===node),true);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
