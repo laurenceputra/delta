@@ -108,6 +108,6 @@ The service worker precaches the compressed local-road bundle (about 1.9 MB tran
 
 ### Plan ERP costs
 
-Open **ERP → Journeys → Plan** on a saved journey. Pick a date and departure time in Singapore, vehicle, and starting area. For example, compare two CTE entrances for a 17:50 departure. The route cards show typical ERP cost, time to the last gantry, and the first cheaper time supported by comparable observations. Open **Rates and crossing times** for nearby options and individual gantry estimates.
+Open **ERP → Journeys → Plan** on a saved journey. Pick a date and departure time in Singapore, vehicle, and starting area. For example, compare two CTE entrances for a 17:50 departure. The route cards show typical ERP cost, time to the last gantry, and the first cheaper time supported by comparable observations. Use the time controls or select a cell in the comparison table. Open the gantry breakdown to see individual crossings or make temporary edits. **Compare** opens the same planner with that breakdown expanded.
 
 The planner uses verified tariffs and reprices recorded trips one by one. It requires at least three matching drives before showing a typical cost or an observed savings claim. Without a saved starting area, you can still use manual estimates or plan from a first gantry shared by the routes.

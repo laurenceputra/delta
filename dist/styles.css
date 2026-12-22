@@ -861,3 +861,32 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 .checkpoint-error{color:#a94130}
 :root[data-theme="dark"] .checkpoint-error{color:#ffb4a8}
 .drive-detail-actions{margin-block:12px;gap:10px}
+
+.planner-chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:8px 0 12px}
+.planner-chips .lookup-action{margin:0;padding-inline:2px;min-width:0;font-size:.83rem}
+.planner-advanced,.planner-breakdown{margin:10px 0;border-block:1px solid var(--destination-rule)}
+.planner-advanced .lookup-field{margin:8px 0}
+.planner-results{display:grid;gap:10px;min-width:0}
+.planner-answer{display:grid;gap:5px;padding:12px;border-radius:12px;color:var(--destination-ink);background:var(--lookup-card)}
+.planner-answer h3,.planner-answer p,.planner-route h3{margin:0}
+.planner-answer > strong{font-size:1.7rem;line-height:1.05}
+.planner-answer .journey-plan-action{justify-self:start}
+.planner-table-scroll{min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
+.planner-table{width:100%;border-collapse:collapse;text-align:left;font-size:.85rem}
+.planner-table caption{text-align:left;font-weight:700;font-size:1rem;margin:6px 0}
+.planner-table :is(th,td){padding:4px;vertical-align:middle;border-bottom:1px solid var(--destination-rule)}
+.planner-table tbody th{min-width:80px}
+.planner-table td{min-width:92px}
+.planner-table th button{margin:0;padding:4px 6px;width:100%}
+.planner-cell{width:100%;min-height:44px;padding:4px;border:1px solid transparent;border-radius:7px;
+  color:inherit;background:transparent;font:inherit;font-weight:700;cursor:pointer}
+.planner-cell[aria-pressed="true"]{background:var(--destination-active);border-color:var(--destination-rule)}
+.planner-table td small{display:block;text-align:center}
+.planner-breakdown .lookup-comparison-row{margin-top:6px}
+.planner-controls,.planner-crossing{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:6px}
+.planner-controls .lookup-field,.planner-crossing .lookup-field{min-width:0;margin:0}
+.erp-lookup :is(.planner-controls,.planner-crossing) :is(input[type="date"],input[type="time"]){
+  width:100%;min-width:0;max-width:100%;min-height:44px;font-size:16px;
+}
+.planner-crossing{padding:10px 0;border-bottom:1px solid var(--destination-rule)}
+@media(min-width:375px){.planner-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}

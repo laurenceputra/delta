@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planErp, plannerOrigins } from './erp-planner.js';
+import { planErp, plannerOrigins, validScenarioOffset } from './erp-planner.js';
 import { sgtTime } from './erp-journeys.js';
 import { ERP_SNAPSHOT as snapshot } from './erp-snapshot.js';
 
@@ -87,6 +87,30 @@ test('historic subsecond rate boundaries round up and manual-only plans retain n
   const unrestricted={...journey,originZone:'',alternatives:[]};
   const [manual]=request({journey:unrestricted,journeys:[unrestricted],origin:''});
   assert.equal(manual.count,0);
-  assert.equal(manual.manualOptions.length,3);
+  assert.equal(manual.manualOptions.length,4);
   assert.ok(manual.manualCheaper.saving>0);
+});
+
+test('temporary scenario offsets change schedule totals without changing observed drive totals or saved offsets',()=>{
+  const [before]=request();
+  const temporaryOffsets=new Map([['cte:primary',[20,420]]]);
+  const [after]=request({temporaryOffsets});
+  assert.deepEqual(after.baseline.totals,before.baseline.totals);
+  assert.notEqual(after.manual.total,before.manual.total);
+  assert.equal(journey.firstSeconds,60);
+  assert.deepEqual(journey.intervals,[60]);
+  assert.equal(validScenarioOffset([20,420],0,0,'first'),false);
+  assert.equal(validScenarioOffset([20,420],1,19,'departure'),false);
+  assert.equal(validScenarioOffset([20,420],1,420,'departure'),true);
+});
+
+test('unique confirmed entry can support timing without a saved origin',()=>{
+  const single={...journey,mode:'entry',originZone:'',alternatives:[]};
+  const anchored=drives.map(item=>({...item,zoneId:null,events:item.events.map(event=>({...event,
+    entry:{source:'confirmed-mainline',time:item.startedAt}}))}));
+  const [primary]=request({journey:single,journeys:[single],mode:'entry',origin:'',drives:anchored});
+  assert.equal(primary.count,3);
+  assert.equal(primary.comparableOrigin,true);
+  assert.ok(primary.firstCheaper);
+  assert.ok(primary.largestSaving.savings.median>=primary.firstCheaper.savings.median);
 });
