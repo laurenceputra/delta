@@ -1,3 +1,4 @@
+import { createSavedPlaces } from './erp-places.js';
 import { rateAt, VEHICLE_CLASSES } from './erp.js';
 import { planErp, plannerOrigins } from './erp-planner.js';
 import { canAssignJourneyRoute, journeyRoutes, resolveJourneyRoute } from './erp-routes.js';
@@ -111,6 +112,10 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       .sort((a,b)=>a[1].localeCompare(b[1]));
   }
 
+  const placesRoot=el('div',null,'saved-places');
+  placesRoot.id='savedPlaces';
+  const savedPlaces=createSavedPlaces(placesRoot,recentErp,getRouteData);
+
   function gantries() {
     const data = getRoads();
     if (data === catalogSource && catalog.length) return catalog;
@@ -155,6 +160,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       (gantry.location + ' ' + gantry.subtitle).toLowerCase().includes(term)));
   }
   function open(next, gantry=null) {
+    if (screen==='places' && next!=='places') savedPlaces.cancel();
     screen=next;
     selected=gantry;
     render();
@@ -417,7 +423,8 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const home=el('div');
     root.append(el('p','The date applies to saved journeys and gantries. Time and vehicle apply to saved gantry rates.'),
       timingControls(true),button('Create journey',()=>startEditor(),'lookup-action'),
-      button('Drive history',()=>open('history'),'lookup-action'));
+      button('Drive history',()=>open('history'),'lookup-action'),
+      button('Saved places',()=>open('places'),'lookup-action'));
     root.append(home);
     updateResults=()=>{
       home.replaceChildren(el('h2','Saved journeys'));
@@ -1023,7 +1030,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     root.replaceChildren();
     dateInput=timeInput=null;
     const title=screen==='detail'?selected.location:screen==='compare'?'Compare gantries':
-      screen==='planner'?'ERP planner':screen==='history'?'Drive history':screen==='routes'?'Journey routes':screen==='editor'?(draft.name || 'Create journey'):screen==='journey'?comparison.journey.name:'ERP pricing';
+      screen==='places'?'Saved places':screen==='planner'?'ERP planner':screen==='history'?'Drive history':screen==='routes'?'Journey routes':screen==='editor'?(draft.name || 'Create journey'):screen==='journey'?comparison.journey.name:'ERP pricing';
     const heading=el('h1',title);
     heading.tabIndex=-1;
     if (screen!=='list') root.append(button(screen==='editor' && editorStep>1?'‹  Previous step':'‹  ERP pricing',()=>{
@@ -1045,6 +1052,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     else if (screen==='journey') drawJourney();
     else if (screen==='history') drawHistory();
     else if (screen==='planner') drawPlanner();
+    else if (screen==='places') {root.append(placesRoot);savedPlaces.draw();}
     else if (screen==='routes') drawRoutes();
     else drawCompare();
     refresh();
@@ -1057,8 +1065,13 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
   },1000);
   return {
     journeyProfiles:()=>journeys,
+    showSavedPlaces() { open('places'); },
     showJourneys() { listTab='journeys';open('list'); },
     refreshRecent(){
+      if (!recentErp.settings().origins) {
+        savedPlaces.eraseTransient();
+        if (screen==='places') savedPlaces.draw();
+      }
       if (root.hidden) return;
       if (screen==='list' && listTab==='journeys') refresh();
       if (screen==='history' || screen==='planner') render();
@@ -1067,6 +1080,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       if (!root.firstElementChild) render();
       else if (screen==='list' || screen==='detail') refresh();
       else if (screen==='planner') render();
+      else if (screen==='places') savedPlaces.draw();
       root.querySelector('h1')?.focus();
     },
     refreshRoads() {

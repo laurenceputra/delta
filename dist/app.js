@@ -644,102 +644,18 @@ function selectDestination(destination, focus=true) {
   else if (focus) ui.driveDestination.focus();
 }
 function initErpHistorySettings() {
-  const retention=$('erpRetention'), enabled=$('erpOriginsEnabled'), source=$('erpOriginChoice');
-  const name=$('erpOriginName'), radius=$('erpOriginRadius'), panel=$('erpOriginSettings');
-  const add=$('erpOriginAdd'), edit=$('erpOriginEdit'), remove=$('erpOriginDelete');
-  const form=$('erpOriginForm'), title=$('erpOriginFormTitle'), save=$('erpOriginSave');
-  const notice=$('erpOriginFormStatus');
-  let editing=null, request=0;
-  const status=text=>{ui.recentErpStatus.textContent=text;};
-  const fieldError=(field,message='')=>{
-    const output=$(field.id+'Error');
-    output.textContent=message;output.hidden=!message;
-    if (message) field.setAttribute('aria-invalid','true');
-    else field.removeAttribute('aria-invalid');
-  };
-  [name,radius].forEach(field=>field.addEventListener('input',()=>fieldError(field)));
-  const formStatus=message=>{
-    notice.textContent=message;
-    notice.hidden=!message;
-    if (message) notice.scrollIntoView({block:'nearest'});
-  };
-  const closeForm=()=>{
-    request++;form.hidden=true;editing=null;save.disabled=false;
-    fieldError(name);fieldError(radius);formStatus('');
-  };
-  const refresh=()=>{
-    const settings=recentErp.settings();
-    retention.value=settings.retention;
-    enabled.checked=settings.origins;
-    panel.hidden=!settings.origins;
-    source.replaceChildren(new Option('No origin zone','none'),new Option('Automatic starting areas','auto'),
-      ...settings.zones.map(zone=>new Option(zone.name,zone.id)));
-    source.value=settings.selected;
-    const hasZone=settings.zones.some(zone=>zone.id===settings.selected);
-    edit.hidden=remove.hidden=!settings.origins || !hasZone;
-  };
-  const openForm=zone=>{
-    closeForm();
-    status('');
-    editing=zone?.id ?? null;
-    title.textContent=zone?'Edit starting zone':'Add starting zone';
-    save.textContent=zone?'Save zone changes':'Create zone from current GPS';
-    name.value=zone?.name ?? '';
-    radius.value=zone?.radius ?? 250;
-    form.hidden=false;
-    name.focus({preventScroll:true});
-    title.scrollIntoView({block:'nearest'});
-  };
+  const retention=$('erpRetention'), enabled=$('erpOriginsEnabled');
+  retention.value=recentErp.settings().retention;
   retention.addEventListener('change',()=>recentErp.configure({retention:Number(retention.value)}));
+  enabled.checked=recentErp.settings().origins;
   enabled.addEventListener('change',()=>{
-    closeForm();
     recentErp.configure({origins:enabled.checked});
-    refresh();
-    status(enabled.checked?'':'Stored starting locations and zones erased.');
+    ui.recentErpStatus.textContent=enabled.checked?'':'Stored starting locations and zones erased.';
   });
-  source.addEventListener('change',()=>{
-    closeForm();status('');recentErp.configure({selected:source.value});refresh();
+  $('manageSavedPlaces').addEventListener('click',()=>{
+    selectDestination('erp');
+    erpLookup.showSavedPlaces();
   });
-  add.addEventListener('click',()=>openForm());
-  edit.addEventListener('click',()=>openForm(recentErp.settings().zones.find(zone=>zone.id===source.value)));
-  $('erpOriginCancel').addEventListener('click',()=>{
-    const trigger=editing ? edit : add;
-    closeForm();trigger.focus();
-  });
-  remove.addEventListener('click',()=>{
-    if (!window.confirm('Delete this starting zone?')) return;
-    recentErp.deleteZone(source.value);closeForm();refresh();status('Zone deleted.');source.focus();
-  });
-  form.addEventListener('submit',event=>{
-    event.preventDefault();
-    formStatus('');
-    const label=name.value.trim(), metres=radius.valueAsNumber;
-    const invalidName=!label, invalidRadius=!Number.isInteger(metres) || metres<100 || metres>2000;
-    fieldError(name,invalidName?'Enter a zone name.':'');
-    fieldError(radius,invalidRadius?'Enter a whole number from 100 to 2,000 m.':'');
-    if (invalidName || invalidRadius) { (invalidName ? name : radius).focus(); return; }
-    const finish=message=>{closeForm();refresh();status(message);source.focus();};
-    if (editing) {
-      if (recentErp.saveZone({id:editing,name:label,radius:metres})) finish('Zone updated.');
-      else formStatus('The zone could not be saved.');
-      return;
-    }
-    if (!navigator.geolocation) {formStatus('Current GPS is unavailable. No zone was saved.');return;}
-    const token=++request;
-    save.disabled=true;
-    navigator.geolocation.getCurrentPosition(({coords})=>{
-      if (token!==request) return;
-      save.disabled=false;
-      if (!recentErp.saveZone({name:label,radius:metres,fix:coords})) {
-        formStatus('A reliable current GPS fix is needed.');return;
-      }
-      finish('Starting zone saved.');
-    },()=>{
-      if (token!==request) return;
-      save.disabled=false;formStatus('Current GPS is unavailable. No zone was saved.');
-    },{enableHighAccuracy:true,maximumAge:0,timeout:12000});
-  });
-  refresh();
 }
 
 function initDestinations() {
@@ -777,7 +693,7 @@ function initDestinations() {
     selectDestination('erp');
   });
 }
-function openInfo(){lastFocus=document.activeElement;ui.drawerBackdrop.hidden=false;ui.infoDrawer.hidden=false;ui.infoDrawer.scrollTop=0;ui.settingsButton.setAttribute('aria-expanded','true');ui.closeInfoButton.focus();}
+function openInfo(){$('erpOriginsEnabled').checked=recentErp.settings().origins;lastFocus=document.activeElement;ui.drawerBackdrop.hidden=false;ui.infoDrawer.hidden=false;ui.infoDrawer.scrollTop=0;ui.settingsButton.setAttribute('aria-expanded','true');ui.closeInfoButton.focus();}
 function closeInfoIfOpen(){if(!ui.infoDrawer.hidden)closeInfo();}
 function closeInfo(){ui.drawerBackdrop.hidden=true;ui.infoDrawer.hidden=true;ui.settingsButton.setAttribute('aria-expanded','false');lastFocus?.focus();}
 function syncVisibleHeight(){const height=window.visualViewport?.height||window.innerHeight;document.documentElement.style.setProperty('--visible-height',`${Math.round(height)}px`);}

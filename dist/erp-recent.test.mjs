@@ -4,7 +4,7 @@ import { createRecentErp, recentSuggestions, observedTimings } from './erp-recen
 import { readFileSync } from 'node:fs';
 import { ERP_SNAPSHOT } from './erp-snapshot.js';
 import { roadLengthM } from './engine.js';
-import { approximateOrigin, originZone, overlapsOriginZone } from './erp-origins.js';
+import { approximateOrigin, originZone, overlapsOriginZone, savedPlaceOverlaps, departurePlaces } from './erp-origins.js';
 import { sgtTime } from './erp-journeys.js';
 
 const KEY='delta-erp-recent';
@@ -194,4 +194,44 @@ test('route corrections survive reload and move one observation without copying 
   reloaded.assignRoute(drive.id,null,true);
   assert.equal(reloaded.history(clock+3000)[0].excluded,true);
   assert.deepEqual(reloaded.timings([7],'car',null,clock+3000,{journey,routeId:'other'}),[]);
+});
+
+test('Saved Places preserve the ID when the pin and radius change',()=>{
+  const memory=storage(), observer=createRecentErp([],memory);
+  observer.configure({origins:true});
+  const center={latitude:1.31,longitude:103.8,accuracy:30};
+  assert.equal(observer.saveZone({name:'Home',radius:250,center}),true);
+  const [place]=observer.settings().zones;
+  assert.equal(observer.saveZone({id:place.id,name:'Home revised',radius:500,
+    center:{...center,latitude:1.311}}),true);
+  const [revised]=createRecentErp([],memory).settings().zones;
+  assert.deepEqual(revised,{...place,name:'Home revised',radius:500,latitude:1.311});
+  observer.configure({origins:false});
+  assert.equal(observer.saveZone({name:'Office',radius:250,center}),false);
+  assert.deepEqual(observer.settings().zones,[]);
+});
+
+test('place overlap checks include both radii and historical areas keep nearby departures separate',()=>{
+  const here={latitude:1.31,longitude:103.8,accuracy:25};
+  const zones=[{...here,id:'own',radius:200},{...here,id:'other',radius:200,latitude:1.312}];
+  assert.deepEqual(savedPlaceOverlaps(zones,here,150,'own').map(zone=>zone.id),['other']);
+  const drives=[0,1,2].map(index=>({id:String(index),departureSource:'observed',startedAt:clock+index,
+    origin:{...here,latitude:index===2?1.32:1.31}}));
+  assert.deepEqual(departurePlaces(drives).map(group=>group.samples.length),[1,2]);
+});
+
+test('editing another place keeps the selected origin and a material move unlinks prior drives',()=>{
+  const memory=storage();
+  const a={id:'a',name:'A',latitude:1.31,longitude:103.80,accuracy:20,radius:250};
+  const b={...a,id:'b',name:'B',latitude:1.32};
+  memory.setItem('delta-erp-history-settings',JSON.stringify({origins:true,selected:'a',zones:[a,b]}));
+  memory.setItem(KEY,JSON.stringify([{id:'prior',vehicle:'car',zoneId:'b',events:[{id:7,time:clock}]}]));
+  const observer=createRecentErp([],memory);
+  observer.saveZone({id:b.id,name:'B minor',radius:250,center:{...b,latitude:1.3201}});
+  assert.equal(observer.settings().selected,'a');
+  assert.equal(observer.history(clock)[0].zoneId,'b');
+  observer.saveZone({id:b.id,name:'B moved',radius:250,center:{...b,latitude:1.33}});
+  assert.equal(observer.settings().selected,'a');
+  assert.equal(observer.history(clock)[0].zoneId,undefined);
+  assert.deepEqual(observer.history(clock)[0].events,[{id:7,time:clock}]);
 });

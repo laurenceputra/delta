@@ -1,7 +1,7 @@
 import { journeySignature, sgtParts } from './erp-journeys.js';
 import { roadLengthM } from './engine.js';
 import { VEHICLE_CLASSES } from './erp.js';
-import { approximateOrigin, originZone, overlapsOriginZone, sameApproximateOrigin } from './erp-origins.js';
+import { approximateOrigin, materiallyMovedPlace, originZone, overlapsOriginZone, sameApproximateOrigin } from './erp-origins.js';
 
 import { PENDING_ENTRANCE_MS, resolveJourneyRoute, recordRouteEvidence } from './erp-routes.js';
 
@@ -308,14 +308,23 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       }
       prune();storeSettings();
     },
-    saveZone({id,name,radius,fix}){
+    saveZone({id,name,radius,fix,center:placement}){
       if (!settings.origins || !name?.trim() || !Number.isFinite(radius) || radius<100 || radius>2000) return false;
       const zone=settings.zones.find(item=>item.id===id);
-      const center=zone || approximateOrigin(fix);
+      const center=placement && Number.isFinite(placement.accuracy) && placement.accuracy>=1 && placement.accuracy<=200 &&
+        Math.abs(placement.latitude)<=90 && Math.abs(placement.longitude)<=180 ?
+        {latitude:placement.latitude,longitude:placement.longitude,accuracy:placement.accuracy} : zone || approximateOrigin(fix);
       if (!center || (!zone && settings.zones.length>=20)) return false;
       const updated={...center,id:zone?.id ?? crypto.randomUUID(),name:name.trim().slice(0,48),radius};
       settings.zones=settings.zones.filter(item=>item.id!==updated.id).concat(updated);
-      settings.selected=updated.id;storeSettings();return true;
+      if (zone && materiallyMovedPlace(zone,updated)) {
+        for (const drive of [...drives,active].filter(Boolean))
+          if (drive.zoneId===zone.id) delete drive.zoneId;
+        save();
+      }
+      forecastRevision++;
+      if (!zone) settings.selected=updated.id;
+      storeSettings();return true;
     },
     deleteZone(id){
       forecastRevision++;

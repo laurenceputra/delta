@@ -30,3 +30,26 @@ export function originZone(zones, origin, selected) {
 export function sameApproximateOrigin(a,b) {
   return !!(a && b && separation(a,b) + a.accuracy + b.accuracy <= 250);
 }
+
+export function savedPlaceOverlaps(zones, center, radius, id) {
+  return zones.filter(zone=>zone.id!==id && separation(zone,center)<=
+    zone.radius+radius+zone.accuracy+center.accuracy);
+}
+
+export function departurePlaces(drives) {
+  const groups=[];
+  for (const drive of drives) {
+    if (drive.excluded || drive.zoneId || drive.departureSource!=='observed' || !drive.origin) continue;
+    const matches=groups.filter(group=>group.samples.every(origin=>sameApproximateOrigin(origin,drive.origin)));
+    if (!matches.length) groups.push({id:drive.id,at:drive.startedAt,samples:[drive.origin]});
+    if (matches.length===1) {
+      matches[0].samples.push(drive.origin);
+      matches[0].at=Math.max(matches[0].at,drive.startedAt);
+    }
+  }
+  return groups.sort((a,b)=>b.at-a.at).slice(0,10).map(group=>({...group,center:group.samples.reduce((a,b)=>a.accuracy<=b.accuracy?a:b)}));
+}
+
+export function materiallyMovedPlace(previous, next) {
+  return separation(previous,next)>Math.max(100,previous.accuracy+next.accuracy);
+}
