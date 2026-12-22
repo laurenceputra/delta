@@ -733,3 +733,9 @@ body.view-erp footer{display:none}
 .journey-stepper button{border-radius:50%;font-size:1.25rem}
 .journey-sheet .lookup-field{margin-block:18px}
 .journey-sheet input[type=time]{font-size:2rem;text-align:center}
+
+.planner-route{overflow-wrap:anywhere}
+.planner-route :is(h3,h4,p){margin:.35rem 0}
+.planner-options{margin-block:.35rem}
+.planner-options summary{cursor:pointer;min-height:34px;padding-block:6px}
+.planner-options small{margin-block:.35rem}

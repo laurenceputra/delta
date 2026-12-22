@@ -3,7 +3,7 @@ export function journeyRoutes(journey) {
   return [
     { ...journey, routeId:journey.routeId ?? journey.id+':primary', routeName:journey.routeName ?? 'Primary route',
       originZone:journey.originZone ?? '', entrance:journey.entrance ?? '', checkpoints:journey.checkpoints ?? [] },
-    ...(journey.alternatives ?? []).map(route=>({...route,id:journey.id,name:journey.name,vehicle:route.vehicle ?? journey.vehicle})),
+    ...(journey.alternatives ?? []).map(route=>({...route,id:journey.id,name:journey.name,vehicle:route.vehicle ?? journey.vehicle,checkpoints:route.checkpoints ?? []})),
   ];
 }
 

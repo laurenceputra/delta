@@ -1234,3 +1234,49 @@ test('live CTE uses three prior route drives and carries the historical ETA thro
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-recent')).length),3);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
+
+test('ERP planner compares correlated route history and manual schedules on a narrow phone', async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    const at=Date.parse('2026-12-21T17:51:00+08:00');
+    await page.clock.install({time:at});
+    await page.addInitScript(at=>{
+      const primary={id:'cte',name:'CTE commute',vehicle:'car',originZone:'home',entrance:'upper',
+        gantries:[51,46],mode:'departure',time:'17:51:00',days:[],firstSeconds:60,intervals:[60]};
+      localStorage.setItem('delta-erp-journeys',JSON.stringify([{...primary,alternatives:[
+        {routeId:'other',routeName:'Other entrance',vehicle:'car',originZone:'home',entrance:'other',
+          gantries:[51,46],mode:'departure',firstSeconds:60,intervals:[120]},
+      ]}]));
+      localStorage.setItem('delta-erp-history-settings',JSON.stringify({origins:true,retention:30,
+        zones:[{id:'home',name:'Home',radius:200}]}));
+      localStorage.setItem('delta-erp-recent',JSON.stringify([[90,130],[130,240],[210,260],[90,150],[150,200],[200,240]]
+        .map(([first,last],index)=>{
+          const time=at-4*86400_000+index*1000;
+          return {id:'past-'+index,vehicle:'car',zoneId:'home',departureSource:'observed',startedAt:time,
+            routeEvidence:{entrance:index<3?'upper':'other'},events:[{id:51,time:time+first*1000},{id:46,time:time+last*1000}]};
+        })));
+    },at);
+    await page.goto(url);
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedErpButton').click();
+    await page.getByRole('button',{name:'Plan',exact:true}).click();
+    assert.equal(await page.getByRole('heading',{name:'ERP planner'}).isVisible(),true);
+    assert.equal(await page.locator('#erpLookup').getByLabel('Starting zone').inputValue(),'home');
+    const main=page.locator('.planner-route').filter({hasText:'Primary route'});
+    assert.match(await main.innerText(),/3 observed drives/);
+    assert.match(await main.innerText(),/Typical ERP \$4.50 · \$4.50–\$5.00/);
+    assert.match(await main.innerText(),/17:52:50 SGT · 3 of 3 drives cheaper/);
+    assert.match(await main.innerText(),/Manual schedule estimate/);
+    assert.equal(await page.locator('.planner-route').filter({hasText:'Other entrance'}).count(),1);
+    assert.equal(await page.locator('#erpLookup').evaluate(node=>node.scrollWidth<=node.clientWidth),true);
+    await page.locator('#erpLookup').getByLabel('Date · SGT').fill('2026-12-25');
+    assert.match(await main.innerText(),/Typical ERP \$0.00/);
+    assert.doesNotMatch(await main.innerText(),/Earliest supported cheaper/);
+    await page.locator('#erpLookup').getByLabel('Starting zone').selectOption('');
+    assert.match(await main.innerText(),/No comparable observed drives/);
+    await page.getByRole('button',{name:/ERP pricing/}).click();
+    assert.equal(await page.getByRole('button',{name:'Compare',exact:true}).isVisible(),true);
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});

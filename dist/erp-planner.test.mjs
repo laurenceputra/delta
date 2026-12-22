@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { planErp, plannerOrigins } from './erp-planner.js';
+import { sgtTime } from './erp-journeys.js';
+import { ERP_SNAPSHOT as snapshot } from './erp-snapshot.js';
+
+const at=(time,date='2026-12-21')=>sgtTime(date,time);
+const catalog=snapshot.gantries;
+const journey={id:'cte',vehicle:'car',originZone:'home',entrance:'upper',gantries:[51,46],
+  mode:'departure',firstSeconds:60,intervals:[60],alternatives:[
+    {routeId:'other',routeName:'Other entrance',originZone:'home',entrance:'other',gantries:[51,46],
+      vehicle:'car',mode:'departure',firstSeconds:60,intervals:[120]},
+  ]};
+const drive=(id,first,second,overrides={})=>{
+  const base=at('17:45','2026-12-17')+id*1000;
+  return {id:'drive'+id,vehicle:'car',zoneId:'home',departureSource:'observed',startedAt:base,
+    routeEvidence:{entrance:'upper',checkpoints:['CTE N']},
+    events:[{id:51,time:base+first*1000},{id:46,time:base+second*1000}],...overrides};
+};
+const drives=[drive(1,90,130),drive(2,130,240),drive(3,210,260)];
+const request=(options={})=>planErp({snapshot,catalog,journey,journeys:[journey],drives,
+  vehicle:'car',origin:'home',start:at('17:51'),...options});
+
+test('correlated per-drive tariff totals, nearby times and first majority cheaper time',()=>{
+  const [primary,alternate]=request();
+  assert.equal(primary.count,3);
+  assert.equal(alternate.count,0);
+  assert.deepEqual(primary.baseline.totals,[500,450,450]);
+  assert.equal(primary.baseline.price.median,450);
+  assert.equal(primary.manual.total,500);
+  assert.equal(primary.gantryTimes[0].median,130);
+  assert.equal(primary.gantryTimes[1].median,240);
+  assert.equal(primary.firstCheaper.time,at('17:52:50'));
+  assert.equal(primary.firstCheaper.cheaper,3);
+  assert.equal(primary.firstCheaper.savings.median,50);
+});
+
+test('separates routes and vehicle, excludes missing anchors and duplicated or excluded drives',()=>{
+  const other=[drive(4,90,150,{routeEvidence:{entrance:'other'}}),
+    drive(5,150,200,{routeEvidence:{entrance:'other'}}),drive(6,200,240,{routeEvidence:{entrance:'other'}})];
+  const [primary,alternate]=request({drives:[...drives,...other,drives[0],
+    drive(7,10,20,{excluded:true}),drive(8,30,55,{departureSource:'legacy'}),
+    drive(9,40,70,{zoneId:'office'}),drive(10,40,70,{vehicle:'motorcycle'})]});
+  assert.equal(primary.count,3);
+  assert.equal(alternate.count,3);
+  assert.notDeepEqual(primary.baseline.totals,alternate.baseline.totals);
+  assert.equal(request({origin:''})[0].count,0);
+  assert.equal(request({vehicle:'motorcycle'})[0].count,0);
+  const conflicting={...journey,id:'duplicate',alternatives:[]};
+  assert.equal(request({journeys:[journey,conflicting]})[0].count,0);
+});
+
+test('weekend zero rates and unverified proposed schedules never imply savings',()=>{
+  const [holiday]=request({start:at('17:51','2026-12-25')});
+  assert.deepEqual(holiday.baseline.totals,[0,0,0]);
+  assert.equal(holiday.firstCheaper,null);
+  assert.match(holiday.cohort,/limited evidence/);
+  for (const start of [at('17:59'),at('23:59'),at('17:51','2027-01-04')]) {
+    const [plan]=request({start});
+    assert.ok(plan.baseline.verified<3);
+    assert.equal(plan.firstCheaper,null);
+  }
+});
+
+test('first-crossing plans use the shared observed gantry independently of missing departure',()=>{
+  const [primary]=request({mode:'first',drives:drives.map(item=>({...item,departureSource:'legacy'}))});
+  assert.equal(primary.count,3);
+  assert.equal(primary.gantryTimes[0].median,0);
+  assert.ok(primary.manual);
+  assert.equal(primary.manual.crossings[0].time,at('17:51'));
+});
+
+test('approximate starting areas use historical trips for the selected vehicle',()=>{
+  const generic={...journey,originZone:'',alternatives:[]};
+  const motorcycles=drives.map(item=>({...item,vehicle:'motorcycle',zoneId:null,
+    origin:{latitude:1.3,longitude:103.8,accuracy:15}}));
+  const [area]=plannerOrigins(generic,[generic],motorcycles,'motorcycle');
+  assert.equal(area.drives.length,3);
+  assert.equal(request({journey:generic,journeys:[generic],drives:motorcycles,
+    origin:area.id,vehicle:'motorcycle'})[0].count,3);
+});
+
+test('historic subsecond rate boundaries round up and manual-only plans retain nearby options',()=>{
+  const fractions=drives.map(drive=>({...drive,events:drive.events.map(event=>({...event,time:event.time+200}))}));
+  const [primary]=request({drives:fractions});
+  assert.equal(primary.firstCheaper.time,at('17:52:50'));
+  const unrestricted={...journey,originZone:'',alternatives:[]};
+  const [manual]=request({journey:unrestricted,journeys:[unrestricted],origin:''});
+  assert.equal(manual.count,0);
+  assert.equal(manual.manualOptions.length,3);
+  assert.ok(manual.manualCheaper.saving>0);
+});

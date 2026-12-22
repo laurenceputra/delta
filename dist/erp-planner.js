@@ -1,0 +1,152 @@
+import { journeyAlternatives, journeyOffsets, quoteJourney, sgtParts } from './erp-journeys.js';
+import { sameApproximateOrigin } from './erp-origins.js';
+import { journeyRoutes, resolveJourneyRoute } from './erp-routes.js';
+
+const MINUTE=60_000;
+const MIN_SAMPLES=3;
+const NEARBY=[-15,15,30];
+
+function stats(values) {
+  if (!values.length) return null;
+  const sorted=[...values].sort((a,b)=>a-b);
+  const mid=(sorted.length-1)/2;
+  const percentile=position=>{
+    const index=(sorted.length-1)*position;
+    const low=Math.floor(index);
+    return sorted[low]+(sorted[Math.ceil(index)]-sorted[low])*(index-low);
+  };
+  return {count:sorted.length,min:sorted[0],max:sorted.at(-1),
+    median:sorted.length>=MIN_SAMPLES ? Math.round((sorted[Math.floor(mid)]+sorted[Math.ceil(mid)])/2) : null,
+    ...(sorted.length>=6 ? {centralLow:percentile(.2),centralHigh:percentile(.8)} : {})};
+}
+
+function dayType(snapshot,timestamp) {
+  const day=new Date(timestamp+8*60*MINUTE).getUTCDay();
+  return day===0 || day===6 || snapshot.holidays.includes(sgtParts(timestamp).date) ? 'weekend or holiday' : 'weekday';
+}
+
+function timeBand(timestamp) {
+  const hour=Number(sgtParts(timestamp).time.slice(0,2));
+  return hour<6 ? 'overnight' : hour<10 ? 'morning' : hour<16 ? 'midday' : 'evening';
+}
+
+function offsetsForDrive(drive, mode) {
+  const first=drive.events[0];
+  const base=mode==='first' ? first?.time :
+    drive.departureSource==='observed' ? drive.startedAt : null;
+  if (!Number.isFinite(base)) return null;
+  const offsets=drive.events.map(event=>(event.time-base)/1000);
+  if (offsets.some((offset,index)=>!Number.isFinite(offset) || offset<0 || index && offset<=offsets[index-1]))
+    return null;
+  return {offsets,base};
+}
+
+function comparableCohort(snapshot,samples,start) {
+  const day=dayType(snapshot,start);
+  const band=timeBand(start);
+  const sameDay=samples.filter(sample=>dayType(snapshot,sample.base)===day);
+  const exact=sameDay.filter(sample=>timeBand(sample.base)===band);
+  if (exact.length>=MIN_SAMPLES) return {samples:exact,label:day+' · '+band,key:day+'|'+band};
+  if (sameDay.length>=MIN_SAMPLES) return {samples:sameDay,label:day+' · all times',key:day};
+  return {samples,label:'All observed times · limited evidence for '+day,key:null};
+}
+
+function totalsAt(snapshot,catalog,route,samples,time) {
+  const totals=samples.map(sample=>quoteJourney(snapshot,catalog,route,time,sample.offsets).total);
+  return {totals,verified:totals.filter(Number.isFinite).length,price:stats(totals.filter(Number.isFinite))};
+}
+
+function plannerProfiles(journey, journeys, vehicle) {
+  return journeys.map(profile=>profile.id===journey.id ? {...profile,vehicle,
+    alternatives:profile.alternatives?.map(route=>({...route,vehicle}))} : profile);
+}
+
+export function plannerOrigins(journey, journeys, drives, vehicle) {
+  const groups=[], seen=new Set();
+  const profiles=plannerProfiles(journey,journeys,vehicle);
+  for (const drive of drives) {
+    if (!drive.id || seen.has(drive.id) || drive.excluded || drive.vehicle!==vehicle || !drive.origin || drive.zoneId ||
+        resolveJourneyRoute(profiles,drive).journey?.id!==journey.id) continue;
+    seen.add(drive.id);
+    const possible=groups.filter(group=>group.drives.every(prior=>sameApproximateOrigin(prior.origin,drive.origin)));
+    if (possible.length===1) possible[0].drives.push(drive);
+    else if (!possible.length) groups.push({id:'approx:'+drive.id,drives:[drive]});
+  }
+  return groups.filter(group=>group.drives.length>=MIN_SAMPLES);
+}
+
+function compared(snapshot,catalog,route,start,cohort) {
+  const {samples}=cohort;
+  const baseline=totalsAt(snapshot,catalog,route,samples,start);
+  const eligible=cohort.key && samples.length>=MIN_SAMPLES && baseline.verified===samples.length;
+  const evaluation=time=>{
+    const result=totalsAt(snapshot,catalog,route,samples,time);
+    if (!eligible || result.verified!==samples.length ||
+        dayType(snapshot,time)!==dayType(snapshot,start) ||
+        (cohort.key.includes('|') && timeBand(time)!==timeBand(start))) return {time,...result};
+    const differences=result.totals.map((total,index)=>baseline.totals[index]-total);
+    const cheaper=differences.filter(saving=>saving>0).length;
+    return {time,...result,cheaper,savings:stats(differences)};
+  };
+  let earlier=null;
+  if (eligible) {
+    const shifts=new Set();
+    for (const sample of samples)
+      for (const option of journeyAlternatives(snapshot,catalog,route,start,sample.offsets))
+        if (option.time>start) shifts.add(Math.ceil(option.time/1000)*1000);
+    for (const time of [...shifts].sort((a,b)=>a-b)) {
+      const prospect=evaluation(time);
+      if (prospect.cheaper>samples.length/2 && prospect.savings.median>0) {earlier=prospect;break;}
+    }
+  }
+  return {baseline,options:NEARBY.map(minutes=>evaluation(start+minutes*MINUTE)),firstCheaper:earlier};
+}
+
+export function planErp({snapshot,catalog,journey,journeys,drives,vehicle,origin,start,mode='departure'}) {
+  if (!Number.isFinite(start)) return [];
+  const routes=journeyRoutes(journey);
+  const profiles=plannerProfiles(journey,journeys,vehicle);
+  const regions=origin?.startsWith('approx:') ? plannerOrigins(journey,profiles,drives,vehicle) : [];
+  const region=regions.find(candidate=>candidate.id===origin);
+  const byRoute=new Map();
+  const seen=new Set();
+  for (const drive of drives) {
+    if (!drive.id || seen.has(drive.id) || drive.excluded || drive.vehicle!==vehicle ||
+        (region ? !region.drives.some(item=>item.id===drive.id) : origin ? drive.zoneId!==origin : drive.zoneId || drive.origin) || mode==='departure' && !origin) continue;
+    const result=resolveJourneyRoute(profiles,drive);
+    if (result.journey?.id!==journey.id || !result.route) continue;
+    const sample=offsetsForDrive(drive,mode);
+    if (!sample) continue;
+    seen.add(drive.id);
+    if (!byRoute.has(result.route.routeId)) byRoute.set(result.route.routeId,[]);
+    byRoute.get(result.route.routeId).push(sample);
+  }
+  return routes.map(route=>{
+    const quote={...route,vehicle};
+    const sameFirst=mode!=='first' || route.gantries[0]===routes[0].gantries[0];
+    const comparableOrigin=sameFirst && (origin ? !route.originZone || route.originZone===origin :
+      mode==='first' && !route.originZone);
+    const samples=comparableOrigin ? byRoute.get(route.routeId) ?? [] : [];
+    const cohort=comparableCohort(snapshot,samples,start);
+    const observed=compared(snapshot,catalog,quote,start,cohort);
+    const offsets=(mode==='first' || route.mode===mode) && sameFirst && (!route.originZone || route.originZone===origin) ? journeyOffsets({...quote,mode}) : [];
+    const manual=offsets.length ? quoteJourney(snapshot,catalog,quote,start,offsets) : null;
+    const manualOptions=manual ? NEARBY.map(minutes=>{
+      const time=start+minutes*MINUTE;
+      return {time,total:quoteJourney(snapshot,catalog,quote,time,offsets).total};
+    }) : [];
+    let manualCheaper=null;
+    if (manual?.total!=null) {
+      for (const option of journeyAlternatives(snapshot,catalog,quote,start,offsets)) {
+        if (option.time<=start || !(option.saving>0)) continue;
+        const time=Math.ceil(option.time/1000)*1000;
+        const {total}=quoteJourney(snapshot,catalog,quote,time,offsets);
+        if (total!=null && total<manual.total) {manualCheaper={time,total,saving:manual.total-total};break;}
+      }
+    }
+    return {route,comparableOrigin,cohort:cohort.label,cohortKey:cohort.key,count:cohort.samples.length,
+      gantryTimes:route.gantries.map((id,index)=>({id,...stats(cohort.samples.map(sample=>sample.offsets[index]))})),
+      ...observed,manual,manualOptions,manualCheaper};
+
+  });
+}

@@ -32,6 +32,14 @@ A saved journey has a primary route and can have named alternatives, including a
 
 Settings can stop collecting crossings, delete history, or select 30-day or 90-day retention. Origin storage is off by default. After opting in, select a named starting zone with an editable radius, use automatic starting areas, or use no zone. A named zone uses a current reliable GPS location rounded to an approximate center. Uncertain starts that overlap zones stay unassigned, and automatic areas group repeat starts only when their accuracy supports it. Disabling origin storage erases starting locations and zone names. Journey history stores no GPS tracks and is never uploaded. An explicit parked end remains available during weak or stale GPS, and recent evidence of motion blocks it until that evidence expires or a reliable stationary fix replaces it.
 
+## Plan an ERP journey
+
+In ERP, open **My journeys** and choose **Plan** on a saved journey. Select a Singapore date and time, vehicle, and a common starting area. Use **Departure** with a saved or learned starting area. Use **First gantry crossing** to compare routes that start at the same gantry. The primary and alternative routes are evaluated against the same selection.
+
+Observed results show sample counts, travel durations and crossing-time ranges. Delta reprices each complete matched drive at the selected time and at nearby alternatives, keeping the same set of crossing offsets for each drive. It prefers observations from the same weekday or weekend/holiday group and time band when at least three are available. A broader cohort is labelled when used. A cheaper observed option requires verified totals for the same drives at both times, with a majority paying less. Delta searches for the first supported cheaper time within the next hour. Highlighted route savings require comparable cohorts and separate verified price ranges. The estimates apply through the last selected gantry.
+
+Manual schedule estimates appear separately and remain available without observed history where the route has suitable manual offsets. Older or excluded observations and incomplete or ambiguous matches do not enter the analysis. An unverified tariff stays unavailable. The planner runs on this device using existing journey data and does not provide navigation.
+
 ## ERP states
 
 | State | Everyday | Pace |

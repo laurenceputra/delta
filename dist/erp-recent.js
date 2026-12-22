@@ -257,6 +257,7 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     prune,
     suggestions(journeys,now=Date.now()){prune(now);return recentSuggestions(drives,journeys,dismissed,settings.zones);},
     history(now=Date.now()){prune(now);return structuredClone(drives).reverse();},
+    planningHistory(now=Date.now()){prune(now);return structuredClone(drives.filter(drive=>drive!==active));},
     activeRouteEvidence(now=Date.now()){
       if (!active) return null;
       const {routeEvidence,events,zoneId,vehicle}=active;
