@@ -55,6 +55,10 @@ An established forecast stays conditional on the confirmed route through weak or
 
 Resume fresh quoting after two distinct consecutive reliable fixes at 18 m accuracy or better on the same directed approach. Weaker or interrupted fixes reset the count. Confirmed route divergence and ending Drive clear the projection. The usual 20 m mainline limit applies before a pause. When no projection is available and a confirmed mainline remains, use the GPS pause or unavailable row. Keep independent ERP and exit preferences and the posted-limit warning.
 
+Both dashboards can refine the next-gantry estimate using three or more independent prior drives on the same uniquely supported saved route. The timing starts from an observed departure in the same origin zone, a confirmed mainline entry, or the last GPS-bracketed gantry. A confirmed ramp can contribute a conditional estimate that includes the remaining ramp travel. Before the entrance, a departure from a known zone can show a conditional preview when the zone identifies one route and its next gantry can be mapped. The 15-minute forecast limit applies to the remaining ETA. Longer observed trips can still contribute once the gantry is within that horizon.
+
+A history-assisted row shows its sample count. Fresh GPS carries more weight as the live pace diverges. The tariff window covers the credible GPS and history ranges, and widens through a GPS gap. Historical-only previews and GPS pauses suppress speed targets. A forecast never records a crossing, advances the route, or adds a training sample. Ambiguous routes, divergent travel, or insufficient history leave the existing GPS forecast in place. Erasing or disabling history removes its contribution immediately.
+
 ## CTE demo references
 
 The images show both views at the same simulated southbound CTE price transition, with ERP and exits enabled.

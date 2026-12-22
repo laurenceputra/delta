@@ -950,6 +950,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
         (current.date!==selection.date || current.time!==selection.time)) refresh();
   },1000);
   return {
+    journeyProfiles:()=>journeys,
     showJourneys() { listTab='journeys';open('list'); },
     refreshRecent(){
       if (root.hidden) return;

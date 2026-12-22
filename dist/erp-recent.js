@@ -98,6 +98,7 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     if (!targets.has(gantry.roadId)) targets.set(gantry.roadId,[]);
     targets.get(gantry.roadId).push(gantry);
   }
+  let forecastRevision=0;
   let enabled=read(storage,ENABLED,true)!==false;
   const settings={retention:30,origins:false,selected:'none',zones:[],...read(storage,SETTINGS,{})};
   const storeSettings=()=>{write(storage,SETTINGS,settings);notify();};
@@ -262,6 +263,14 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       return structuredClone({routeEvidence,events,zoneId,vehicle,
         pendingEntrance:now-routeProgress.pendingEntrance?.at<=PENDING_ENTRANCE_MS ? routeProgress.pendingEntrance.id : null});
     },
+    forecastRevision:()=>forecastRevision,
+    forecastEvidence(now=Date.now()){
+      if (!enabled || !active) return null;
+      prune(now);
+      return {active:{...this.activeRouteEvidence(now),id:active.id,openedAt:active.openedAt,startedAt:active.startedAt,
+        entryAt:entryAnchor?.source==='confirmed-mainline' ? entryAnchor.time : null},
+        drives:drives.filter(drive=>drive!==active)};
+    },
     timings(ids,vehicle,origin=null,now=Date.now(),routeContext=null){
       prune(now);
       const matching=drives.filter(drive=>!drive.excluded && drive.vehicle===vehicle &&
@@ -277,12 +286,14 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     assignRoute(id,routeAssignment,excluded=false){
       const drive=drives.find(item=>item.id===id);
       if (!drive) return false;
+      forecastRevision++;
       drive.routeAssignment=routeAssignment;
       drive.excluded=excluded;
       save();notify();return true;
     },
     settings:()=>structuredClone(settings),
     configure(values){
+      forecastRevision++;
       if ('retention' in values) settings.retention=values.retention===90 ? 90 : 30;
       if ('selected' in values) settings.selected=values.selected;
       if ('origins' in values) {
@@ -306,19 +317,21 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       settings.selected=updated.id;storeSettings();return true;
     },
     deleteZone(id){
+      forecastRevision++;
       settings.zones=settings.zones.filter(zone=>zone.id!==id);
       if(settings.selected===id) settings.selected='none';
       for(const drive of [...drives,active].filter(Boolean)) if(drive.zoneId===id) delete drive.zoneId;
       save();storeSettings();
     },
     deleteDrive(id){
+      forecastRevision++;
       drives=drives.filter(drive=>drive.id!==id);
       if(active?.id===id) this.end();
       save();notify();
     },
     enabled:()=>enabled,
-    setEnabled(value){enabled=!!value;write(storage,ENABLED,enabled);if (!enabled) this.end();notify();},
-    clear(){drives=[];dismissed=[];this.end();save();write(storage,DISMISSED,dismissed);notify();},
+    setEnabled(value){forecastRevision++;enabled=!!value;write(storage,ENABLED,enabled);if (!enabled) this.end();notify();},
+    clear(){forecastRevision++;drives=[];dismissed=[];this.end();save();write(storage,DISMISSED,dismissed);notify();},
     dismiss(key){if (!dismissed.includes(key)) {dismissed.push(key);write(storage,DISMISSED,dismissed);notify();}},
   };
 }

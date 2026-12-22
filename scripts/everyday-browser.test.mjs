@@ -1170,3 +1170,67 @@ test('automatic ERP comparisons use observed inputs and preserve saved manual of
     assert.match(await page.locator('#erpLookup').innerText(),/Set the missing travel times/);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
+
+test('live CTE uses three prior route drives and carries the historical ETA through GPS recovery', async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:412,height:915},serviceWorkers:'block'});
+    const at=Date.parse('2026-12-21T17:47:00+08:00');
+    await page.clock.install({time:at-60_000});
+    await page.addInitScript(at=>{
+      const entrance='osm-way-174552486|osm-way-121882988';
+      navigator.geolocation.watchPosition=(ok,error)=>{window.geoOk=ok;window.geoError=error;return 1;};
+      navigator.geolocation.clearWatch=()=>{};
+      localStorage.setItem('delta-erp-journeys',JSON.stringify([{
+        id:'cte-route',routeId:'cte-route:primary',name:'CTE north',mode:'departure',time:'17:47:00',
+        vehicle:'car',gantries:[51],days:[],firstSeconds:450,intervals:[],entrance,checkpoints:['CTE N'],
+      }]));
+      localStorage.setItem('delta-erp-recent',JSON.stringify([420,440,450].map((duration,index)=>{
+        const time=at-(index+1)*86400_000;
+        return {id:'prior-'+index,vehicle:'car',routeEvidence:{entrance,checkpoints:['CTE N']},
+          events:[{id:51,time:time+duration*1000,entry:{time,source:'confirmed-mainline'}}]};
+      })));
+    },at);
+    await page.goto(url);
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedButton').click();
+    await page.waitForFunction(()=>window.geoOk);
+    await page.clock.pauseAt(at);
+    await page.evaluate(async()=>{
+      const {sampleAt}=await import('./engine.js');
+      const {roads}=await (await fetch('./data/local-roads.json')).json();
+      window.rampFix=(id,along,accuracy)=>window.geoOk({
+        coords:{...sampleAt(roads.find(road=>road.id==='osm-way-'+id),along),accuracy,speed:12},timestamp:Date.now(),
+      });
+    });
+    const fix=async(id,along,advance=2000,accuracy=5)=>{
+      await page.clock.runFor(advance);
+      await page.evaluate(args=>window.rampFix(...args),[id,along,accuracy]);
+    };
+    const strip=page.locator('#erpStrip');
+    await fix('996698202',70);
+    await fix('22674815',20);
+    await fix('480919517',20,2000,10);
+    await fix('480919516',20,2000,10);
+    const history=await strip.innerText();
+    assert.match(history,/CTE before PIE exit/);
+    assert.match(history,/History · 3 drives/);
+    assert.doesNotMatch(history,/km\/h/);
+    await page.evaluate(()=>document.getElementById('paceViewButton').click());
+    assert.match(await strip.innerText(),/History · 3 drives/);
+    await page.clock.runFor(5000);
+    const paused=await strip.innerText();
+    assert.match(paused,/GPS paused/);
+    assert.match(paused,/History · 3 drives/);
+    const oldEta=await page.locator('#erpMetrics').textContent();
+    await page.clock.runFor(1000);
+    assert.notEqual(await page.locator('#erpMetrics').textContent(),oldEta);
+    await fix('480919516',45,1000,10);
+    assert.match(await strip.innerText(),/GPS paused/);
+    await fix('480919516',65,1000,10);
+    assert.doesNotMatch(await strip.innerText(),/GPS paused/);
+    assert.match(await strip.innerText(),/History · 3 drives/);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-recent')).length),3);
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});

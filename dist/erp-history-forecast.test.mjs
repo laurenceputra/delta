@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ERP_SNAPSHOT as snapshot } from './erp-snapshot.js';
+import { historicalErp } from './erp-history-forecast.js';
+import { projectErp } from './erp.js';
+
+const now=Date.parse('2026-12-21T17:53:00+08:00');
+const gantry=snapshot.gantries.find(g=>g.id===46);
+const road={id:gantry.roadId,ref:'CTE',direction:gantry.direction,lengthM:gantry.atM+100};
+const tracker={byId:new Map([[road.id,road]]),isMainline:()=>true,successors:()=>[]};
+const entrance=road.id+'|joining';
+const primary={id:'cte',vehicle:'car',gantries:[46],originZone:'home',entrance,checkpoints:['CTE N']};
+const alternative={...primary,entrance:'',originZone:'',checkpoints:[],alternatives:[{
+  routeId:'entry',vehicle:'car',gantries:[46],originZone:'home',entrance,checkpoints:['CTE N'],
+}]};
+const active={id:'active',vehicle:'car',openedAt:now-100_000,startedAt:now-90_000,entryAt:now-60_000,
+  zoneId:'home',events:[],routeEvidence:{entrance,checkpoints:['CTE N']}};
+const drives=[165,180,195].map((seconds,index)=>{
+  const at=now-(index+1)*86400_000;
+  return {id:'drive-'+index,vehicle:'car',zoneId:'home',routeEvidence:{entrance,checkpoints:['CTE N']},
+    departureSource:'observed',startedAt:at-30_000,events:[{id:46,time:at+seconds*1000,
+      entry:{time:at,source:'confirmed-mainline'}}]};
+});
+const live={gantry,ref:'CTE',path:[{road}],etaSeconds:115,arrivalWindow:{earliest:now+97_000,latest:now+133_000},
+  skippedGantries:[],observedAt:now};
+const run=(changes={})=>historicalErp({snapshot,tracker,journeys:[primary],evidence:{active,drives},
+  quote:live,now,vehicle:'car',speedKmh:70,...changes});
+
+test('three independent prior drives blend from matched confirmed entry and widen on GPS loss',()=>{
+  const quote=run();
+  assert.equal(quote.history.count,3);
+  assert.equal(quote.history.source,'entry');
+  assert.ok(quote.etaSeconds>115 && quote.etaSeconds<120);
+  assert.deepEqual([quote.price.min,quote.price.max],[350,400]);
+  const widened=projectErp(snapshot,quote,now+5000,'car');
+  assert.equal(widened.history.count,3);
+  assert.equal(widened.etaSeconds,quote.etaSeconds-5);
+  assert.ok(widened.arrivalWindow.latest-widened.arrivalWindow.earliest>
+    quote.arrivalWindow.latest-quote.arrivalWindow.earliest);
+  assert.equal(widened.gantry.id,46);
+  assert.equal(widened.guidance,null);
+  assert.equal(run({journeys:[alternative]}).history.count,3);
+});
+
+test('confirmed directed ramp uses entry-to-gantry history and remaining ramp travel',()=>{
+  const pending={...active,pendingEntrance:entrance,entryAt:null,routeEvidence:{checkpoints:[]}};
+  const quote={...live,etaSeconds:190,joining:['joining'],rampRemainingM:100};
+  const learned=run({quote,evidence:{active:pending,drives}});
+  assert.equal(learned.history.source,'entry');
+  assert.ok(learned.etaSeconds>185 && learned.etaSeconds<190);
+  assert.equal(learned.guidance,null);
+});
+
+test('history-only pre-entrance projection requires observed departure and a unique named origin',()=>{
+  const early={...active,entryAt:null,routeEvidence:{checkpoints:[]}};
+  const quote=run({preEntry:true,quote:null,evidence:{active:early,drives}});
+  assert.equal(quote.history.only,true);
+  assert.equal(quote.history.source,'departure');
+  assert.equal(quote.etaSeconds,120);
+  assert.equal(quote.guidance,null);
+  assert.equal(run({preEntry:true,quote:null,evidence:{active:{...early,zoneId:null},drives}}),null);
+  assert.equal(run({preEntry:true,quote:null,journeys:[primary,{...primary,id:'other'}],evidence:{active:early,drives}}),null);
+});
+
+test('wrong route, divergent checkpoints, sparse and non-independent history leave GPS unchanged',()=>{
+  assert.equal(run({evidence:{active:{...active,routeEvidence:{entrance:'wrong',checkpoints:[]}},drives}}),live);
+  assert.equal(run({evidence:{active:{...active,routeEvidence:{entrance,checkpoints:['CTE S']}},drives}}),live);
+  assert.equal(run({evidence:{active,drives:[drives[0],drives[1],{...drives[1]}]}}),live);
+  assert.equal(run({evidence:{active,drives:[drives[0],drives[1],{...drives[2],id:active.id}]}}),live);
+  assert.equal(run({evidence:{active,drives:[drives[0],drives[1],{...drives[2],excluded:true}]}}),live);
+  const changedTraffic={...live,etaSeconds:35};
+  assert.equal(run({quote:changedTraffic}),changedTraffic);
+});
+
+test('historical total durations above 15 minutes can inform an in-horizon remaining ETA',()=>{
+  const long=drives.map((drive,index)=>{
+    const entry=drive.events[0].entry.time;
+    return {...drive,events:[{...drive.events[0],time:entry+(780+index*100)*1000}]};
+  });
+  const late={...active,openedAt:now-820_000,entryAt:now-760_000};
+  const quote=run({evidence:{active:late,drives:long}});
+  assert.equal(quote.history.count,3);
+  assert.ok(quote.etaSeconds>115 && quote.etaSeconds<120);
+});
+
+test('fresh GPS tariff endpoints survive blending across the 17:55 cutoff',()=>{
+  const gps={...live,etaSeconds:101,arrivalWindow:{earliest:now+95_000,latest:now+122_000}};
+  const learned=run({quote:gps});
+  assert.ok(learned.arrivalWindow.latest>=gps.arrivalWindow.latest);
+  assert.ok(learned.arrivalWindow.earliest<=gps.arrivalWindow.earliest);
+  assert.deepEqual([learned.price.min,learned.price.max],[350,400]);
+});
+
+test('missing origins stay ambiguous and verified checkpoints plus a prior crossing can replace missing entrance',()=>{
+  const unrestricted={...primary,originZone:'',alternatives:[{...primary,routeId:'home'}]};
+  assert.equal(run({journeys:[unrestricted],evidence:{active:{...active,zoneId:null},drives}}),live);
+  const route={...primary,gantries:[51,46]};
+  const later={...active,routeEvidence:{checkpoints:['CTE N']},events:[{id:51,time:now-30_000}]};
+  const linked=drives.map(drive=>({...drive,events:[{id:51,time:drive.events[0].time-145_000},...drive.events]}));
+  assert.equal(run({journeys:[route],evidence:{active:later,drives:linked}}).history.source,'gantry');
+});
+
+test('historical-only entry preview suppresses expired or verified free-only pricing',()=>{
+  const early={...active,entryAt:null,routeEvidence:{checkpoints:[]}};
+  const weekend=Date.parse('2026-12-26T17:53:00+08:00');
+  for (const at of [weekend,Date.parse('2027-01-01T17:53:00+08:00')]) {
+    const shifted={...early,startedAt:at-90_000,openedAt:at-100_000};
+    assert.equal(run({now:at,preEntry:true,quote:null,evidence:{active:shifted,drives}}),null);
+  }
+});

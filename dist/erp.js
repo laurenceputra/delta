@@ -57,6 +57,17 @@ export function quoteWindow(snapshot, key, vehicle, earliest, latest) {
   return inspectWindow(snapshot, key, vehicle, earliest, latest)?.price ?? null;
 }
 
+export function repriceErp(snapshot, quote, now, vehicle) {
+  const {earliest,latest}=quote.arrivalWindow;
+  const key=quote.gantry.rateKey;
+  const price=quoteWindow(snapshot,key,vehicle,earliest,latest);
+  const center=now+quote.etaSeconds*1000;
+  const near=price && inspectWindow(snapshot,key,vehicle,Math.max(now,center-120_000),center+120_000);
+  const nextChange=price?.changes[0] ?? near?.changes.filter(change=>change.time>now &&
+    change.before!=null && change.after!=null).sort((a,b)=>Math.abs(a.time-center)-Math.abs(b.time-center))[0];
+  return {...quote,price,nextChange,close:quote.etaSeconds<=CLOSE_SECONDS};
+}
+
 export function projectErp(snapshot, quote, now, vehicle) {
   const elapsed = Math.max(0, now - quote.observedAt);
   const etaSeconds = Math.max(0, quote.etaSeconds - elapsed / 1000);
@@ -159,7 +170,7 @@ function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertain
       if (distanceM < 0) continue;
       if (distanceM > HORIZON_M || candidates.some(g => g !== gantry && g.atM === gantry.atM)) return null;
       yield { gantry, distanceM, exitFirst: firstExit < distanceM,
-        path:[...path.slice(0,-1), {...path.at(-1),end:gantry.atM}], ref, joining:joining?.links };
+        path:[...path.slice(0,-1), {...path.at(-1),end:gantry.atM}], ref, joining:joining?.links, rampRemainingM:joining?.distance };
     }
     base += length - entry;
     const next = tracker.successors(road).filter(r => r.ref === ref && tracker.isMainline(r));
