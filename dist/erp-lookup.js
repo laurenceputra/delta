@@ -1,3 +1,4 @@
+import { editRouteGantry, observedDriveTimeline } from './erp-timeline.js';
 import { createSavedPlaces } from './erp-places.js';
 import { rateAt, VEHICLE_CLASSES } from './erp.js';
 import { planErp, plannerOrigins } from './erp-planner.js';
@@ -88,7 +89,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
   let catalogSource, catalog=[];
   let listTab='journeys', journeys=loadJourneys(), draft, editorStep, editorSavedOnly=false, editorQuery='', comparison;
   const expanded=new Set();
-  let recentExpanded=false, routeJourneyId=null, editingRoute=null, planning=null, detailId=null, historyJourneyId=null, quickReview=false, returnFromEditor=null;
+  let recentExpanded=false, routeJourneyId=null, editingRoute=null, planning=null, detailId=null, historyJourneyId=null, quickReview=false, returnFromEditor=null, activeTimelineId=null, activeDriveId=null, comparisonParent=null;
 
   function entranceOptions() {
     const data=getRouteData();
@@ -530,8 +531,11 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     });
     fields.append(el('h3','Repeat days'),days,status);
     root.append(fields,el('h2','Routes'));
-    for(const route of journeyRoutes(journey))
-      root.append(el('p',route.routeName+' · '+route.gantries.map(id=>findJourneyGantry(id).location).join(' → ')));
+    for(const route of journeyRoutes(journey)) {
+      root.append(button('View '+route.routeName+' timeline',()=>{
+        routeJourneyId=journey.id;activeTimelineId=route.routeId;open('timeline');
+      },'lookup-action'));
+    }
     root.append(button('Add alternative route',()=>{routeJourneyId=journey.id;addAlternativeRoute(journey);},'lookup-action'));
     const more=el('details',null,'journey-overflow');
     more.append(el('summary','More journey actions'));
@@ -953,6 +957,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
   }
 
   function openJourney(journey) {
+    comparisonParent=screen==='timeline'?'timeline':screen==='profile'?'profile':null;
     comparison={journey,date:selection.date,time:journey.time,...journeyTiming(journey)};
     open('journey');
   }
@@ -1028,71 +1033,210 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
   function drawRoutes() {
     const journey=journeys.find(item=>item.id===routeJourneyId);
     if (!journey) return;
-    const routes=journeyRoutes(journey);
-    const entrances=new Map(entranceOptions());
     root.append(el('h2',journey.name),button('Add alternative route',()=>addAlternativeRoute(journey),'lookup-action'));
-    for (const [index,route] of routes.entries()) {
+    for (const route of journeyRoutes(journey)) {
       const card=el('article',null,'journey-card');
-      const matches=recentErp.history().filter(drive=>resolveJourneyRoute(journeys,drive).route?.routeId===route.routeId);
-      card.append(el('strong',route.routeName),el('small',matches.length+' matched drives'),
+      const count=recentErp.history().filter(drive=>resolveJourneyRoute(journeys,drive).route?.routeId===route.routeId).length;
+      card.append(el('strong',route.routeName),el('small',count+' matched '+(count===1?'drive':'drives')),
         el('small',route.gantries.map(id=>findJourneyGantry(id).location).join(' → ')),
-        el('small',[route.entrance && (entrances.get(route.entrance) ?? 'Unavailable entrance'),route.checkpoints.join(' → ')].filter(Boolean).join(' · ') || 'No route checkpoints set'));
-      appendObservedStats(card,routeStats(route));
-      const actions=el('div',null,'lookup-actions');
-      actions.append(button('Compare route',()=>openJourney(route),'lookup-action'),
-        button('Edit route',()=>startEditor(index ? journey : {...journey,routeId:route.routeId,routeName:route.routeName},
-          [],null,{alternative:!!index,value:route}),'lookup-action'));
-      if (index) actions.append(button('Remove route',()=>{
-        if (!window.confirm('Remove this alternative route?')) return;
-        const next=journeys.map(item=>item.id===journey.id ? {...item,alternatives:item.alternatives.filter(option=>option.routeId!==route.routeId)} : item);
-        if (storeJourneys(next)) {journeys=next;render();}
-      },'lookup-action'));
-      card.append(actions);root.append(card);
+        button('View '+route.routeName+' timeline',()=>{activeTimelineId=route.routeId;open('timeline');},'lookup-action'));
+      root.append(card);
     }
+  }
+
+  function saveTimelineRoute(journey,route,changes){
+    const primary=journeyRoutes(journey)[0];
+    const update=route.routeId===primary.routeId ? changes : {
+      alternatives:journey.alternatives.map(item=>item.routeId===route.routeId?{...item,...changes}:item),
+    };
+    if (!updateProfile(journey,update)) return false;
+    render();return true;
+  }
+
+  function checkpointSheet(title,contents,onSave,action='Save checkpoint') {
+    const sheet=el('dialog',null,'delta-sheet journey-sheet');
+    const heading=el('h2',title);heading.id='checkpointSheetTitle';
+    sheet.setAttribute('aria-labelledby',heading.id);
+    const error=el('p',null,'checkpoint-error');error.setAttribute('role','status');
+    sheet.append(heading,...contents,error,button(action,()=>{
+      if (!onSave(error)) return;
+      sheet.close();sheet.remove();
+    },'primary-button'),button('Cancel',()=>sheet.close(),'secondary-button'));
+    sheet.addEventListener('close',()=>sheet.remove());
+    root.append(sheet);sheet.showModal();
+  }
+
+  function drawTimeline(){
+    const journey=journeys.find(item=>item.id===routeJourneyId);
+    const route=journey && journeyRoutes(journey).find(item=>item.routeId===activeTimelineId);
+    if(!route) return;
+    const origin=recentErp.settings().zones;
+    const entrances=entranceOptions();
+    const timing=journeyTiming(route);
+    const statistics=routeStats(route);
+    const start=sgtTime(selection.date,route.time);
+    const quote=quoteJourney(ERP_SNAPSHOT,gantries(),route,start,timing.offsets);
+    const routeName=el('p',route.routeName+' · '+dateLabel(selection.date)+' SGT');
+    root.append(routeName,el('p',timing.source),
+      button('Compare route',()=>openJourney(route),'lookup-action'));
+    const timeline=el('ol',null,'route-timeline');
+    const step=(title,details,edit)=>{
+      const row=el('li',null,'route-checkpoint');
+      const body=el('div');
+      body.append(el('strong',title),...details.map(value=>el('small',value)));
+      row.append(body,edit);timeline.append(row);
+    };
+    const place=origin.find(zone=>zone.id===route.originZone);
+    step(place?.name ?? 'Starting place', [route.mode==='departure'?'Planned departure · '+route.time+' SGT':
+      place?'Saved place · departure time not set':'Starting place unrecorded'],
+    button('Edit origin',()=>{
+      const options=[['','No starting place'],...origin.map(zone=>[zone.id,zone.name])];
+      if(route.originZone && !place) options.push([route.originZone,'Saved place unavailable']);
+      const select=selectControl(options,route.originZone ?? '',()=>{});
+      checkpointSheet('Starting place',[field('Saved place',select)],()=>saveTimelineRoute(journey,route,{originZone:select.value,timingOrigin:select.value}));
+    },'lookup-action'));
+    const entrance=entrances.find(([id])=>route.entrance===id);
+    step('Expressway entry',[entrance?.[1] ?? (route.entrance?'Saved entrance unavailable':'Entrance unrecorded'),
+      route.mode==='entry'?'Planned entry timing anchor · '+route.time+' SGT':'No planned entry time'],
+    button('Edit entry',()=>{
+      const select=selectControl([['','Any entrance'],...entrances,
+        ...(route.entrance && !entrance ? [[route.entrance,'Saved entrance unavailable']] : [])],route.entrance ?? '',()=>{});
+      checkpointSheet('Expressway entry',[field('Confirmed entrance',select)],()=>saveTimelineRoute(journey,route,{entrance:select.value}));
+    },'lookup-action'));
+    for (const [index,id] of route.gantries.entries()) {
+      const gantry=findJourneyGantry(id);
+      const crossing=quote.crossings[index];
+      const offset=timing.offsets[index];
+      const previous=index ? timing.offsets[index-1] : 0;
+      const stats=index ? statistics[index]?.interval : route.mode==='entry' ? statistics[index]?.entry : statistics[index]?.departure;
+      const local=crossing && sgtParts(crossing.time);
+      const details=[local ? (local.date!==selection.date?dateLabel(local.date)+' · ':'')+local.time+' SGT · '+
+        amount(crossing.cents) : 'Arrival estimate unavailable'];
+      if (Number.isFinite(offset) && Number.isFinite(previous)) details.push(index ?
+        compactDuration(offset-previous)+' from previous gantry' : route.mode==='first' ? 'First crossing timing anchor' :
+          compactDuration(offset)+' from '+(route.mode==='entry'?'entry':'departure'));
+      if (stats) details.push(stats.count+' observed · '+(stats.median==null?'':compactDuration(stats.median)+' typical · ')+
+        compactDuration(stats.min)+'–'+compactDuration(stats.max));
+      step(gantry.location,details,button('Edit gantry '+(index+1),()=>{
+        const select=selectControl(gantries().filter(option=>option.id===id || !route.gantries.includes(option.id))
+          .map(option=>[String(option.id),option.location]),String(id),()=>{value.value='';});
+        if(gantry.missing) select.append(new Option(gantry.location,String(id),true,true));
+        const firstCrossing=!index && route.mode==='first';
+        const value=input('number',String((index ? route.intervals[index-1] : route.firstSeconds) ?? ''),()=>{});
+        value.min=index?1:0;value.step=1;
+        checkpointSheet('Gantry '+(index+1),[field('Gantry',select),...(firstCrossing?[]:[field('Manual interval (seconds)',value)])],error=>{
+          const seconds=value.value==='' ? null : value.valueAsNumber;
+          if(!firstCrossing && seconds!==null && (!Number.isInteger(seconds) || seconds<Number(value.min) || seconds>86400)) {
+            error.textContent='Enter a valid whole number of seconds.';return false;
+          }
+          const edited=editRouteGantry(route,index,Number(select.value),seconds,gantries());
+          if(!edited) {error.textContent='Choose an unused gantry in route order and direction.';return false;}
+          return saveTimelineRoute(journey,route,{gantries:edited.gantries,firstSeconds:edited.firstSeconds,intervals:edited.intervals});
+        });
+      },'lookup-action'));
+    }
+    root.append(timeline);
+    const observations=el('details',null,'journey-overflow');
+    observations.append(el('summary','Timing observations'));
+    if (!statistics.some(row=>row.departure || row.entry || row.interval))
+      observations.append(el('p','No comparable timing observations.'));
+    for (const id of route.gantries) {
+      const row=statistics.find(item=>item.id===id) ?? {id};
+      observations.append(el('strong',findJourneyGantry(id).location));
+      for (const [key,label] of [['departure','Departure'],['entry','Confirmed entry'],['interval','Previous gantry']]) {
+        const stat=row[key];
+        if (key==='interval' && id===route.gantries[0]) continue;
+        observations.append(el('small',label+' · '+(stat?stat.count+' observed · '+
+          (stat.median==null?'':compactDuration(stat.median)+' typical · ')+
+          compactDuration(stat.min)+'–'+compactDuration(stat.max):'Unobserved')));
+      }
+    }
+    root.append(observations);
+    const advanced=el('details',null,'journey-overflow');
+    advanced.append(el('summary','Advanced route settings'),
+      button('Edit route',()=>startEditor(route.routeId===journeyRoutes(journey)[0].routeId?
+        {...journey,routeId:route.routeId,routeName:route.routeName}:journey,
+        [],null,{alternative:route.routeId!==journeyRoutes(journey)[0].routeId,value:route}),'lookup-action'));
+    if(route.routeId!==journeyRoutes(journey)[0].routeId) advanced.append(button('Remove route',()=>{
+      if(window.confirm('Remove this alternative route?') &&
+        updateProfile(journey,{alternatives:journey.alternatives.filter(item=>item.routeId!==route.routeId)})) open('routes');
+    },'lookup-action journey-delete'));
+    root.append(advanced);
+  }
+
+  function driveStatus(drive) {
+    const result=resolveJourneyRoute(journeys,drive);
+    const match=result.route ? result.journey.name+' · '+result.route.routeName+' · '+result.source :
+      result.status==='ambiguous'?'Route ambiguous':'Route unmatched';
+    return drive.excluded?'Excluded from route timing':match;
   }
 
   function drawHistory() {
     const drives=recentErp.history().filter(drive=>!historyJourneyId ||
       resolveJourneyRoute(journeys,drive).journey?.id===historyJourneyId);
-    const zones=recentErp.settings().zones;
     if (!drives.length) root.append(el('p','No observed drives on this device.'));
-    for (const drive of drives) {
-      const first=sgtParts(drive.events[0].time);
-      const card=el('article',null,'journey-card');
-      const origin=zones.find(zone=>zone.id===drive.zoneId)?.name ?? (drive.origin?'Approximate origin':'Origin unrecorded');
+    for(const drive of drives){
+      const data=observedDriveTimeline(drive,gantries(),ERP_SNAPSHOT);
+      const first=sgtParts(data.first);
+      const card=el('article',null,'journey-card drive-summary');
       card.append(el('strong',dateLabel(first.date)+' · '+first.time+' SGT'),
-        el('small',VEHICLES[drive.vehicle]+' · '+origin),
-        el('small',drive.startedAt==null?'Departure unobserved':
-          (drive.departureSource==='observed'?'Observed departure ':'Earlier departure estimate ')+sgtParts(drive.startedAt).time+' SGT'));
-      for (const [index,event] of drive.events.entries()) {
-        const detail=[sgtParts(event.time).time+' SGT','GPS-bracketed'];
-        if(drive.departureSource==='observed' && event.time>=drive.startedAt) detail.push(duration(Math.round((event.time-drive.startedAt)/1000),true)+' from departure');
-        if(event.entry?.source==='confirmed-mainline') detail.push(duration(Math.round((event.time-event.entry.time)/1000),true)+' from confirmed mainline');
-        if(event.entry?.source==='estimated-boundary' || event.entry?.estimatedBoundaryAt)
-          detail.push('Mapped entry estimate '+sgtParts(event.entry.estimatedBoundaryAt ?? event.entry.time).time+' SGT');
-        if(index) detail.push(duration(Math.round((event.time-drive.events[index-1].time)/1000),true)+' from previous gantry');
-        card.append(el('strong',findJourneyGantry(event.id).location),el('small',detail.join(' · ')));
-      }
-      const match=resolveJourneyRoute(journeys,drive);
+        el('small',driveStatus(drive)),el('small',data.total==null?'Historical charge unavailable':'Estimated historical charge · '+amount(data.total)),
+        el('small',data.crossings.length+' GPS-bracketed '+(data.crossings.length===1?'gantry':'gantries')+
+          (data.durationSeconds==null?'':' · '+compactDuration(data.durationSeconds)+
+            (data.observedDeparture?' from departure to last ERP':' between first and last ERP'))),button('View drive',()=>{
+          activeDriveId=drive.id;open('drive-detail');
+        },'lookup-action'));
+      root.append(card);
+    }
+  }
+
+  function drawDriveDetail() {
+    const drive=recentErp.history().find(item=>item.id===activeDriveId);
+    if (!drive) {root.append(el('p','This drive is no longer stored.'));return;}
+    const data=observedDriveTimeline(drive,gantries(),ERP_SNAPSHOT);
+    const first=sgtParts(data.first);
+    const place=recentErp.settings().zones.find(zone=>zone.id===drive.zoneId);
+    root.append(el('p',dateLabel(first.date)+' · '+VEHICLES[drive.vehicle]),el('p',driveStatus(drive)),
+      el('p',data.total==null?'Historical charge unavailable':'Estimated historical charge · '+amount(data.total)));
+    if(data.durationSeconds!=null) root.append(el('small',compactDuration(data.durationSeconds)+
+      (data.observedDeparture?' from departure to last ERP':' between first and last ERP')));
+    const timeline=el('ol',null,'route-timeline');
+    const stamp=time=>{const local=sgtParts(time);return (local.date!==first.date?dateLabel(local.date)+' · ':'')+local.time+' SGT';};
+    const step=(title,detail)=>{
+      const row=el('li',null,'route-checkpoint');
+      row.append(el('strong',title),el('small',detail));timeline.append(row);
+    };
+    step(place?.name ?? 'Starting place',data.departure==null?'Departure unobserved':
+      (data.observedDeparture?'Observed departure · ':'Earlier departure estimate · ')+stamp(data.departure));
+    if (!data.entry) step('Expressway entry','Entrance timing unobserved');
+    for (const item of data.ordered) {
+      if (item.kind==='entry') step('Expressway entry',
+        (item.source==='confirmed-mainline'?'Observed mainline entry · ':'Mapped boundary estimate · ')+stamp(item.time));
+      else step(item.gantry?.location ?? findJourneyGantry(item.id).location,
+        stamp(item.time)+' · GPS-bracketed · '+amount(item.charge)+(item.segmentSeconds==null?'':' · '+
+        compactDuration(item.segmentSeconds)+' from previous gantry'));
+    }
+    root.append(timeline);
+    if (!drive.excluded && !resolveJourneyRoute(journeys,drive).route)
+      root.append(button('Create journey from drive',()=>startFromDrive(drive),'lookup-action'));
+    const actions=el('div',null,'lookup-actions drive-detail-actions');
+    actions.append(button('Correct route assignment',()=>{
       const selected=drive.excluded?'exclude':drive.routeAssignment ?
         JSON.stringify([drive.routeAssignment.journeyId,drive.routeAssignment.routeId]) : 'auto';
       const options=[['auto','Automatic match'],['exclude','Exclude from route timing'],...journeys.flatMap(journey=>
         journeyRoutes(journey).filter(route=>canAssignJourneyRoute(route,drive))
           .map(route=>[JSON.stringify([journey.id,route.routeId]),journey.name+' · '+route.routeName]))];
       if (!options.some(([value])=>value===selected)) options.push([selected,'Previously assigned route unavailable']);
-      card.append(el('small',drive.excluded?'Excluded from route timing':match.route ?
-        match.journey.name+' · '+match.route.routeName+' · '+match.source :
-        match.status==='ambiguous'?'Route ambiguous':'Route unmatched'),
-        field('Route assignment',selectControl(options,selected,value=>{
-          const [journeyId,routeId]=value==='auto'||value==='exclude' ? [] : JSON.parse(value);
-          recentErp.assignRoute(drive.id,journeyId ? {journeyId,routeId} : null,value==='exclude');
-        })));
-      if (!drive.excluded && !match.route) card.append(button('Create journey from drive',()=>startFromDrive(drive),'lookup-action'));
-      card.append(button('Delete drive',()=>{
-        if(window.confirm('Delete this observed drive?')) recentErp.deleteDrive(drive.id);
-      },'lookup-action'));
-      root.append(card);
-    }
+      const control=selectControl(options,selected,()=>{});
+      checkpointSheet('Correct route assignment',[field('Route assignment',control)],()=>{
+        const value=control.value;
+        const [journeyId,routeId]=value==='auto'||value==='exclude' ? [] : JSON.parse(value);
+        return recentErp.assignRoute(drive.id,journeyId ? {journeyId,routeId} : null,value==='exclude');
+      },'Save assignment');
+    },'lookup-action'),button('Delete drive',()=>{
+      if(window.confirm('Delete this observed drive?')) {recentErp.deleteDrive(drive.id);open('history');}
+    },'lookup-action journey-delete'));
+    root.append(actions);
   }
 
   function startFromDrive(drive) {
@@ -1160,14 +1304,18 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const title=screen==='detail'?selected.location:screen==='compare'?'Compare gantries':
       screen==='profile'?(profile?.name ?? 'Journey'):screen==='places'?'Saved places':
       screen==='planner'?'ERP planner':screen==='history'?'Drive history':screen==='routes'?'Journey routes':
+      screen==='timeline'?'Route timeline':screen==='drive-detail'?'Drive details':
       screen==='editor'?(quickReview ? ['','Journey settings','Choose gantries','Review journey'][editorStep] : draft.name || 'Create journey'):screen==='journey'?comparison.journey.name:'ERP pricing';
     const heading=el('h1',title);
     heading.tabIndex=-1;
     const topLevel=screen==='list' || screen==='history' && !historyJourneyId;
-    if (!topLevel) root.append(button(screen==='editor' && editorStep>(quickReview?2:1)?'‹  Previous step':'‹  ERP pricing',()=>{
+    const parent=screen==='timeline'?'routes':screen==='drive-detail'?'history':screen==='journey'?comparisonParent:null;
+    const backLabel=parent==='routes'?'‹  Journey routes':parent==='history'?'‹  Drive history':
+      parent==='timeline'?'‹  Route timeline':parent==='profile'?'‹  Journey details':'‹  ERP pricing';
+    if (!topLevel) root.append(button(screen==='editor' && editorStep>(quickReview?2:1)?'‹  Previous step':backLabel,()=>{
       if (screen==='editor' && editorStep>(quickReview?2:1)) {editorStep--;render();root.scrollTop=0;}
-      else if (screen==='editor' && editingRoute) open('routes');
-      else open('list');
+      else if (screen==='editor' && editingRoute) open(returnFromEditor==='timeline'?'timeline':'routes');
+      else open(parent ?? 'list');
     },'lookup-back'));
     root.append(heading);
     if (topLevel) {
@@ -1192,6 +1340,8 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     else if (screen==='planner') drawPlanner();
     else if (screen==='places') {root.append(placesRoot);savedPlaces.draw();}
     else if (screen==='routes') drawRoutes();
+    else if (screen==='timeline') drawTimeline();
+    else if (screen==='drive-detail') drawDriveDetail();
     else drawCompare();
     refresh();
   }
@@ -1212,12 +1362,12 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       }
       if (root.hidden) return;
       if (screen==='list' && listTab==='journeys') refresh();
-      if (screen==='history' || screen==='planner' || screen==='profile') render();
+      if (['history','planner','profile','drive-detail','timeline','routes'].includes(screen)) render();
     },
     show() {
       if (!root.firstElementChild) render();
       else if (screen==='list' || screen==='detail') refresh();
-      else if (screen==='planner') render();
+      else if (['history','planner','profile','drive-detail','timeline','routes'].includes(screen)) render();
       else if (screen==='places') savedPlaces.draw();
       root.querySelector('h1')?.focus();
     },

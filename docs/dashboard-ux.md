@@ -34,6 +34,10 @@ Settings can stop collecting crossings, delete history, or select 30-day or 90-d
 
 ERP keeps **Journeys**, **Gantries**, and **History** available as peer tabs. A journey card gives its scheduled time, date context, price estimate and time to the last ERP. Open the journey name for details, or choose **Plan**. A recent drive or a recurring suggestion opens a prefilled review. Manual creation starts with gantry selection and puts the editable name and timing on the review screen. Cancelling leaves stored journeys unchanged. The journey detail menu can reset learned timing while retaining manual settings and drive history. Duplicates keep their manual settings and do not compete for observations without a distinct route.
 
+Open a route timeline from journey details or **Manage routes** to see the origin, expressway entry and gantries in order. Checkpoint editors use named places, entrances and gantries. Replacing a gantry clears adjacent manual intervals that were not entered for the new gantry. Expand **Timing observations** to see separate departure, confirmed-entry and inter-gantry evidence, including counts and ranges. More detailed route matching settings remain under **Advanced route settings**.
+
+**History** lists recorded drives with a compact summary. Open **View drive** for the chronological crossings and entry anchors. Mapped boundary estimates are labelled and excluded from verified entry timing. Historical charge estimates use the recorded crossing times and vehicle class, and remain unavailable if any tariff is unverified. Route assignment changes take effect only after saving. Excluding a drive retains its record and removes it from learning. Deleting removes it from this device.
+
 ## Plan an ERP journey
 
 In ERP, open **Journeys** and choose **Plan** on a saved journey. Select a Singapore date and time, vehicle, and a common starting area. Use **Departure** with a saved or learned starting area. Use **First gantry crossing** to compare routes that start at the same gantry. The primary and alternative routes are evaluated against the same selection.

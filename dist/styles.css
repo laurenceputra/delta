@@ -851,3 +851,13 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 .journey-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .journey-tabs button{padding-inline:3px;min-width:0}
 .journey-rate-date{color:var(--destination-ink)}
+
+.route-timeline{list-style:none;margin:14px 0;padding:0 0 0 13px;border-inline-start:2px solid var(--destination-rule)}
+.route-checkpoint{position:relative;display:grid;gap:5px;padding:10px 0;border-bottom:1px solid var(--destination-rule)}
+.route-checkpoint::before{content:"";position:absolute;top:16px;left:-19px;width:10px;height:10px;
+  background:#6e9861;border-radius:50%;border:1px solid var(--destination-surface)}
+.route-checkpoint small{display:block;margin-top:3px}
+.route-checkpoint button{justify-self:start}
+.checkpoint-error{color:#a94130}
+:root[data-theme="dark"] .checkpoint-error{color:#ffb4a8}
+.drive-detail-actions{margin-block:12px;gap:10px}
