@@ -65,7 +65,7 @@ export function plannerOrigins(journey, journeys, drives, vehicle) {
   const groups=[], seen=new Set();
   const profiles=plannerProfiles(journey,journeys,vehicle);
   for (const drive of drives) {
-    if (!drive.id || seen.has(drive.id) || drive.excluded || drive.vehicle!==vehicle || !drive.origin || drive.zoneId ||
+    if (drive.events.at(-1)?.time<(journey.learnedAfter ?? 0) || !drive.id || seen.has(drive.id) || drive.excluded || drive.vehicle!==vehicle || !drive.origin || drive.zoneId ||
         resolveJourneyRoute(profiles,drive).journey?.id!==journey.id) continue;
     seen.add(drive.id);
     const possible=groups.filter(group=>group.drives.every(prior=>sameApproximateOrigin(prior.origin,drive.origin)));
@@ -111,7 +111,7 @@ export function planErp({snapshot,catalog,journey,journeys,drives,vehicle,origin
   const byRoute=new Map();
   const seen=new Set();
   for (const drive of drives) {
-    if (!drive.id || seen.has(drive.id) || drive.excluded || drive.vehicle!==vehicle ||
+    if (drive.events.at(-1)?.time<(journey.learnedAfter ?? 0) || !drive.id || seen.has(drive.id) || drive.excluded || drive.vehicle!==vehicle ||
         (region ? !region.drives.some(item=>item.id===drive.id) : origin ? drive.zoneId!==origin : drive.zoneId || drive.origin) || mode==='departure' && !origin) continue;
     const result=resolveJourneyRoute(profiles,drive);
     if (result.journey?.id!==journey.id || !result.route) continue;

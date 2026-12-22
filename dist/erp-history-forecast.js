@@ -10,7 +10,7 @@ function historicalRoute(journeys, active, preEntry) {
   if (evidence.conflict) return null;
   const entrance=evidence.entrance ?? active.pendingEntrance;
   const snapshot={...active,routeEvidence:{...evidence,entrance}};
-  const candidates=journeys.flatMap(journey=>routeCandidates(journeyRoutes(journey),snapshot)
+  const candidates=journeys.filter(journey=>!journey.learningDisabled).flatMap(journey=>routeCandidates(journeyRoutes(journey),snapshot)
     .map(({route})=>({journey,route})));
   if (preEntry) return !entrance && active.zoneId && candidates.length===1 &&
     candidates[0].route.originZone===active.zoneId && candidates[0].route.entrance ? candidates[0] : null;
@@ -28,11 +28,11 @@ function historicalRoute(journeys, active, preEntry) {
     evidence.checkpoints[index]===checkpoint) ? match : null;
 }
 
-function durations(drives, journeys, active, route, gantry, anchor) {
+function durations(drives, journeys, active, route, gantry, anchor, learnedAfter) {
   const values=[], seen=new Set();
   for (const drive of drives) {
     if (!drive.id || drive.id===active.id || seen.has(drive.id) || drive.excluded || drive.vehicle!==active.vehicle ||
-        drive.events[0]?.time>=active.openedAt || route.entrance && drive.routeEvidence?.entrance!==route.entrance ||
+        drive.events.at(-1)?.time<learnedAfter || drive.events[0]?.time>=active.openedAt || route.entrance && drive.routeEvidence?.entrance!==route.entrance ||
         active.zoneId && drive.zoneId!==active.zoneId || anchor.kind==='departure' && !active.zoneId ||
         active.routeEvidence.checkpoints.some((checkpoint,index)=>drive.routeEvidence.checkpoints?.[index]!==checkpoint)) continue;
     const match=resolveJourneyRoute(journeys,{...drive,routeAssignment:null});
@@ -107,7 +107,7 @@ export function historicalErp({snapshot,tracker,journeys,evidence,quote,now,vehi
   anchors.push({kind:'departure',time:active.startedAt});
   for (const anchor of anchors) {
     if (!finite(anchor.time) || anchor.time>now) continue;
-    const samples=durations(drives,journeys,active,route,id,anchor);
+    const samples=durations(drives,journeys,active,route,id,anchor,match.journey.learnedAfter ?? 0);
     const shaped=shapedHistory(snapshot,basis,now,vehicle,samples,anchor,preEntry);
     if (shaped!==basis) {
       if (preEntry && shaped.price?.max===0 &&

@@ -590,6 +590,7 @@ body.view-erp footer{display:none}
   flex:1;
   min-height:0;
   overflow:auto;
+  overflow-wrap:anywhere;
   color:var(--destination-ink);
   padding:10px 2px 20px;
 }
@@ -821,3 +822,32 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 :root[data-theme="dark"] :is(.place-error,.place-delete){color:#ffb4a8}
 .place-warning{color:var(--destination-ink);border-inline-start:3px solid #9b793a;padding-inline-start:8px}
 .saved-places p:empty{display:none}
+
+.journeys-home,.journey-profile-fields{display:grid;gap:12px;min-width:0}
+.journey-home-actions{margin:10px 0 14px}
+.journey-summary-card{display:block}
+.journey-summary-card > .journey-title-row{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;
+}
+.journey-detail-link{
+  display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;min-width:0;min-height:44px;
+  padding:2px 0;border:0;text-align:start;color:inherit;background:none;font:inherit;cursor:pointer;overflow-wrap:anywhere;
+}
+.journey-detail-link strong{font-size:1.14rem;line-height:1.18}
+.journey-chevron{font-size:1.5rem;line-height:1;flex:none}
+.journey-price{font-size:1.15rem}
+.journey-summary-card .journey-metrics{display:grid;gap:2px;min-width:0;margin-bottom:8px}
+.journey-plan-action{background:#416c37;color:#fff;border-color:#416c37}
+.journey-summary-card .journey-plan-action{min-width:86px}
+.journey-profile-lead,.journey-profile-fields,.journey-overflow{padding:12px;border-radius:12px;background:var(--lookup-card);margin:10px 0}
+.journey-profile-lead > small{display:block;margin-block:3px 6px}
+.journey-profile-fields h2,.journey-profile-fields h3{margin:0}
+.journey-profile-fields .journey-days button[aria-pressed="true"]{background:#416c37;color:#fff;border-color:#416c37}
+.journey-overflow[open]{display:grid;gap:8px}
+.journey-overflow summary{min-height:44px;padding:8px 0;cursor:pointer}
+.journey-overflow button{margin:4px}
+.journey-delete{color:#a94130}
+:root[data-theme="dark"] .journey-delete{color:#ffb4a8}
+.journey-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.journey-tabs button{padding-inline:3px;min-width:0}
+.journey-rate-date{color:var(--destination-ink)}

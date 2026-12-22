@@ -40,7 +40,8 @@ export function canAssignJourneyRoute(route, drive) {
 
 export function resolveJourneyRoute(journeys, drive, options) {
   if (drive.excluded) return {status:'excluded'};
-  const matches=journeys.map(journey=>({...matchJourneyRoute(journey,drive,options),journey}));
+  const matches=journeys.filter(journey=>!journey.learningDisabled ||
+    drive.routeAssignment?.journeyId===journey.id).map(journey=>({...matchJourneyRoute(journey,drive,options),journey}));
   const eligible=matches.filter(match=>match.status!=='unmatched');
   if (eligible.length===1) return eligible[0];
   return {status:eligible.length ? 'ambiguous' : 'unmatched'};
@@ -116,4 +117,24 @@ export function recordRouteEvidence(evidence, progress, tracker, state, fix) {
     evidence.checkpoints.push(checkpoint);changed=true;
   }
   return changed;
+}
+
+// A new profile cannot take observations away from a previously saved profile.
+export function conflictingJourneyIds(journey, journeys) {
+  const routes=journeyRoutes(journey);
+  return journeys.filter(other=>other.id!==journey.id && !other.learningDisabled &&
+    journeyRoutes(other).some(candidate=>routes.some(route=>
+      route.vehicle===candidate.vehicle && route.gantries.join(',')===candidate.gantries.join(',') &&
+      (!route.originZone || !candidate.originZone || route.originZone===candidate.originZone) &&
+      (!route.entrance || !candidate.entrance || route.entrance===candidate.entrance)
+    ))).map(other=>other.id);
+}
+
+export function protectJourneyLearning(journey, journeys) {
+  const previous=journeys.find(item=>item.id===journey.id);
+  const existing=previous ? new Set(conflictingJourneyIds(previous,journeys)) : new Set();
+  const conflict=conflictingJourneyIds(journey,journeys).some(id=>!existing.has(id));
+  if (conflict) return {...journey,learningDisabled:true,timingSource:'manual'};
+  if (journey.learningDisabled && journey.timingSource==='observed') return {...journey,timingSource:'manual'};
+  return journey;
 }

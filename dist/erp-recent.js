@@ -276,7 +276,11 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       prune(now);
       const matching=drives.filter(drive=>!drive.excluded && drive.vehicle===vehicle &&
         (!origin || drive.zoneId===origin || routeContext && drive.routeAssignment?.routeId===routeContext.routeId) &&
-        (!routeContext || resolveJourneyRoute(routeContext.journeys ?? [routeContext.journey],drive).route?.routeId===routeContext.routeId));
+        (!routeContext || (()=> {
+          const profile=resolveJourneyRoute(routeContext.journeys ?? [routeContext.journey],drive);
+          return profile.route?.routeId===routeContext.routeId &&
+            drive.events.at(-1)?.time>=(profile.journey?.learnedAfter ?? 0);
+        })()));
       const cohorts=recentSuggestions(matching,[],[],settings.zones,!!routeContext)
         .filter(suggestion=>journeySignature(suggestion.ids)===journeySignature(ids));
       const qualified=cohorts.filter(cohort=>cohort.stats.some(row =>
