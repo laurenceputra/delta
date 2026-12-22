@@ -1,6 +1,6 @@
 import { rateAt, VEHICLE_CLASSES } from './erp.js';
 import { ERP_SNAPSHOT } from './erp-snapshot.js';
-import { describeGantries, estimateInterval, journeyAlternatives, journeyOffsets, loadJourneys, quoteJourney,
+import { describeGantries, estimateInterval, journeyAlternatives, journeyOffsets, loadJourneys, observedJourneyTiming, quoteJourney,
   routeJourney, sgtParts, sgtTime, storeJourneys } from './erp-journeys.js';
 
 const MINUTE = 60_000;
@@ -9,6 +9,7 @@ const DIRECTIONS = { N:'northbound', S:'southbound', E:'eastbound', W:'westbound
 const VEHICLES = { car:'Passenger car', motorcycle:'Motorcycle', heavy:'Heavy vehicle', veryHeavy:'Very heavy vehicle' };
 const amount = cents => cents == null ? 'Unavailable' : '$' + (cents / 100).toFixed(2);
 const pad = number => String(number).padStart(2,'0');
+const baseTimeLabel = mode => mode==='entry' ? 'Mainline entry time' : mode==='departure' ? 'Departure time' : 'First crossing time';
 const briefTime = time => time.endsWith(':00') && time.length===8 ? time.slice(0,5) : time;
 const clock = minute => pad(Math.floor(minute / 60)) + ':' + pad(minute % 60);
 const timeAt = (date,time) => /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time) ?
@@ -358,25 +359,44 @@ export function createErpLookup(root, getRoads, recentErp) {
     row.append(detail,saveStar(gantry));
     return row;
   }
+  function appendObservedStats(card, rows) {
+    for (const row of rows) for (const [label,stats] of [
+      ['From departure',row.departure],['From confirmed mainline',row.entry],['From previous gantry',row.interval]]) {
+      if (!stats) continue;
+      card.append(el('small',findJourneyGantry(row.id).location+' · '+label+' · '+stats.count+' observed · '+
+        (stats.median==null?'':duration(stats.median,true)+' typical · ')+
+        duration(stats.min,true)+'–'+duration(stats.max,true)));
+    }
+  }
+
+  function journeyTiming(journey) {
+    return journey.timingSource==='observed' ? observedJourneyTiming(journey,
+      recentErp.timings(journey.gantries,journey.vehicle,journey.timingOrigin)) :
+      {offsets:journeyOffsets(journey),source:'Manual timing'};
+  }
+
   function drawMyJourneys() {
     const home=el('div');
     root.append(el('p','The date applies to saved journeys and gantries. Time and vehicle apply to saved gantry rates.'),
-      timingControls(true),button('Create journey',()=>startEditor(),'lookup-action'));
+      timingControls(true),button('Create journey',()=>startEditor(),'lookup-action'),
+      button('Drive history',()=>open('history'),'lookup-action'));
     root.append(home);
     updateResults=()=>{
       home.replaceChildren(el('h2','Saved journeys'));
       for (const journey of journeys) {
         const start=sgtTime(selection.date,journey.time);
-        const quote=quoteJourney(ERP_SNAPSHOT,gantries(),journey,start);
-        const alternatives=journeyAlternatives(ERP_SNAPSHOT,gantries(),journey,start);
+        const timing=journeyTiming(journey);
+        const quote=quoteJourney(ERP_SNAPSHOT,gantries(),journey,start,timing.offsets);
+        const alternatives=journeyAlternatives(ERP_SNAPSHOT,gantries(),journey,start,timing.offsets);
         const card=el('article',null,'journey-card');
         const detail=el('div');
         detail.append(el('strong',journey.name),el('small',
-          VEHICLES[journey.vehicle]+' · '+(journey.mode==='departure'?'Leaves ':'First crossing ')+
-          briefTime(journey.time)+' SGT'+repeatLabel(journey.days)));
+          VEHICLES[journey.vehicle]+' · '+(journey.mode==='departure'?'Leaves ':journey.mode==='entry'?'Mainline entry ':'First crossing ')+
+          briefTime(journey.time)+' SGT'+repeatLabel(journey.days)),el('small',timing.source));
         const summary=el('div');
         summary.append(detail,el('strong',amount(quote.total)));
         card.append(summary);
+        appendObservedStats(card,recentErp.timings(journey.gantries,journey.vehicle,journey.timingOrigin));
         const next=alternatives.find(option=>option.time>start && option.saving>0);
         if (next && quote.total!=null) card.append(el('small',amount(quote.total-next.total)+
           ' less from '+briefTime(sgtParts(next.time).time)+' SGT'));
@@ -418,7 +438,7 @@ export function createErpLookup(root, getRoads, recentErp) {
     editorStep=1;
     editorSavedOnly=false;
     editorQuery='';
-    if (!journey) setDraftGantries(ids);
+    if (!journey) setDraftGantries(ids,!timing);
     if (timing) Object.assign(draft,timing);
     open('editor');
   }
@@ -451,7 +471,7 @@ export function createErpLookup(root, getRoads, recentErp) {
       name.maxLength=64;
       const controls=el('div',null,'journey-fields');
       controls.append(field('Journey name',name),field('Vehicle',selectControl(Object.entries(VEHICLES),draft.vehicle,value=>{draft.vehicle=value;})),
-        field('Time is based on',selectControl([['departure','Departure'],['first','First gantry crossing']],draft.mode,value=>{draft.mode=value;})));
+        field('Time is based on',selectControl([['departure','Departure'],['entry','Confirmed mainline entry'],['first','First gantry crossing']],draft.mode,value=>{draft.mode=value;})));
       const repeat=el('div',null,'journey-days');
       weekdays.forEach((day,index)=>{
         const choice=button(day,()=>{
@@ -544,7 +564,7 @@ export function createErpLookup(root, getRoads, recentErp) {
     editorProgress('Set timing');
     const message=el('p');
     message.setAttribute('role','status');
-    const baseLabel=draft.mode==='departure'?'Departure time':'First crossing time';
+    const baseLabel=baseTimeLabel(draft.mode);
     const timing=el('div',null,'lookup-controls');
     const repeat=draft.days.length===0?'none':draft.days.length===7?'daily':
       draft.days.join(',')==='1,2,3,4,5'?'weekdays':'custom';
@@ -558,9 +578,18 @@ export function createErpLookup(root, getRoads, recentErp) {
         else if (value==='weekdays') draft.days=[1,2,3,4,5];
         else if (value==='none') draft.days=[];
       })));
-    root.append(timing,el('h3','Journey timeline'));
+    const zones=recentErp.settings().zones;
+    timing.append(field('Comparison timing',selectControl([['manual','Manual'],['observed','Automatic · observed drives']],
+      draft.timingSource ?? 'manual',value=>{draft.timingSource=value;render();})));
+    if(draft.timingSource==='observed') {
+      const origins=[['','Automatic matching'],...zones.map(zone=>[zone.id,zone.name])];
+      if(draft.timingOrigin && !zones.some(zone=>zone.id===draft.timingOrigin)) origins.push([draft.timingOrigin,'Deleted starting zone']);
+      timing.append(field('Timing origin',selectControl(origins,draft.timingOrigin ?? '',value=>{draft.timingOrigin=value;render();})));
+      timing.append(el('small',journeyTiming(draft).source+' · Three reliable observations required for each duration.'));
+    }
+    root.append(timing,el('h3',draft.timingSource==='observed'?'Manual fallback timeline':'Journey timeline'));
     const start=sgtTime(selection.date,draft.time);
-    let elapsed=draft.mode==='departure' ? draft.firstSeconds : 0;
+    let elapsed=draft.mode==='first' ? 0 : draft.firstSeconds;
     const timeline=el('div',null,'lookup-list');
     draft.gantries.forEach((id,index)=>{
       const gantry=findJourneyGantry(id);
@@ -568,7 +597,7 @@ export function createErpLookup(root, getRoads, recentErp) {
       const part=el('div');
       part.append(el('strong',gantry.location),el('small',elapsed==null?'Set travel time':
         sgtParts(start+elapsed*1000).time+' SGT'));
-      if (index===0 && draft.mode==='departure' || index>0) {
+      if (index===0 && draft.mode!=='first' || index>0) {
         const seconds=index===0?draft.firstSeconds:draft.intervals[index-1];
         row.append(button(seconds==null?'Set interval':duration(seconds,index>0),()=>timingSheet(
           index===0?'Time to first gantry':'Time between gantries',index),'lookup-action'));
@@ -579,7 +608,7 @@ export function createErpLookup(root, getRoads, recentErp) {
       elapsed=elapsed==null || next==null ? null : elapsed+next;
     });
     root.append(timeline,message,button('Save journey',()=>{
-      if (!journeyOffsets(draft).length) {message.textContent='Set the missing travel times.';return;}
+      if (!journeyTiming(draft).offsets.length) {message.textContent='Set the missing travel times.';return;}
       if (!draft.time) {message.textContent='Choose a Singapore time.';return;}
       const final={...draft,id:draft.id ?? crypto.randomUUID()};
       const next=journeys.some(j=>j.id===final.id) ? journeys.map(j=>j.id===final.id?final:j) : [...journeys,final];
@@ -618,7 +647,7 @@ export function createErpLookup(root, getRoads, recentErp) {
       bar.append(minus,count,plus);
       const endpoint=findJourneyGantry(draft.gantries[index]);
       const origin=gantries().find(g=>g.id===draft.gantries[index-1]);
-      sheet.append(el('strong',(origin?.location ?? 'Departure')+' → '+endpoint.location),bar);
+      sheet.append(el('strong',(origin?.location ?? (draft.mode==='entry'?'Mainline entry':'Departure'))+' → '+endpoint.location),bar);
       apply=()=>{
         if (index===0) draft.firstSeconds=value;
         else draft.intervals[index-1]=value;
@@ -631,7 +660,7 @@ export function createErpLookup(root, getRoads, recentErp) {
     root.append(sheet);sheet.showModal();
   }
   function openJourney(journey) {
-    comparison={journey,date:selection.date,time:journey.time,offsets:journeyOffsets(journey)};
+    comparison={journey,date:selection.date,time:journey.time,...journeyTiming(journey)};
     open('journey');
   }
   function drawJourney() {
@@ -642,7 +671,7 @@ export function createErpLookup(root, getRoads, recentErp) {
     const time=input('time',comparison.time,value=>{comparison.time=value;render();});
     time.step=1;
     startControls.append(field('Date · SGT',input('date',comparison.date,value=>{comparison.date=value;render();})),
-      field(journey.mode==='departure'?'Departure time':'First crossing time',time));
+      field(baseTimeLabel(journey.mode),time));
     const changes=el('div',null,'lookup-actions');
     const move=delta=>{
       const next=sgtParts(start+delta);
@@ -650,7 +679,7 @@ export function createErpLookup(root, getRoads, recentErp) {
       render();
     };
     changes.append(button('−5 min',()=>move(-300_000),'lookup-action'),button('+5 min',()=>move(300_000),'lookup-action'));
-    root.append(el('p',VEHICLES[journey.vehicle]+' · Temporary comparison'),startControls,changes);
+    root.append(el('p',VEHICLES[journey.vehicle]+' · '+comparison.source+' · Temporary comparison'),startControls,changes);
     const rows=el('div',null,'lookup-list');
     for (const [index,crossing] of quote.crossings.entries()) {
       const local=sgtParts(crossing.time);
@@ -697,6 +726,34 @@ export function createErpLookup(root, getRoads, recentErp) {
       root.append(list);
     }
   }
+  function drawHistory() {
+    const drives=recentErp.history();
+    const zones=recentErp.settings().zones;
+    if (!drives.length) root.append(el('p','No observed drives on this device.'));
+    for (const drive of drives) {
+      const first=sgtParts(drive.events[0].time);
+      const card=el('article',null,'journey-card');
+      const origin=zones.find(zone=>zone.id===drive.zoneId)?.name ?? (drive.origin?'Approximate origin':'Origin unrecorded');
+      card.append(el('strong',dateLabel(first.date)+' · '+first.time+' SGT'),
+        el('small',VEHICLES[drive.vehicle]+' · '+origin),
+        el('small',drive.startedAt==null?'Departure unobserved':
+          (drive.departureSource==='observed'?'Observed departure ':'Earlier departure estimate ')+sgtParts(drive.startedAt).time+' SGT'));
+      for (const [index,event] of drive.events.entries()) {
+        const detail=[sgtParts(event.time).time+' SGT','GPS-bracketed'];
+        if(drive.departureSource==='observed' && event.time>=drive.startedAt) detail.push(duration(Math.round((event.time-drive.startedAt)/1000),true)+' from departure');
+        if(event.entry?.source==='confirmed-mainline') detail.push(duration(Math.round((event.time-event.entry.time)/1000),true)+' from confirmed mainline');
+        if(event.entry?.source==='estimated-boundary' || event.entry?.estimatedBoundaryAt)
+          detail.push('Mapped entry estimate '+sgtParts(event.entry.estimatedBoundaryAt ?? event.entry.time).time+' SGT');
+        if(index) detail.push(duration(Math.round((event.time-drive.events[index-1].time)/1000),true)+' from previous gantry');
+        card.append(el('strong',findJourneyGantry(event.id).location),el('small',detail.join(' · ')));
+      }
+      card.append(button('Delete drive',()=>{
+        if(window.confirm('Delete this observed drive?')) recentErp.deleteDrive(drive.id);
+      },'lookup-action'));
+      root.append(card);
+    }
+  }
+
   function drawRecent(home) {
     const suggestions=recentErp.suggestions(journeys);
     if (!suggestions.length) return;
@@ -706,7 +763,7 @@ export function createErpLookup(root, getRoads, recentErp) {
       const card=el('article',null,'journey-card');
       card.append(el('strong',title),el('small',
         (suggestion.recurring?'Recurring '+suggestion.band.toLowerCase():suggestion.band)+' · '+suggestion.count+
-        (suggestion.count===1?' recent drive':' recent drives')));
+        (suggestion.count===1?' recent drive':' recent drives')+' · '+suggestion.originLabel));
       const timing=suggestion.timing;
       const summary=(timing.mode==='departure'?'Leave ':'First crossing ')+briefTime(timing.time)+' SGT';
       card.append(el('small',summary));
@@ -715,8 +772,9 @@ export function createErpLookup(root, getRoads, recentErp) {
         card.append(el('small',(suggestion.recurring?'Typical intervals ':'Observed intervals ')+intervals+
           (timing.intervals.length>3?' …':'')));
       }
+      appendObservedStats(card,suggestion.stats);
       const actions=el('div',null,'lookup-actions');
-      actions.append(button('Create journey',()=>startEditor(null,suggestion.ids,{...suggestion.timing,name:title.slice(0,64)}),'lookup-action'),
+      actions.append(button('Create journey',()=>startEditor(null,suggestion.ids,{...suggestion.timing,timingOrigin:suggestion.zoneId ?? '',name:title.slice(0,64)}),'lookup-action'),
         button('Dismiss',()=>recentErp.dismiss(suggestion.key),'lookup-action'));
       card.append(actions);
       home.append(card);
@@ -740,7 +798,7 @@ export function createErpLookup(root, getRoads, recentErp) {
     root.replaceChildren();
     dateInput=timeInput=null;
     const title=screen==='detail'?selected.location:screen==='compare'?'Compare gantries':
-      screen==='editor'?(draft.name || 'Create journey'):screen==='journey'?comparison.journey.name:'ERP pricing';
+      screen==='history'?'Drive history':screen==='editor'?(draft.name || 'Create journey'):screen==='journey'?comparison.journey.name:'ERP pricing';
     const heading=el('h1',title);
     heading.tabIndex=-1;
     if (screen!=='list') root.append(button(screen==='editor' && editorStep>1?'‹  Previous step':'‹  ERP pricing',()=>{
@@ -759,6 +817,7 @@ export function createErpLookup(root, getRoads, recentErp) {
     } else if (screen==='detail') drawDetail();
     else if (screen==='editor') drawEditor();
     else if (screen==='journey') drawJourney();
+    else if (screen==='history') drawHistory();
     else drawCompare();
     refresh();
   }
@@ -770,7 +829,11 @@ export function createErpLookup(root, getRoads, recentErp) {
   },1000);
   return {
     showJourneys() { listTab='journeys';open('list'); },
-    refreshRecent(){if (!root.hidden && screen==='list' && listTab==='journeys') refresh();},
+    refreshRecent(){
+      if (root.hidden) return;
+      if (screen==='list' && listTab==='journeys') refresh();
+      if (screen==='history') render();
+    },
     show() {
       if (!root.firstElementChild) render();
       else if (screen==='list' || screen==='detail') refresh();

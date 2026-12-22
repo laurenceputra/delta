@@ -609,11 +609,63 @@ function selectDestination(destination, focus=true) {
   if (pricing) erpLookup.show();
   else if (focus) ui.driveDestination.focus();
 }
+function initErpHistorySettings() {
+  const retention=$('erpRetention'), enabled=$('erpOriginsEnabled'), source=$('erpOriginChoice');
+  const name=$('erpOriginName'), radius=$('erpOriginRadius'), panel=$('erpOriginSettings');
+  const add=$('erpOriginAdd'), edit=$('erpOriginEdit'), remove=$('erpOriginDelete');
+  const status=text=>{ui.recentErpStatus.textContent=text;};
+  const refresh=()=>{
+    const settings=recentErp.settings();
+    retention.value=settings.retention;
+    enabled.checked=settings.origins;
+    panel.hidden=!settings.origins;
+    source.replaceChildren(new Option('No origin zone','none'),new Option('Automatic starting areas','auto'),
+      ...settings.zones.map(zone=>new Option(zone.name,zone.id)));
+    source.value=settings.selected;
+    const zone=settings.zones.find(zone=>zone.id===settings.selected);
+    name.value=zone?.name ?? '';
+    radius.value=zone?.radius ?? 250;
+    edit.disabled=remove.disabled=!zone;
+  };
+  retention.addEventListener('change',()=>recentErp.configure({retention:Number(retention.value)}));
+  enabled.addEventListener('change',()=>{
+    recentErp.configure({origins:enabled.checked});
+    refresh();
+    if (!enabled.checked) status('Stored starting locations and zones erased.');
+  });
+  source.addEventListener('change',()=>{recentErp.configure({selected:source.value});refresh();});
+  const details=()=>({name:name.value,radius:radius.valueAsNumber});
+  edit.addEventListener('click',()=>{
+    status(recentErp.saveZone({...details(),id:source.value}) ? 'Zone updated.' : 'Enter a name and radius from 100 to 2,000 m.');
+    if (recentErp.settings().zones.some(zone=>zone.id===source.value && zone.name===name.value.trim())) refresh();
+  });
+  remove.addEventListener('click',()=>{
+    if (!window.confirm('Delete this starting zone?')) return;
+    recentErp.deleteZone(source.value);refresh();status('Zone deleted.');
+  });
+  add.addEventListener('click',()=>{
+    const zone=details();
+    if (!zone.name.trim() || !(zone.radius>=100 && zone.radius<=2000)) {
+      status('Enter a name and radius from 100 to 2,000 m.');return;
+    }
+    if (!navigator.geolocation) {status('Current GPS is unavailable.');return;}
+    add.disabled=true;
+    navigator.geolocation.getCurrentPosition(({coords})=>{
+      add.disabled=false;
+      if (!recentErp.saveZone({...zone,fix:coords})) {status('A reliable current GPS fix is needed.');return;}
+      refresh();status('Starting zone saved.');
+    },()=>{add.disabled=false;status('Current GPS is unavailable. No zone was saved.');},
+    {enableHighAccuracy:true,maximumAge:0,timeout:12000});
+  });
+  refresh();
+}
+
 function initDestinations() {
   recentErp=createRecentErp(ERP_SNAPSHOT.reviewStatus==='approved'?ERP_SNAPSHOT.gantries:[],
     localStorage,()=>erpLookup?.refreshRecent());
   recentErp.prune();
   erpLookup=createErpLookup(ui.erpLookup,() => roadsData,recentErp);
+  initErpHistorySettings();
   ui.collectRecentErp.checked=recentErp.enabled();
   ui.collectRecentErp.addEventListener('change',() => recentErp.setEnabled(ui.collectRecentErp.checked));
   ui.clearRecentErp.addEventListener('click',() => {

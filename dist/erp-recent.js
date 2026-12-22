@@ -1,11 +1,14 @@
 import { journeySignature, sgtParts } from './erp-journeys.js';
 import { roadLengthM } from './engine.js';
 import { VEHICLE_CLASSES } from './erp.js';
+import { approximateOrigin, originZone, overlapsOriginZone, sameApproximateOrigin } from './erp-origins.js';
 
 const KEY='delta-erp-recent';
 const ENABLED='delta-erp-recent-enabled';
 const DISMISSED='delta-erp-recent-dismissed';
-const RETENTION=30*86400_000;
+const DAY=86400_000;
+const LIMIT=300;
+const SETTINGS='delta-erp-history-settings';
 const SPLIT=30*60_000;
 const GPS_GAP=2500;
 const ACCURACY=12;
@@ -22,7 +25,26 @@ function median(values) {
   return sorted.length%2 ? sorted[middle] : Math.round((sorted[middle-1]+sorted[middle])/2);
 }
 function finite(value) { return Number.isFinite(value); }
-export function recentSuggestions(drives, journeys, dismissed=[]) {
+const hasObservedDeparture = drive => drive.departureSource==='observed' && finite(drive.startedAt);
+function distribution(values) {
+  return values.length ? {count:values.length,median:values.length >= 3 ? median(values) : null,
+    min:Math.min(...values),max:Math.max(...values)} : null;
+}
+
+export function observedTimings(drives, ids) {
+  const rows = drives.filter(drive => journeySignature(drive.events.map(event=>event.id)) === journeySignature(ids));
+  const seconds = value => Math.round(value/1000);
+  return ids.map((id,index)=>({
+    id,
+    departure:distribution(rows.flatMap(drive => hasObservedDeparture(drive) && drive.startedAt <= drive.events[index].time ?
+      [seconds(drive.events[index].time-drive.startedAt)] : [])),
+    entry:distribution(rows.flatMap(drive => drive.events[index].entry?.source === 'confirmed-mainline' ?
+      [seconds(drive.events[index].time-drive.events[index].entry.time)] : [])),
+    interval:index ? distribution(rows.map(drive=>seconds(drive.events[index].time-drive.events[index-1].time))) : null,
+  }));
+}
+
+export function recentSuggestions(drives, journeys, dismissed=[], zones=[]) {
   const saved=new Set(journeys.map(journey=>journeySignature(journey.gantries)));
   const groups=new Map();
   for (const drive of drives) {
@@ -32,19 +54,26 @@ export function recentSuggestions(drives, journeys, dismissed=[]) {
     const band=time<'12:00'?'Morning':'Evening';
     const key=band+':'+signature+':'+(drive.vehicle ?? 'car');
     if (saved.has(signature) || dismissed.includes(key)) continue;
-    if (!groups.has(key)) groups.set(key,{key,ids,band,drives:[]});
-    groups.get(key).drives.push(drive);
+    const base = key + ':' + (drive.zoneId ?? (drive.origin ? 'approximate' : 'unknown'));
+    const matching = [...groups.values()].filter(group => group.base === base &&
+      (!drive.origin || drive.zoneId || group.drives.every(item => sameApproximateOrigin(item.origin,drive.origin))));
+    const group = matching.length === 1 ? matching[0] : {
+      base,key:groups.has(base) ? base+':'+(drive.id || groups.size) : base,ids,band,drives:[],
+      originLabel:zones.find(zone=>zone.id===drive.zoneId)?.name ?? (drive.origin ? 'Approximate origin' : 'Origin unrecorded')
+    };
+    groups.set(group.key,group);
+    group.drives.push(drive);
   }
-  return [...groups.values()].map(group=>{
+  return [...groups.values()].filter(group=>!dismissed.includes(group.key)).map(group=>{
     const samples=group.drives.sort((a,b)=>b.events[0].time-a.events[0].time);
     const estimates=samples.length>=3?samples:[samples[0]];
     const intervals=group.ids.slice(1).map((_,index)=>median(estimates.map(({events})=>
       Math.max(1,Math.round((events[index+1].time-events[index].time)/1000)))));
-    const starts=estimates.filter(sample=>finite(sample.startedAt) && sample.startedAt<=sample.events[0].time);
+    const starts=estimates.filter(sample=>hasObservedDeparture(sample) && sample.startedAt<=sample.events[0].time);
     const reliable=starts.length>=(samples.length>=3?3:1);
     const durations=starts.map(sample=>Math.round((sample.events[0].time-sample.startedAt)/1000));
     const base=reliable ? (starts[0]?.startedAt ?? samples[0].events[0].time) : samples[0].events[0].time;
-    return { key:group.key,ids:group.ids,band:group.band,count:samples.length,latest:samples[0].events[0].time,
+    return { key:group.key,ids:group.ids,band:group.band,zoneId:samples[0].zoneId,originLabel:group.originLabel,stats:observedTimings(samples,group.ids),count:samples.length,latest:samples[0].events[0].time,
       recurring:samples.length>=3, timing:{
         vehicle:samples[0].vehicle ?? 'car',
         mode:reliable?'departure':'first',
@@ -63,29 +92,36 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     targets.get(gantry.roadId).push(gantry);
   }
   let enabled=read(storage,ENABLED,true)!==false;
+  const settings={retention:30,origins:false,selected:'none',zones:[],...read(storage,SETTINGS,{})};
+  const storeSettings=()=>{write(storage,SETTINGS,settings);notify();};
+  let entryAnchor=null;
   let drives=read(storage,KEY,[]);
   drives=Array.isArray(drives) ? drives.filter(drive=>Array.isArray(drive?.events)).map(drive=>({
+    id:drive.id ?? 'legacy-'+drive.openedAt+'-'+drive.events[0]?.time,
+    zoneId:drive.zoneId ?? null, origin:drive.origin ?? null,
     openedAt:finite(drive.openedAt)?drive.openedAt:null,
     startedAt:finite(drive.startedAt)?drive.startedAt:null,
+    departureSource:hasObservedDeparture(drive)?'observed':finite(drive.startedAt)?'legacy':null,
     vehicle:Object.hasOwn(VEHICLE_CLASSES,drive.vehicle)?drive.vehicle:'car',
     events:drive.events.filter(event=>Number.isInteger(event?.id) && finite(event.time))
-      .map(({id,time})=>({id,time})),
+      .map(({id,time,entry})=>({id,time,...(entry ? {entry} : {})})),
   })) : [];
   let dismissed=read(storage,DISMISSED,[]);
   if (!Array.isArray(dismissed)) dismissed=[];
-  let active=null, prior=null, lastMovementAt=null, stationary=null;
+  let active=null, prior=null, lastMovementAt=null, stationary=null, departureCandidate=null;
   const pending=new Map();
 
   function save() { write(storage,KEY,drives); }
   function prune(now=Date.now()) {
     const valid=drives.filter(drive=>Array.isArray(drive?.events) && drive.events.length &&
-      now-drive.events.at(-1).time<=RETENTION);
+      now-drive.events.at(-1).time<=settings.retention*DAY).slice(-LIMIT);
     if (valid.length!==drives.length) {drives=valid;save();}
   }
-  function gap() { prior=null;pending.clear();stationary=null; }
+  function gap() { prior=null;pending.clear();stationary=null;departureCandidate=null; }
   function start(at=Date.now(),vehicle='car') {
     gap();
-    active={openedAt:at,startedAt:null,vehicle:Object.hasOwn(VEHICLE_CLASSES,vehicle)?vehicle:'car',events:[]};
+    entryAnchor=null;
+    active={id:crypto.randomUUID(),openedAt:at,startedAt:null,vehicle:Object.hasOwn(VEHICLE_CLASSES,vehicle)?vehicle:'car',events:[]};
     lastMovementAt=null;
   }
   function observe(tracker,state,fix,now=Date.now(),vehicle='car') {
@@ -98,9 +134,30 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     if (moving && time-(lastMovementAt ?? active.openedAt)>SPLIT) start(time,vehicle);
     if (moving) lastMovementAt=time;
     if (time-active.openedAt<=60_000 && !active.events.length && active.startedAt==null) {
-      if (rawSpeed!=null && rawSpeed<=1) stationary=time;
-      else if (rawSpeed!=null && rawSpeed>3 && stationary!=null && time-stationary<=GPS_GAP)
-        active.startedAt=Math.round((time+stationary)/2);
+      if (rawSpeed!=null && rawSpeed<=1) {
+        const since=stationary && time-stationary.time<=GPS_GAP ? stationary.since : time;
+        stationary={since,time,origin:settings.origins ? approximateOrigin(fix) : null};
+        departureCandidate=null;
+      } else if (rawSpeed>3) {
+        if (departureCandidate && time>departureCandidate.movingAt && time-departureCandidate.movingAt<=GPS_GAP) {
+          active.startedAt=departureCandidate.time;
+          active.departureSource='observed';
+          const origin=departureCandidate.origin;
+          if (settings.origins && origin && settings.selected!=='none') {
+            active.zoneId=originZone(settings.zones,origin,settings.selected==='auto' ? null : settings.selected);
+            if (!active.zoneId && settings.selected==='auto' &&
+                !settings.zones.some(zone=>overlapsOriginZone(zone,origin))) active.origin=origin;
+          }
+          departureCandidate=null;
+        } else if (stationary && stationary.time-stationary.since>=1000 &&
+            time>stationary.time && time-stationary.time<=GPS_GAP) {
+          departureCandidate={time:Math.round((time+stationary.time)/2),movingAt:time,origin:stationary.origin};
+        }
+        stationary=null;
+      } else {
+        stationary=null;
+        departureCandidate=null;
+      }
     }
     const ramp=tracker.lastRampFix;
     const matchedRamp=tracker.rampTransition?.confidence==='confirmed' && ramp?.time===time;
@@ -110,12 +167,26 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       state.status==='tracking' && state.confidence==='high' && !state.provisional && !state.candidateRoad &&
       !state.inTunnel && road?.chainId && (!state.visualRoad || state.visualRoad.id===road.id ||
         tracker.byId.get(state.visualRoad.id)?.chainId===road.chainId);
+    if (reliable && !matchedRamp && state.sessionId && entryAnchor?.sessionId !== state.sessionId) {
+      const at = state.mainlineEntryTime;
+      const isEstimated = state.entrySource === 'mapped-ramp-boundary-estimate';
+      const mappedFix=state.entrySource==='mapped-entry-fix' && finite(at) && at>=active.openedAt &&
+        at<=time && time-at<=GPS_GAP;
+      const observedEntry = mappedFix || prior?.joiningTo === road.id && time-prior.time <= GPS_GAP;
+      const observedAt=mappedFix ? at : time;
+      if (observedEntry || isEstimated && finite(at) && at >= active.openedAt) {
+        entryAnchor = {sessionId:state.sessionId,time:observedEntry ? observedAt : at,
+          source:observedEntry ? 'confirmed-mainline' : 'estimated-boundary',
+          ...(isEstimated && finite(at) ? {estimatedBoundaryAt:at} : {})};
+      }
+    }
     const length=road?.lengthM ?? (matchedRamp && road ? roadLengthM(road) : NaN);
     if (!reliable || !road || !finite(length) || !finite(distance) || distance<0 || distance>length+.05) {
       prior=null;pending.clear();return;
     }
     const sample={road,length,distance:Math.min(distance,length),time,accuracy:fix.accuracy,
-      speed:rawSpeed ?? state.speedKmh ?? 0,ramp:!!matchedRamp};
+      speed:rawSpeed ?? state.speedKmh ?? 0,ramp:!!matchedRamp,
+      joiningTo:matchedRamp && tracker.rampTransition.classification==='joining' ? tracker.rampTransition.toRoadId : null};
     const previous=prior;
     prior=sample;
     if (!previous) return;
@@ -150,7 +221,9 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       pending.delete(gantry.id);
       if (time-anchor.time>6000 || after<=anchor.along) continue;
       const crossing=Math.round(anchor.time+(time-anchor.time)*(-anchor.along)/(after-anchor.along));
-      active.events.push({id:gantry.id,time:crossing});
+      const crossingEntry = entryAnchor?.source && entryAnchor.sessionId === state.sessionId && entryAnchor.time <= crossing ?
+        {time:entryAnchor.time,source:entryAnchor.source,...(entryAnchor.estimatedBoundaryAt ? {estimatedBoundaryAt:entryAnchor.estimatedBoundaryAt} : {})} : undefined;
+      active.events.push({id:gantry.id,time:crossing,...(crossingEntry ? {entry:crossingEntry} : {})});
       changed=true;
     }
     if (changed) {
@@ -165,7 +238,53 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     end(){gap();active=null;},
     observe,
     prune,
-    suggestions(journeys,now=Date.now()){prune(now);return recentSuggestions(drives,journeys,dismissed);},
+    suggestions(journeys,now=Date.now()){prune(now);return recentSuggestions(drives,journeys,dismissed,settings.zones);},
+    history(now=Date.now()){prune(now);return structuredClone(drives).reverse();},
+    timings(ids,vehicle,origin=null,now=Date.now()){
+      prune(now);
+      const matching=drives.filter(drive=>drive.vehicle===vehicle && (!origin || drive.zoneId===origin));
+      const cohorts=recentSuggestions(matching,[],[],settings.zones)
+        .filter(suggestion=>journeySignature(suggestion.ids)===journeySignature(ids));
+      const qualified=cohorts.filter(cohort=>cohort.stats.some(row =>
+        [row.departure,row.entry,row.interval].some(stat=>stat?.median!=null)));
+      if (qualified.length===1) return qualified[0].stats;
+      return cohorts.length===1 ? cohorts[0].stats : [];
+    },
+    settings:()=>structuredClone(settings),
+    configure(values){
+      if ('retention' in values) settings.retention=values.retention===90 ? 90 : 30;
+      if ('selected' in values) settings.selected=values.selected;
+      if ('origins' in values) {
+        settings.origins=!!values.origins;
+        if (!settings.origins) {
+          stationary=null;departureCandidate=null;
+          settings.zones=[];settings.selected='none';
+          for(const drive of [...drives,active].filter(Boolean)){delete drive.origin;delete drive.zoneId;}
+          save();
+        }
+      }
+      prune();storeSettings();
+    },
+    saveZone({id,name,radius,fix}){
+      if (!settings.origins || !name?.trim() || !Number.isFinite(radius) || radius<100 || radius>2000) return false;
+      const zone=settings.zones.find(item=>item.id===id);
+      const center=zone || approximateOrigin(fix);
+      if (!center || (!zone && settings.zones.length>=20)) return false;
+      const updated={...center,id:zone?.id ?? crypto.randomUUID(),name:name.trim().slice(0,48),radius};
+      settings.zones=settings.zones.filter(item=>item.id!==updated.id).concat(updated);
+      settings.selected=updated.id;storeSettings();return true;
+    },
+    deleteZone(id){
+      settings.zones=settings.zones.filter(zone=>zone.id!==id);
+      if(settings.selected===id) settings.selected='none';
+      for(const drive of [...drives,active].filter(Boolean)) if(drive.zoneId===id) delete drive.zoneId;
+      save();storeSettings();
+    },
+    deleteDrive(id){
+      drives=drives.filter(drive=>drive.id!==id);
+      if(active?.id===id) this.end();
+      save();notify();
+    },
     enabled:()=>enabled,
     setEnabled(value){enabled=!!value;write(storage,ENABLED,enabled);if (!enabled) this.end();notify();},
     clear(){drives=[];dismissed=[];this.end();save();write(storage,DISMISSED,dismissed);notify();},

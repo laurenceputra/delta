@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ERP_SNAPSHOT } from './erp-snapshot.js';
-import { describeGantries, estimateInterval, journeyAlternatives, journeyOffsets, quoteJourney,
+import { describeGantries, estimateInterval, journeyAlternatives, journeyOffsets, observedJourneyTiming, quoteJourney,
   routeJourney, sgtParts, sgtTime } from './erp-journeys.js';
 
 const data=JSON.parse(readFileSync(new URL('./data/roads.json',import.meta.url)));
@@ -31,4 +31,13 @@ test('directed mainlines sort by traversal rather than cardinal road heading or 
   assert.equal(routeJourney([gantry(51),gantry(31)]).incompatible,true);
   assert.equal(estimateInterval(gantry(51),gantry(32)),null);
   assert.equal(sgtTime('2026-02-31','17:35'),NaN);
+});
+
+test('automatic offsets can mix per-input manual and learned timing without changing manual settings',()=>{
+  const saved={...journey,firstSeconds:60,intervals:[120]};
+  const stats=[{}, {interval:{median:45,count:3}}];
+  assert.deepEqual(observedJourneyTiming(saved,stats),{offsets:[60,105],source:'Observed median + manual timing'});
+  assert.deepEqual(journeyOffsets(saved),[60,180]);
+  assert.deepEqual(observedJourneyTiming(saved,[{departure:{median:70}},{departure:{median:135},interval:{median:45}}]),
+    {offsets:[70,135],source:'Observed median'});
 });

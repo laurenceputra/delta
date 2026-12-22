@@ -56,9 +56,36 @@ export function estimateInterval(from,to) {
   // A planning estimate based on mapped distance. Users can set their own timing.
   return Math.max(15,Math.ceil((to.routeMetres-from.routeMetres)/20/15)*15);
 }
+export function observedJourneyTiming(journey, stats) {
+  let usedObserved=false, usedManual=false;
+  const offsets=[];
+  for (const [index] of journey.gantries.entries()) {
+    const row=stats[index];
+    const previous=index ? offsets.at(-1) : 0;
+    const anchored=journey.mode==='first' ? null : row?.[journey.mode]?.median;
+    const interval=index && row?.interval?.median>0 ? previous+row.interval.median : null;
+    if (!index && journey.mode==='first') {
+      offsets.push(0);
+    } else if (Number.isFinite(anchored) && (index ? anchored>previous : anchored>=0)) {
+      offsets.push(anchored);
+      usedObserved=true;
+    } else if (interval!=null) {
+      offsets.push(interval);
+      usedObserved=true;
+    } else {
+      const seconds=index ? journey.intervals[index-1] : journey.firstSeconds;
+      if (!Number.isFinite(seconds) || (index ? seconds<=0 : seconds<0))
+        return {offsets:[],source:'Timing unavailable'};
+      offsets.push(previous+seconds);
+      usedManual=true;
+    }
+  }
+  return {offsets,source:usedObserved ? usedManual ? 'Observed median + manual timing' : 'Observed median' : 'Manual fallback'};
+}
+
 export function journeyOffsets(journey) {
   if (!journey.gantries.length) return [];
-  let seconds=journey.mode==='departure' ? journey.firstSeconds : 0;
+  let seconds=journey.mode==='first' ? 0 : journey.firstSeconds;
   if (!Number.isFinite(seconds) || seconds<0) return [];
   const offsets=[seconds];
   for (const interval of journey.intervals) {

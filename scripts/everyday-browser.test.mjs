@@ -964,6 +964,40 @@ test('live ERP saves only bracketed local crossings and parked ending handles st
     assert.match(await recent.innerText(),/CTE after Braddell Rd/);
     await click(recent.getByRole('button',{name:'Create journey'}));
     assert.equal(await page.getByLabel('Time is based on').inputValue(),'first');
+    await click(page.getByRole('button',{name:'Continue',exact:true}));
+    await click(page.getByRole('button',{name:'Continue',exact:true}));
+    await click(page.getByRole('button',{name:'Save journey',exact:true}));
+    await page.reload();
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await click(page.locator('#parkedErpButton'));
+    const saved=page.locator('.journey-card').filter({hasText:'CTE after Braddell Rd'});
+    await click(saved.getByRole('button',{name:'Edit',exact:true}));
+    await page.getByLabel('Journey name').fill('Morning CTE');
+    await click(page.getByRole('button',{name:'Continue',exact:true}));
+    await click(page.getByRole('button',{name:'Continue',exact:true}));
+    await page.getByLabel('Comparison timing').selectOption('observed');
+    assert.match(await page.locator('#erpLookup').innerText(),/Manual fallback/);
+    await click(page.getByRole('button',{name:'Save journey',exact:true}));
+    assert.match(await page.locator('#erpLookup').innerText(),/Morning CTE/);
+    await click(page.getByRole('button',{name:'Drive history'}));
+    assert.match(await page.locator('#erpLookup').innerText(),/GPS-bracketed/);
+    await click(page.locator('#settingsButton'));
+    await page.evaluate(()=>{window.confirm=()=>true;});
+    await click(page.locator('#clearRecentErp'));
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-recent'))),[]);
+    await click(page.locator('#erpOriginsEnabled'));
+    await page.getByLabel('Zone name').fill('Home');
+    await page.evaluate(()=>{navigator.geolocation.getCurrentPosition=(_,error)=>error({code:1});});
+    await click(page.getByRole('button',{name:'Create zone from current GPS'}));
+    assert.match(await page.locator('#recentErpStatus').innerText(),/No zone was saved/);
+    await page.evaluate(()=>{navigator.geolocation.getCurrentPosition=ok=>ok({coords:{latitude:1.30123,longitude:103.80123,accuracy:8}});});
+    await click(page.getByRole('button',{name:'Create zone from current GPS'}));
+    assert.match(await page.locator('#recentErpStatus').innerText(),/Starting zone saved/);
+    await page.getByLabel('Zone radius (m)').fill('350');
+    await click(page.getByRole('button',{name:'Save zone changes'}));
+    assert.equal(await page.getByLabel('Zone radius (m)').inputValue(),'350');
+    await click(page.locator('#erpOriginsEnabled'));
+    assert.match(await page.locator('#recentErpStatus').innerText(),/locations and zones erased/);
     await page.close();
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
@@ -1048,5 +1082,45 @@ test('the initial live confirmation opens Drive and unavailable GPS does not gat
     assert.equal(await page.getByRole('button',{name:'My journeys'}).isVisible(),true);
     assert.equal(await page.locator('#erpLookup').getByRole('button',{name:'Return to Drive'}).count(),0);
     await page.close();
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('automatic ERP comparisons use observed inputs and preserve saved manual offsets', async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:412,height:915},serviceWorkers:'block'});
+    const at=Date.parse('2026-12-17T17:50:00+08:00');
+    await page.clock.install({time:at});
+    await page.addInitScript(at=>{
+      localStorage.setItem('delta-erp-journeys',JSON.stringify([{
+        id:'fixed-journey',name:'Evening CTE',mode:'departure',time:'17:49:00',vehicle:'car',
+        gantries:[51,46],days:[],firstSeconds:60,intervals:[120],
+      }]));
+      localStorage.setItem('delta-erp-recent',JSON.stringify([40,45,50].map((duration,index)=>{
+        const time=at-index*86400_000;
+        return {id:'drive-'+index,vehicle:'car',events:[{id:51,time},{id:46,time:time+duration*1000}]};
+      })));
+    },at);
+    await page.goto(url);
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedErpButton').click();
+    const journey=page.locator('.journey-card').filter({hasText:'Evening CTE'});
+    assert.match(await journey.innerText(),/3 observed · 00:45 typical · 00:40–00:50/);
+    await journey.getByRole('button',{name:'Edit',exact:true}).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByLabel('Comparison timing').selectOption('observed');
+    assert.match(await page.locator('#erpLookup').innerText(),/Observed median \+ manual timing/);
+    assert.match(await page.locator('#erpLookup').innerText(),/Manual fallback timeline/);
+    await page.getByRole('button',{name:'Save journey',exact:true}).click();
+    await journey.getByRole('button',{name:'Compare',exact:true}).click();
+    assert.equal(await page.getByLabel('Crossing time for CTE before PIE exit').inputValue(),'17:50:00');
+    assert.equal(await page.getByLabel('Crossing time for CTE after PIE').inputValue(),'17:50:45');
+    const [stored]=await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-journeys')));
+    assert.equal(stored.id,'fixed-journey');
+    assert.deepEqual(stored.gantries,[51,46]);
+    assert.equal(stored.firstSeconds,60);
+    assert.deepEqual(stored.intervals,[120]);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });

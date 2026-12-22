@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRecentErp, recentSuggestions } from './erp-recent.js';
+import { createRecentErp, recentSuggestions, observedTimings } from './erp-recent.js';
 import { readFileSync } from 'node:fs';
 import { ERP_SNAPSHOT } from './erp-snapshot.js';
 import { roadLengthM } from './engine.js';
+import { approximateOrigin, originZone, overlapsOriginZone } from './erp-origins.js';
 import { sgtTime } from './erp-journeys.js';
 
 const KEY='delta-erp-recent';
@@ -17,10 +18,10 @@ function fixture() {
   const observer=createRecentErp([{id:7,roadId:'same',atM:50}],memory);
   const road={id:'same',chainId:'north',lengthM:120};
   const tracker={byId:new Map([[road.id,road]])};
-  const send=(seconds,along,accuracy=5,extra={},speed=10)=>{
+  const send=(seconds,along,accuracy=5,extra={},speed=10,coords={})=>{
     const time=clock+seconds*1000;
     observer.observe(tracker,{acceptedFix:true,gpsStatus:'fresh',status:'tracking',
-      confidence:'high',road,alongM:along,...extra},{timestamp:time,accuracy,speed},time);
+      confidence:'high',road,alongM:along,...extra},{timestamp:time,accuracy,speed,...coords},time);
   };
   return {memory,observer,send};
 }
@@ -30,7 +31,9 @@ test('a tracked gantry is persisted immediately from a bracketing pair across br
   observer.start(clock,'motorcycle');
   send(0,30);send(1,42);send(2,50);send(3,62);send(4,61);send(5,64);
   const [drive]=JSON.parse(memory.getItem(KEY));
-  assert.deepEqual(drive,{openedAt:clock,startedAt:null,vehicle:'motorcycle',events:[{id:7,time:clock+1800}]});
+  assert.equal(typeof drive.id,'string');
+  const {id,...payload}=drive;
+  assert.deepEqual(payload,{openedAt:clock,startedAt:null,vehicle:'motorcycle',events:[{id:7,time:clock+1800}]});
   const [suggestion]=observer.suggestions([],clock+5000);
   assert.equal(suggestion.timing.mode,'first');
   assert.equal(suggestion.timing.vehicle,'motorcycle');
@@ -63,7 +66,7 @@ test('weak, ambiguous, missing or implausible evidence fails closed',()=>{
 test('recurring day-part journeys use median intervals and prune old history',()=>{
   const drives=[59,61,76].map((seconds,index)=>{
     const time=clock+index*86400_000;
-    return {startedAt:time-900_000,vehicle:'car',events:[{id:51,time},{id:46,time:time+seconds*1000}]};
+    return {startedAt:time-900_000,departureSource:'observed',vehicle:'car',events:[{id:51,time},{id:46,time:time+seconds*1000}]};
   });
   const [suggestion]=recentSuggestions(drives,[]);
   assert.equal(suggestion.recurring,true);
@@ -96,4 +99,83 @@ test('a confirmed mapped ramp can bracket using geometry when lengthM is absent'
     observer.observe(tracker,{acceptedFix:true,gpsStatus:'fresh'}, {timestamp:time,accuracy:5,speed:10},time);
   }
   assert.equal(JSON.parse(memory.getItem(KEY))[0].events[0].id,52);
+});
+
+test('a sustained observed departure survives reload independently of the observed entry',()=>{
+  const {observer,memory,send}=fixture();
+  observer.start(clock);
+  send(0,0,5,{},0);send(1,0,5,{},0);send(2,9);send(3,20);
+  const anchor=clock+4000;
+  for (const [at,along] of [[4,30],[5,42],[6,54],[7,66]]) send(at,along,5,
+    {sessionId:'s',mainlineEntryTime:anchor,entrySource:'mapped-entry-fix'});
+  const reloaded=createRecentErp([],memory);
+  const [drive]=reloaded.history(clock+7000);
+  assert.equal(drive.startedAt,clock+1500);
+  assert.deepEqual(drive.events[0].entry,{time:anchor,source:'confirmed-mainline'});
+  assert.equal(observedTimings([drive],[7])[0].entry.count,1);
+  reloaded.deleteDrive(drive.id);
+  assert.deepEqual(reloaded.history(clock+7000),[]);
+});
+
+test('late entry timestamps, noisy departures and estimated boundaries are excluded from typical timing',()=>{
+  const {observer,memory,send}=fixture();
+  observer.start(clock);
+  send(0,0,5,{},0);send(1,1);send(2,1,5,{},0);send(3,13);send(4,24);
+  const old=clock+1000;
+  for (const [at,along] of [[60,38],[61,50],[62,62]]) send(at,along,5,
+    {sessionId:'s',mainlineEntryTime:old,entrySource:'mapped-ramp-boundary-estimate'});
+  const [drive]=JSON.parse(memory.getItem(KEY));
+  assert.equal(drive.startedAt,null);
+  assert.equal(drive.events[0].entry.source,'estimated-boundary');
+  assert.equal(observedTimings([drive],[7])[0].entry,null);
+});
+
+test('origin zones store approximate centers only after opt-in and treat overlaps as ambiguous',()=>{
+  const {observer,memory,send}=fixture();
+  const fix={latitude:1.30123,longitude:103.80123,accuracy:5};
+  assert.equal(observer.saveZone({name:'Home',radius:300,fix}),false);
+  observer.configure({origins:true});
+  assert.equal(observer.saveZone({name:'Home',radius:300,fix}),true);
+  assert.equal(observer.saveZone({name:'Nearby',radius:300,fix}),true);
+  observer.configure({selected:'auto'});
+  observer.start(clock);
+  send(0,0,5,{},0,fix);send(1,0,5,{},0,fix);send(2,9,5,{},10,fix);send(3,20,5,{},10,fix);
+  send(4,34);send(5,47);send(6,61);
+  const [drive]=JSON.parse(memory.getItem(KEY));
+  assert.equal(drive.zoneId,null);
+  assert.equal(drive.origin,undefined);
+  observer.configure({origins:false});
+  assert.deepEqual(observer.settings().zones,[]);
+});
+
+test('an uncertainty margin touching another named zone prevents either automatic or selected assignment',()=>{
+  const origin=approximateOrigin({latitude:1.3,longitude:103.8,accuracy:10});
+  const zones=[{...origin,id:'home',radius:130},
+    {...origin,id:'other',latitude:1.301, radius:100}];
+  assert.equal(overlapsOriginZone(zones[1],origin),true);
+  assert.equal(originZone([zones[0]],origin,'home'),'home');
+  assert.equal(originZone(zones,origin,'home'),null);
+  assert.equal(originZone(zones,origin),null);
+});
+
+test('a sole qualifying cohort wins over a singleton without mixing timing inputs',()=>{
+  const memory=storage();
+  const drives=[45,45,45,120].map((duration,index)=>{
+    const time=clock+index*60_000;
+    return {vehicle:'car',zoneId:index<3?'a':'b',events:[{id:7,time},{id:8,time:time+duration*1000}]};
+  });
+  memory.setItem(KEY,JSON.stringify(drives));
+  const observer=createRecentErp([],memory);
+  assert.deepEqual(observer.timings([7,8],'car',null,clock+360_000)[1].interval,
+    {count:3,median:45,min:45,max:45});
+});
+
+test('legacy departure estimates remain visible but cannot train automatic departure offsets',()=>{
+  const memory=storage();
+  memory.setItem(KEY,JSON.stringify([1,2,3].map(index=>({vehicle:'car',startedAt:clock-60_000,
+    events:[{id:7,time:clock+index*1000}]}))));
+  const observer=createRecentErp([],memory);
+  assert.equal(observer.history(clock+4000)[0].departureSource,'legacy');
+  assert.equal(observer.timings([7],'car',null,clock+4000)[0].departure,null);
+  assert.equal(observer.suggestions([],clock+4000)[0].timing.mode,'first');
 });
