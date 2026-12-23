@@ -117,7 +117,7 @@ function compared(snapshot,catalog,route,start,cohort) {
   return {baseline,options:NEARBY.map(minutes=>evaluation(start+minutes*MINUTE)),firstCheaper:earlier,largestSaving};
 }
 
-export function planErp({snapshot,catalog,journey,journeys,drives,vehicle,origin,start,mode='departure',temporaryOffsets=new Map(),anchorRouteId=null}) {
+export function planErp({snapshot,catalog,journey,journeys,drives,vehicle,origin,start,mode='departure',temporaryOffsets=new Map(), learnedOffsets=new Map(), anchorRouteId=null, summaryRouteId=null}) {
   if (!Number.isFinite(start)) return [];
   const routes=journeyRoutes(journey);
   const anchor=routes.find(route=>route.routeId===anchorRouteId) ?? routes[0];
@@ -137,7 +137,7 @@ export function planErp({snapshot,catalog,journey,journeys,drives,vehicle,origin
     if (!byRoute.has(result.route.routeId)) byRoute.set(result.route.routeId,[]);
     byRoute.get(result.route.routeId).push(sample);
   }
-  return routes.map(route=>{
+  return routes.filter(route=>!summaryRouteId || route.routeId===summaryRouteId).map(route=>{
     const quote={...route,vehicle};
     const sameFirst=mode!=='first' || route.gantries[0]===anchor.gantries[0];
     const sameEntry=mode!=='entry' || Boolean(route.entrance && route.entrance===anchor.entrance);
@@ -148,7 +148,7 @@ export function planErp({snapshot,catalog,journey,journeys,drives,vehicle,origin
     const observed=compared(snapshot,catalog,quote,start,cohort);
     const canPrice=(mode==='first' || route.mode===mode) && sameFirst &&
       (mode!=='entry' || route.routeId===anchor.routeId || sameEntry) && (!route.originZone || route.originZone===origin);
-    const offsets=canPrice ? temporaryOffsets.get(route.routeId) ?? journeyOffsets({...quote,mode}) : [];
+    const offsets=canPrice ? temporaryOffsets.get(route.routeId) ?? learnedOffsets.get(route.routeId) ?? journeyOffsets({...quote,mode}) : [];
     const manual=offsets.length ? quoteJourney(snapshot,catalog,quote,start,offsets) : null;
     const manualOptions=manual ? NEARBY.map(minutes=>{
       const time=start+minutes*MINUTE;

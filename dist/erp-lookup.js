@@ -14,7 +14,7 @@ const VEHICLES = { car:'Passenger car', motorcycle:'Motorcycle', heavy:'Heavy ve
 const amount = cents => cents == null ? 'Unavailable' : '$' + (cents / 100).toFixed(2);
 const pad = number => String(number).padStart(2,'0');
 const baseTimeLabel = mode => mode==='entry' ? 'Mainline entry time' : mode==='departure' ? 'Departure time' : 'First crossing time';
-const briefTime = time => time.endsWith(':00') && time.length===8 ? time.slice(0,5) : time;
+const briefTime = (time='') => time.endsWith(':00') && time.length===8 ? time.slice(0,5) : time;
 const clock = minute => pad(Math.floor(minute / 60)) + ':' + pad(minute % 60);
 const timeAt = (date,time) => /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time) ?
   Date.parse(date + 'T' + time + ':00+08:00') : NaN;
@@ -420,21 +420,23 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     ]} : edit;
     const guarded=protectJourneyLearning(profile,journeys);
     const canLearn=recentErp.enabled() && !guarded.learningDisabled;
-    const timingSource=edit.timingSource ?? (!original && canLearn && (draftFromDrive && needsTravelTime(edit) || !journeyOffsets(edit).length)?'observed':'manual');
+    const prior=editingRoute?.alternative ? original?.alternatives?.find(route=>route.routeId===edit.routeId) : original;
+    const legacy=!!prior && prior.timingSource==null;
+    const timingSource=edit.timingSource ?? (legacy?'legacy':
+      !original && canLearn && (draftFromDrive && needsTravelTime(edit) || !journeyOffsets(edit).length)?'observed':'manual');
     const evidence=routeTimingEvidence(edit,[...journeys.filter(item=>item.id!==guarded.id),guarded]);
     const timing=canLearn && timingSource==='observed' ? observedJourneyTiming(edit,evidence.stats) :
       {offsets:journeyOffsets(edit),source:'Manual timing'};
-    return {timing,timingSource,canLearn,evidence};
+    return {timing,timingSource,canLearn,evidence,legacy};
   }
 
   function needsTravelTime(route) {
     return route.mode!=='first' || route.gantries.length>1;
   }
 
-  function routeDuration(route,timing) {
-    if (!timing.offsets.length) return 'Travel time needed';
+  function routeDuration(route,seconds) {
     if (!needsTravelTime(route)) return 'One ERP crossing';
-    return compactDuration(timing.offsets.at(-1))+' to last ERP';
+    return Number.isFinite(seconds) ? compactDuration(seconds)+' to last ERP' : 'Travel time needed';
   }
 
   function timingSourceLabel(route,timing) {
@@ -450,7 +452,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const details=el('details',null,'journey-learning');
     const {matched,eligible,originFiltered,split,stats,sinceReset}=evidence;
     details.append(el('summary','Learning progress · '+matched+' matched '+(matched===1?'drive':'drives')+(sinceReset?' since reset':'')));
-    if (route.timingSource!=='observed')
+    if (route.timingSource==='manual')
       details.append(el('p','This route uses saved times. You can choose Learn from drives in its timing settings.'));
     details.append(el('p','Each travel time needs three usable observations. A matched drive may be missing a timing point.'));
     if (split) details.append(el('p',eligible ?
@@ -480,15 +482,58 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     return details;
   }
 
+  const plannerRate=cents=>cents===0?'Free':amount(cents);
+  const priceReasons={outside:'Outside verified dates',unconfirmed:'Rate not confirmed',
+    timing:'Travel time needed',incompatible:'Different starting point'};
+
+  function plannerSelection(journey,route) {
+    return {date:selection.date,time:route.time || journey.time,
+      origin:route.originZone || route.timingOrigin || '',vehicle:route.vehicle,mode:route.mode ?? 'departure',
+      routeId:route.routeId,anchorRouteId:route.routeId};
+  }
+
+  function evaluatePlan(journey,choices,start,summaryRouteId=null) {
+    const learned=new Map();
+    for (const route of journeyRoutes(journey)) {
+      if (summaryRouteId && route.routeId!==summaryRouteId || route.timingSource!=='observed' ||
+          route.vehicle!==choices.vehicle || route.mode!==choices.mode ||
+          (route.originZone || route.timingOrigin || '')!==choices.origin) continue;
+      const reading=journeyTiming(route);
+      if (reading.offsets.length && reading.source.startsWith('Observed median')) learned.set(route.routeId,reading);
+    }
+    const savedOnly=summaryRouteId && journeyRoutes(journey).find(route=>route.routeId===summaryRouteId)?.timingSource==='manual';
+    const plans=planErp({snapshot:ERP_SNAPSHOT,catalog:gantries(),journey,journeys,
+      drives:savedOnly?[]:recentErp.planningHistory(),...choices,start,summaryRouteId,
+      learnedOffsets:new Map([...learned].map(([id,reading])=>[id,reading.offsets]))});
+    return {plans,learned};
+  }
+
+  function planPrice(plan,choices,start,reading,observed=plan.baseline,schedule=plan.manual) {
+    const temporary=choices.temporaryOffsets?.has(plan.route.routeId);
+    const direct=!needsTravelTime({...plan.route,mode:choices.mode});
+    const learned=reading && schedule ? timingSourceLabel(plan.route,reading) : null;
+    const typical=plan.route.timingSource!=='manual' && !temporary && !direct && observed?.price && observed.verified===plan.count && plan.count>=3;
+    const total=typical ? observed.price.median : schedule?.total;
+    const crossings=schedule?.crossings ?? observed?.incompleteCrossings ?? [];
+    const status=plannerPriceStatus(ERP_SNAPSHOT,crossings,start,crossings.length?'ready':plan.timingStatus);
+    return {temporary,direct,typical,total,crossings,status,learned,
+      text:total==null?priceReasons[status]:plannerRate(total),
+      source:temporary?'Temporary crossing times':direct?'Rate at first crossing':typical?'Typical travel times':
+        learned ?? 'Saved travel times'};
+  }
+
   function journeySummary(journey) {
     const primary=journeyRoutes(journey)[0];
-    const start=sgtTime(selection.date,journey.time);
-    const timing=journeyTiming(primary);
-    const quote=quoteJourney(ERP_SNAPSHOT,gantries(),journey,start,timing.offsets);
-    const saving=journeyAlternatives(ERP_SNAPSHOT,gantries(),journey,start,timing.offsets)
-      .find(option=>option.time>start && option.saving>0);
+    const choices=plannerSelection(journey,primary);
+    const start=sgtTime(choices.date,choices.time);
+    const {plans,learned}=evaluatePlan(journey,choices,start,primary.routeId);
+    const plan=plans[0];
+    const price=plan?planPrice(plan,choices,start,learned.get(primary.routeId)):{text:'Choose a valid Singapore time'};
+    const saving=price.typical ? plan.firstCheaper && {time:plan.firstCheaper.time,cents:plan.firstCheaper.savings.median} :
+      plan?.manualCheaper && {time:plan.manualCheaper.time,cents:plan.manualCheaper.saving};
+    const seconds=price.typical ? plan.gantryTimes.at(-1)?.median : plan?.offsets.at(-1);
     const count=recentErp.history().filter(drive=>resolveJourneyRoute(journeys,drive).journey?.id===journey.id).length;
-    return {primary,quote,saving,count,timing};
+    return {primary,price,saving,count,seconds};
   }
 
   function drawMyJourneys() {
@@ -513,19 +558,26 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
         home.append(firstRun);
       }
       for (const journey of journeys) {
-        const {primary,quote,saving,count,timing}=journeySummary(journey);
+        const {primary,price,saving,count,seconds}=journeySummary(journey);
         const card=el('article',null,'journey-card journey-summary-card');
         const detail=button(null,()=>{detailId=journey.id;open('profile');},'journey-detail-link');
         detail.append(el('strong',journey.name),el('span','›','journey-chevron'));
         const titleRow=el('div',null,'journey-title-row');
-        titleRow.append(detail,el('strong',timing.offsets.length?amount(quote.total):'Travel time needed','journey-price'));
-        const showDuration=routeDuration(primary,timing);
+        const amountLabel=el('strong',price.text,'journey-price');
+        amountLabel.toggleAttribute('data-known',price.total!=null);
+        titleRow.append(detail,amountLabel);
+        const showDuration=routeDuration(primary,seconds);
         const metrics=el('div',null,'journey-metrics');
         const routeCount=journeyRoutes(journey).length;
         metrics.append(el('small',(journey.mode==='departure'?'Leaves ':journey.mode==='entry'?'Mainline entry ':'First crossing ')+
           briefTime(journey.time)+' SGT'+repeatLabel(journey.days)),el('small',showDuration+' · '+routeCount+' '+
           (routeCount===1?'route':'routes')+' · '+count+' '+(count===1?'drive':'drives')));
-        if(saving) metrics.append(el('small','Est. '+amount(saving.saving)+' less from '+briefTime(sgtParts(saving.time).time)));
+        if(price.total!=null) metrics.append(el('small',price.source,'journey-price-source'));
+        if(saving) {
+          const cheaper=sgtParts(saving.time);
+          metrics.append(el('small','Est. '+amount(saving.cents)+' less at '+
+            (cheaper.date!==selection.date?dateLabel(cheaper.date)+' · ':'')+briefTime(cheaper.time)+' SGT'));
+        }
         card.append(titleRow,metrics,button('Plan',()=>openPlanner(journey),'lookup-action journey-plan-action'));
         home.append(card);
       }
@@ -547,16 +599,17 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
   function drawProfile() {
     const journey=journeys.find(item=>item.id===detailId);
     if (!journey) return;
-    const {primary,quote,count,timing}=journeySummary(journey);
+    const {primary,price,count,seconds}=journeySummary(journey);
     const lead=el('section',null,'journey-profile-lead');
     const buttons=el('div',null,'lookup-actions');
     buttons.append(button('Plan',()=>openPlanner(journey),'lookup-action journey-plan-action'),
-      button('Compare',()=>openJourney(primary),'lookup-action'),
       button('Edit',()=>startEditor(journey),'lookup-action'),
       button('Manage routes',()=>{routeJourneyId=journey.id;open('routes');},'lookup-action'),
       button('Journey history',()=>{historyJourneyId=journey.id;open('history');},'lookup-action'));
-    lead.append(el('strong',timing.offsets.length?amount(quote.total):'Travel time needed'),el('small','Rates for '+dateLabel(selection.date)+' · SGT'),el('p',timing.offsets.length ?
-      routeDuration(primary,timing)+' · '+count+' matched '+(count===1?'drive':'drives') : primary.timingSource==='observed' && recentErp.enabled() && !journey.learningDisabled ?
+    lead.append(el('strong',price.text),el('small',baseTimeLabel(primary.mode)+' · '+briefTime(journey.time)+' SGT · '+dateLabel(selection.date)));
+    if (price.total!=null) lead.append(el('small',price.source,'journey-price-source'));
+    lead.append(el('p',Number.isFinite(seconds) ?
+      routeDuration(primary,seconds)+' · '+count+' matched '+(count===1?'drive':'drives') : primary.timingSource==='observed' && recentErp.enabled() && !journey.learningDisabled ?
       'Add travel times or let Delta learn them from matching drives.' : 'Add travel times to estimate ERP costs.'),buttons);
     root.append(lead);
     if (recentErp.enabled() && !journey.learningDisabled && needsTravelTime(primary))
@@ -575,14 +628,16 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     fields.append(el('h2','Journey settings'),field('Starting place',selectControl(origins,journey.originZone ?? '',originZone=>update({originZone,timingOrigin:originZone}))),
       field(baseTimeLabel(journey.mode),time),
       field('Vehicle',selectControl(Object.entries(VEHICLES),journey.vehicle,vehicle=>update({vehicle}))));
-    if (needsTravelTime(primary)) fields.append(field('Comparison timing',selectControl([['manual','Saved travel times'],['observed','Learn from drives']],
-        journey.timingSource ?? 'manual',timingSource=>{
+    if (needsTravelTime(primary)) fields.append(field('Comparison timing',selectControl([
+        ['manual','Saved travel times'],['observed','Learn from drives'],
+        ...(!journey.timingSource?[['legacy','Use matching drives when available']]:[])
+      ],journey.timingSource ?? 'legacy',timingSource=>{
+          if (timingSource==='legacy') return;
           if(timingSource==='observed' && !canEnableJourneyLearning(journey)) {
             fields.querySelectorAll('select')[2].value='manual';
             status.textContent='Use a distinct route before enabling automatic timing.';
           } else update({timingSource,learningDisabled:timingSource==='observed'?false:journey.learningDisabled});
-        })),
-      el('small',timingSourceLabel(primary,timing)));
+        })));
     const days=el('div',null,'journey-days');
     weekdays.forEach((label,day)=>{
       const selectedDays=journey.days ?? [];
@@ -840,8 +895,10 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       })));
     const zones=recentErp.settings().zones;
     const preview=previewDraftTiming();
-    if (needsTravelTime(draft)) timing.append(field('Comparison timing',selectControl([['manual','Saved travel times'],['observed','Learn from drives']],
-      preview.timingSource,value=>{draft.timingSource=value;render();})));
+    if (needsTravelTime(draft)) timing.append(field('Comparison timing',selectControl([
+      ['manual','Saved travel times'],['observed','Learn from drives'],
+      ...(preview.legacy?[['legacy','Use matching drives when available']]:[])
+    ],preview.timingSource,value=>{draft.timingSource=value==='legacy'?undefined:value;render();})));
     if(needsTravelTime(draft) && preview.timingSource==='observed' && preview.canLearn) {
       const origins=[['','Automatic matching'],...zones.map(zone=>[zone.id,zone.name])];
       if(draft.timingOrigin && !zones.some(zone=>zone.id===draft.timingOrigin)) origins.push([draft.timingOrigin,'Deleted starting zone']);
@@ -890,7 +947,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
         return;
       }
       const id=draft.id ?? crypto.randomUUID();
-      const stored={...draft,timingSource:preview.timingSource};
+      const stored={...draft,timingSource:preview.timingSource==='legacy'?undefined:preview.timingSource};
       let final={...stored,id,routeId:draft.routeId ?? id+':primary'};
       if (editingRoute?.alternative) {
         const original=journeys.find(item=>item.id===draft.id);
@@ -950,31 +1007,14 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     },'primary-button journey-primary'),button('Cancel',close,'secondary-button'));
     root.append(sheet);sheet.showModal();
   }
-  function openPlanner(journey, route=null) {
-    const profile=journeys.find(item=>item.id===journey.id) ?? journey;
-    const primary=journeyRoutes(profile)[0];
-    const active=route ?? primary;
-    planning={journeyId:profile.id,date:selection.date,time:active.time,
-      origin:active.originZone || active.timingOrigin || '',vehicle:active.vehicle,mode:active.mode ?? 'departure',
-      routeId:active.routeId,anchorRouteId:active.routeId,temporaryOffsets:new Map(),editedRoutes:new Set(),comparative:!!route,breakdown:!!route,
-      parent:['timeline','profile'].includes(screen)?screen:null};
-    if (route) {
-      const reading=journeyTiming(active);
-      if(reading.offsets.length) planning.temporaryOffsets.set(active.routeId,reading.offsets);
-      planning.compareSource=!needsTravelTime(active)?'First crossing time':['Manual timing','Manual fallback'].includes(reading.source)?
-        'Saved travel times':'Estimated travel times';
-    }
+  function openPlanner(journey, route=journeyRoutes(journey)[0]) {
+    planning={journeyId:journey.id,...plannerSelection(journey,route),temporaryOffsets:new Map(),
+      parent:['routes','timeline','profile'].includes(screen)?screen:null};
     open('planner');
   }
 
-  function openJourney(route) {
-    openPlanner(route,route);
-  }
-
   function drawPlanner() {
-    const showRate=cents=>cents===0?'Free':amount(cents);
-    const priceReasons={outside:'Outside verified dates',unconfirmed:'Rate not confirmed',
-      timing:'Travel time needed',incompatible:'Different starting point'};
+    const showRate=plannerRate;
     const journey=journeys.find(item=>item.id===planning.journeyId);
     if(!journey) {root.append(el('p','This journey is no longer saved.'));return;}
     const results=el('div',null,'planner-results');
@@ -991,7 +1031,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       ...plannerOrigins(journey,journeys,recentErp.planningHistory(),planning.vehicle).map(group=>[group.id,
         'Approximate starting area · '+dateLabel(sgtParts(group.drives[0].startedAt ?? group.drives[0].events[0].time).date)+
         ' · '+group.drives.length+' drives'])];
-    if (!offers.some(([id])=>id===planning.origin)) planning.origin='';
+    if (!offers.some(([id])=>id===planning.origin)) offers.push([planning.origin,'Saved starting place unavailable']);
     const shift=(timestamp,routeId)=>{
       if(!Number.isFinite(timestamp)) return;
       Object.assign(planning,sgtParts(timestamp));
@@ -1011,7 +1051,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     if (journeyRoutes(journey).some(route=>route.mode==='entry')) modes.push(['entry','Mainline entry']);
     advanced.append(el('summary','Origin, vehicle and timing basis'),
       field('Timing starts at',selectControl(modes,planning.mode,value=>{
-        planning.temporaryOffsets.clear();planning.editedRoutes.clear();
+        planning.temporaryOffsets.clear();
         anchorLabel.textContent=baseTimeLabel(value)+' · SGT';update('mode',value);
       })),
       field('Starting zone',selectControl(offers,planning.origin,value=>update('origin',value))),
@@ -1023,34 +1063,26 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       const start=sgtTime(planning.date,planning.time);
       if (!Number.isFinite(start)) {results.append(el('p','Choose a valid Singapore date and time.'));return;}
       const catalog=gantries();
-      const plans=planErp({snapshot:ERP_SNAPSHOT,catalog,journey,journeys,
-        drives:recentErp.planningHistory(),...planning,start});
+      const {plans,learned}=evaluatePlan(journey,planning,start);
       const active=plans.find(plan=>plan.route.routeId===planning.routeId) ?? plans[0];
       const when=at=>{
         const local=sgtParts(at);
         return (local.date===planning.date?'':dateLabel(local.date)+' · ')+local.time+' SGT';
       };
       const priceRange=price=>price.min===price.max ? showRate(price.min) : showRate(price.min)+'–'+showRate(price.max);
-      const observedPrice=(result,count)=>result?.price && result.verified===count && count>=3 ?
-        showRate(result.price.median) : null;
-      const incomplete=(plan,observed,schedule,at)=>{
-        const crossings=schedule?.crossings ?? observed?.incompleteCrossings ?? [];
-        return {crossings,status:plannerPriceStatus(ERP_SNAPSHOT,crossings,at,crossings.length?'ready':plan.timingStatus)};
-      };
-      const scenario=planning.temporaryOffsets.has(active.route.routeId);
-      const temporary=planning.editedRoutes.has(active.route.routeId);
-      const directCrossing=!needsTravelTime({...active.route,mode:planning.mode});
-      const observed=scenario || directCrossing ? null : observedPrice(active.baseline,active.count);
-      const current=incomplete(active,active.baseline,active.manual,start);
-      const hasTotal=!!observed || active.manual?.total!=null;
+      const current=planPrice(active,planning,start,learned.get(active.route.routeId));
+      const {temporary,direct:directCrossing,typical:observed}=current;
+      const hasTotal=current.total!=null;
       const headline=el('section',null,'planner-answer');
       headline.append(el('small',baseTimeLabel(planning.mode)+' · '+when(start)),
-        el('strong',observed ?? (hasTotal ? showRate(active.manual.total) : priceReasons[current.status]),'lookup-total-amount'));
+        el('strong',current.text,'lookup-total-amount'));
       if(plans.length>1) headline.append(el('h3',active.route.routeName));
-      if(hasTotal) headline.append(el('small',temporary?'Temporary comparison':directCrossing?'Rate at first crossing':scenario?planning.compareSource:observed?'Typical travel times':'Saved travel times'));
-      if(hasTotal && !scenario && !directCrossing && active.count>0 && active.count<3)
+      if(hasTotal || temporary) headline.append(el('small',current.source));
+      if (observed && active.baseline.price.min!==active.baseline.price.max)
+        headline.append(el('small','Range across '+active.count+' drives · '+priceRange(active.baseline.price)));
+      if(hasTotal && !temporary && !directCrossing && active.route.timingSource!=='manual' && active.count>0 && active.count<3)
         headline.append(el('small',active.count+' matching '+(active.count===1?'drive':'drives')+' so far. Typical estimates need 3.'));
-      const option=scenario || directCrossing ? null : active.firstCheaper;
+      const option=observed ? active.firstCheaper : null;
       if (option) {
         headline.append(el('p','Cheaper at '+when(option.time)+' · '+priceRange(option.price)),
           el('small',option.cheaper+' of '+active.count+' drives cheaper · '+amount(option.savings.median)+' typical saving'),
@@ -1061,7 +1093,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       } else if (active.manualCheaper && !observed) {
         const cheaper=active.manualCheaper;
         headline.append(el('p','Cheaper at '+when(cheaper.time)+' · '+showRate(cheaper.total)),
-          el('small',amount(cheaper.saving)+(directCrossing?' less at that crossing time.':' less if '+(temporary?'temporary crossing times hold.':planning.compareSource==='Estimated travel times'?
+          el('small',amount(cheaper.saving)+(directCrossing?' less at that crossing time.':' less if '+(temporary?'temporary crossing times hold.':current.learned?
             'estimated travel times hold.':'saved travel times hold.'))),
           button('Use '+when(cheaper.time),()=>shift(cheaper.time,active.route.routeId),'lookup-action journey-plan-action'));
       } else if(hasTotal && (observed ? active.baseline.price.max!==0 : active.manual.total!==0))
@@ -1074,6 +1106,14 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
           results.querySelector('.planner-breakdown summary')?.focus();
         },'lookup-action'));
       }
+      if (active.offsets.length && !directCrossing) {
+        headline.append(button('Edit crossing times',()=>{
+          planning.breakdown=true;
+          planning.crossingsOpen=true;
+          showResults();
+          results.querySelector('.planner-crossings input[type="time"]:enabled')?.focus();
+        },'lookup-action'));
+      }
       results.append(headline);
       const scroller=el('div',null,'planner-table-scroll');
       const table=el('table',null,'planner-table');
@@ -1083,7 +1123,11 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       for(const plan of plans) {
         const th=el('th');th.scope='col';
         if(plans.length===1) th.textContent='Estimated ERP';
-        else th.append(button(plan.route.routeName,()=>{planning.routeId=plan.route.routeId;showResults();},'lookup-action'));
+        else {
+          const select=button(plan.route.routeName,()=>{planning.routeId=plan.route.routeId;showResults();},'lookup-action');
+          select.setAttribute('aria-pressed',String(plan===active));
+          th.append(select);
+        }
         headings.append(th);
       }
       head.append(headings);table.append(head);
@@ -1095,24 +1139,21 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
           const cell=el('td');
           const observed=minutes===0 ? plan.baseline : plan.options.find(option=>option.time===at);
           const manual=minutes===0 ? plan.manual : plan.manualOptions.find(option=>option.time===at);
-          const override=planning.temporaryOffsets.has(plan.route.routeId);
-          const direct=!needsTravelTime({...plan.route,mode:planning.mode});
-          const shown=override || direct ? null : observedPrice(observed,plan.count);
-          const issue=incomplete(plan,observed,manual,at);
-          const known=!!shown || manual?.total!=null;
-          const content=shown ? priceRange(observed.price) : known ? showRate(manual.total) : priceReasons[issue.status];
+          const price=planPrice(plan,planning,at,learned.get(plan.route.routeId),observed,manual);
+          const known=price.total!=null;
+          const content=price.typical?priceRange(observed.price):price.text;
           const item=button(content,()=>{shift(at,plan.route.routeId);
             if(!known) {
               planning.breakdown=true;showResults();results.querySelector('.planner-breakdown summary')?.focus();
             } else results.querySelector('.planner-cell[aria-pressed="true"]')?.focus({preventScroll:true});
           },'planner-cell');
-          const source=shown?'Typical':known ? direct?'Crossing rate':planning.editedRoutes.has(plan.route.routeId)?'Temporary':
-            override && planning.compareSource==='Estimated travel times'?'Estimated':'Saved times' : null;
+          const source=known ? price.temporary?'Temporary':price.direct?'Crossing rate':price.typical?'Typical':
+            price.learned?'Learned estimate':'Saved times' : null;
           if(source) cellSources.push({cell,source});
           item.setAttribute('aria-label',plan.route.routeName+' at '+when(at)+' · '+content+(source?' · '+source:''));
           item.setAttribute('aria-pressed',String(minutes===0 && plan===active));
           cell.append(item);
-          if (!override && !direct && observed?.cheaper!=null && minutes!==0) cell.append(el('small',observed.cheaper+'/'+plan.count+' cheaper'));
+          if (price.typical && observed?.cheaper!=null && minutes!==0) cell.append(el('small',observed.cheaper+'/'+plan.count+' cheaper'));
           row.append(cell);
         }
         body.append(row);
@@ -1124,13 +1165,17 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       breakdown.open=!!planning.breakdown;
       breakdown.addEventListener('toggle',()=>{planning.breakdown=breakdown.open;});
       breakdown.append(el('summary','How this was calculated'));
-      if(!directCrossing && !observed && !temporary && active.manual?.crossings.length)
-        breakdown.append(el('p','Saved travel times can come from one past drive or times entered for this journey.'));
-      if(!directCrossing && active.count>=3) breakdown.append(el('p','Matching drives · '+active.count+' · '+active.cohort));
+      if (!directCrossing && !temporary && active.manual?.crossings.length) breakdown.append(el('p',observed ?
+        'The total uses prices from complete drives. The individual crossing times below use '+(current.learned?'learned estimates.':'saved travel times.') :
+        current.learned ? 'Each crossing uses the learned times available for this route.' :
+        'Saved travel times can come from one past drive or times entered for this journey.'));
+      if(!directCrossing && !temporary && active.count>=3) breakdown.append(el('p',active.route.timingSource==='manual' ?
+        active.count+' matching drives available. This plan uses saved travel times.' :
+        'Matching drives · '+active.count+' · '+active.cohort));
       if(!directCrossing && !active.comparableOrigin) breakdown.append(el('p','Observed drives need the same starting place and timing point.'));
       if(!directCrossing && planning.mode==='departure' && !planning.origin)
         breakdown.append(el('p','Choose a starting place for estimates based on past departures.'));
-      if(!directCrossing && active.count>=3 && active.baseline.verified>0 && active.baseline.verified<active.count)
+      if(!directCrossing && !temporary && active.route.timingSource!=='manual' && active.count>=3 && active.baseline.verified>0 && active.baseline.verified<active.count)
         breakdown.append(el('p',active.baseline.verified+' of '+active.count+' observed totals confirmed.'));
       if(!hasTotal) {
         if(current.status==='outside') breakdown.append(el('p','Verified rates cover '+dateLabel(ERP_SNAPSHOT.from)+' '+ERP_SNAPSHOT.from.slice(0,4)+
@@ -1149,8 +1194,9 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       }
       const quoteRoute={...active.route,vehicle:planning.vehicle,mode:planning.mode};
       const offsets=active.offsets;
-      const crossingEditor=el('details',null,'planner-options');
-      crossingEditor.open=planning.comparative;
+      const crossingEditor=el('details',null,'planner-options planner-crossings');
+      crossingEditor.open=!!planning.crossingsOpen;
+      crossingEditor.addEventListener('toggle',()=>{planning.crossingsOpen=crossingEditor.open;});
       crossingEditor.append(el('summary','Crossing times and temporary edits'));
       breakdown.append(crossingEditor);
       for (const [index,id] of active.route.gantries.entries()) {
@@ -1174,8 +1220,9 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
               crossingTime.reportValidity();return;
             }
             const moves=[...offsets];moves[index]=seconds;
-            planning.temporaryOffsets.set(active.route.routeId,moves);planning.editedRoutes.add(active.route.routeId);
-            planning.comparative=true;
+            if (seconds===offsets[index]) return;
+            planning.temporaryOffsets.set(active.route.routeId,moves);
+            planning.crossingsOpen=true;
             planning.breakdown=true;showResults();
           };
           const crossingTime=input('time',local.time,apply,'Crossing time for '+gate.location);
@@ -1192,10 +1239,11 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
         crossingEditor.append(row);
       }
       if (temporary) crossingEditor.append(button('Reset temporary crossing times',()=>{
-        planning.temporaryOffsets.delete(active.route.routeId);planning.editedRoutes.delete(active.route.routeId);showResults();
+        planning.temporaryOffsets.delete(active.route.routeId);showResults();
       },'lookup-action'));
-      if(offsets.length && planning.comparative) {
+      if(offsets.length) {
         breakdown.append(el('h4','Schedule change times'));
+        if (observed) breakdown.append(el('p','These schedule amounts use the individual crossing times above.'));
         for(const option of journeyAlternatives(ERP_SNAPSHOT,catalog,quoteRoute,start,offsets)
           .sort((a,b)=>Number(b.time>=start)-Number(a.time>=start) || (a.time>=start?a.time-b.time:b.time-a.time))) {
           const item=button(null,()=>shift(option.time),'lookup-result');
@@ -1225,7 +1273,8 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       const count=recentErp.history().filter(drive=>resolveJourneyRoute(journeys,drive).route?.routeId===route.routeId).length;
       card.append(el('strong',route.routeName),el('small',count+' matched '+(count===1?'drive':'drives')),
         el('small',route.gantries.map(id=>findJourneyGantry(id).location).join(' → ')),
-        button('View '+route.routeName+' timeline',()=>{activeTimelineId=route.routeId;open('timeline');},'lookup-action'));
+        button('View '+route.routeName+' timeline',()=>{activeTimelineId=route.routeId;open('timeline');},'lookup-action'),
+        button('Plan',()=>openPlanner(journey,route),'lookup-action journey-plan-action'));
       root.append(card);
     }
   }
@@ -1265,7 +1314,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const quote=quoteJourney(ERP_SNAPSHOT,gantries(),route,start,timing.offsets);
     const routeName=el('p',route.routeName+' · '+dateLabel(selection.date)+' SGT');
     root.append(routeName,el('p',timingSourceLabel(route,timing)),
-      button('Compare route',()=>openJourney(route),'lookup-action'));
+      button('Plan',()=>openPlanner(journey,route),'lookup-action journey-plan-action'));
     if (recentErp.enabled() && !journey.learningDisabled && needsTravelTime(route)) root.append(drawLearning(route,evidence));
     const timeline=el('ol',null,'route-timeline');
     const step=(title,details,edit)=>{

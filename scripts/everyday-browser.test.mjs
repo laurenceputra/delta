@@ -947,8 +947,9 @@ test('parked startup and the journey editor fit small phones and compare without
       await click(page.getByRole('button',{name:(steps>0?'Increase':'Decrease')+' interval'}));
     await click(page.getByRole('button',{name:'Apply interval'}));
     await click(page.getByRole('button',{name:'Save journey'}));
-    await click(page.getByRole('button',{name:'Compare',exact:true}));
+    await click(page.getByRole('button',{name:'Plan',exact:true}));
     assert.equal(await page.locator('.lookup-total-amount').innerText(),'$5.00');
+    await click(page.getByText('How this was calculated',{exact:true}));
     for (const [time,total] of [['17:35','$5.00'],['17:39','$4.50'],['17:40','$4.00'],['17:44','$3.50'],['17:45','Rate not confirmed']]) {
       const row=page.locator('.lookup-result').filter({hasText:time+' SGT'});
       assert.equal(await row.locator(':scope > strong').innerText(),total);
@@ -956,7 +957,7 @@ test('parked startup and the journey editor fit small phones and compare without
     await click(page.getByRole('button',{name:'+5 min',exact:true}));
     assert.equal(await page.locator('.lookup-total-amount').innerText(),'$4.00');
     await click(page.getByRole('button',{name:/Journey details/}));
-    await click(page.getByRole('button',{name:'Compare',exact:true}));
+    await click(page.getByRole('button',{name:'Plan',exact:true}));
     assert.equal(await page.locator('.lookup-total-amount').innerText(),'$5.00');
     await page.close();
   } finally { await browser.close();await new Promise(resolve=>http.close(resolve)); }
@@ -1025,7 +1026,7 @@ test('live ERP saves only bracketed local crossings and parked ending handles st
     const saved=page.locator('.journey-card').filter({hasText:'CTE after Braddell Rd'});
     assert.match(await saved.innerText(),/One ERP crossing/);
     await click(saved.locator('.journey-detail-link'));
-    await click(page.getByRole('button',{name:'Compare',exact:true}));
+    await click(page.getByRole('button',{name:'Plan',exact:true}));
     assert.match(await page.locator('.planner-answer').innerText(),/Rate at first crossing/);
     assert.doesNotMatch(await page.locator('.planner-answer').innerText(),/typical|saved travel times|matching drive/i);
     assert.match(await page.locator('.planner-cell[aria-pressed=true]').getAttribute('aria-label'),/Crossing rate/);
@@ -1232,7 +1233,11 @@ test('automatic ERP comparisons use observed inputs and preserve saved manual of
     assert.match(await page.locator('.journey-learning-list').innerText(),/From observed departure · 0 of 3 usable drives/);
     assert.match(await page.locator('.journey-learning-list').innerText(),/From previous gantry · 3 usable drives · ready/);
     await page.getByRole('button',{name:'Save journey',exact:true}).click();
-    await page.getByRole('button',{name:'Compare',exact:true}).click();
+    const profilePrice=await page.locator('.journey-profile-lead > strong').innerText();
+    await page.getByRole('button',{name:'Plan',exact:true}).click();
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),profilePrice);
+    assert.match(await page.locator('.planner-answer').innerText(),/Typical and saved travel times/);
+    await page.getByRole('button',{name:'Edit crossing times'}).click();
     assert.equal(await page.getByLabel('Crossing time for CTE before PIE exit').inputValue(),'17:50:00');
     assert.equal(await page.getByLabel('Crossing time for CTE after PIE').inputValue(),'17:50:45');
     const [stored]=await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-journeys')));
@@ -1244,7 +1249,7 @@ test('automatic ERP comparisons use observed inputs and preserve saved manual of
     await page.getByLabel('Crossing date for CTE after PIE').fill('2026-12-18');
     await page.getByLabel('Crossing time for CTE after PIE').fill('00:01:00');
     assert.equal(await page.getByLabel('Crossing date for CTE after PIE').inputValue(),'2026-12-18');
-    assert.match(await page.locator('.planner-answer').innerText(),/Temporary comparison|Rate not confirmed/);
+    assert.match(await page.locator('.planner-answer').innerText(),/Temporary crossing times/);
     assert.deepEqual((await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-journeys'))))[0].intervals,[120]);
     await page.getByRole('button',{name:/Journey details/}).click();
     await page.getByRole('button',{name:'Manage routes'}).click();
@@ -1372,7 +1377,12 @@ test('ERP planner compares correlated route history and manual schedules on a na
     await page.goto(url);
     await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
     await page.locator('#parkedErpButton').click();
+    const card=page.locator('.journey-summary-card');
+    const homePrice=await card.locator('.journey-price').innerText();
+    const homeSource=await card.locator('.journey-price-source').innerText();
     await page.getByRole('button',{name:'Plan',exact:true}).click();
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),homePrice);
+    assert.match(await page.locator('.planner-answer').innerText(),new RegExp(homeSource));
     assert.equal(await page.getByRole('heading',{name:'ERP planner'}).isVisible(),true);
     await page.getByText('Origin, vehicle and timing basis').click();
     assert.equal(await page.locator('#erpLookup').getByLabel('Starting zone').inputValue(),'home');
@@ -1393,7 +1403,34 @@ test('ERP planner compares correlated route history and manual schedules on a na
     assert.match(await answer.innerText(),/Different starting point/);
     await page.getByRole('button',{name:/ERP pricing/}).click();
     await page.locator('.journey-detail-link').filter({hasText:'CTE commute'}).click();
-    assert.equal(await page.getByRole('button',{name:'Compare',exact:true}).isVisible(),true);
+    assert.equal(await page.getByRole('button',{name:'Plan',exact:true}).count(),1);
+    assert.equal(await page.getByRole('button',{name:'Compare',exact:true}).count(),0);
+    assert.equal(await page.locator('.journey-profile-lead > strong').innerText(),homePrice);
+    await page.getByRole('button',{name:'Edit',exact:true}).click();
+    await page.getByLabel('Journey name').fill('CTE commute updated');
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    assert.equal(await page.getByLabel('Comparison timing').inputValue(),'legacy');
+    await page.getByRole('button',{name:'Save journey',exact:true}).click();
+    const afterEdit=await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-journeys'))[0]);
+    assert.equal(afterEdit.name,'CTE commute updated');
+    assert.equal(afterEdit.timingSource,undefined);
+    assert.equal(await page.locator('.journey-profile-lead > strong').innerText(),homePrice);
+    await page.getByLabel('Comparison timing').selectOption('manual');
+    const savedPrice=await page.locator('.journey-profile-lead > strong').innerText();
+    await page.getByRole('button',{name:'Plan',exact:true}).click();
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),savedPrice);
+    assert.match(await page.locator('.planner-answer').innerText(),/Saved travel times/);
+    assert.doesNotMatch(await page.locator('.planner-answer').innerText(),/drives cheaper|Typical travel times/);
+    const primaryCell=page.getByRole('button',{name:/Primary route at 17:51:00 SGT/});
+    assert.match(await primaryCell.getAttribute('aria-label'),/Saved times/);
+    await page.getByRole('button',{name:/Journey details/}).click();
+    await page.getByRole('button',{name:'Manage routes'}).click();
+    const alternate=page.locator('.journey-card').filter({hasText:'Other entrance'});
+    await alternate.getByRole('button',{name:'Plan',exact:true}).click();
+    assert.equal(await page.getByRole('button',{name:'Other entrance',exact:true}).getAttribute('aria-pressed'),'true');
+    await page.getByRole('button',{name:/Journey routes/}).click();
+    assert.ok(await alternate.isVisible());
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
 
@@ -1655,9 +1692,9 @@ test('planner explains the saved CTE cutoff and partial rate after 18:00 SGT', a
     assert.doesNotMatch(await page.locator('#erpLookup').innerText(),/\bmanual\b/i);
     await page.getByRole('button',{name:/ERP pricing/}).click();
     await page.locator('.journey-detail-link').click();
-    await page.getByRole('button',{name:'Compare',exact:true}).click();
+    await page.getByRole('button',{name:'Plan',exact:true}).click();
     assert.match(await answer.innerText(),/Saved travel times/);
-    assert.doesNotMatch(await answer.innerText(),/Estimated travel times|Temporary comparison/);
+    assert.doesNotMatch(await answer.innerText(),/Estimated travel times|Temporary crossing times/);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
 

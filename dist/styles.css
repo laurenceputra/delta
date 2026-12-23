@@ -735,8 +735,6 @@ body.view-erp footer{display:none}
 .journey-sheet .lookup-field{margin-block:18px}
 .journey-sheet input[type=time]{font-size:2rem;text-align:center}
 
-.planner-route{overflow-wrap:anywhere}
-.planner-route :is(h3,h4,p){margin:.35rem 0}
 .planner-options{margin-block:.35rem}
 .planner-options summary{cursor:pointer;min-height:34px;padding-block:6px}
 .planner-options small{margin-block:.35rem}
@@ -826,7 +824,7 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 .journeys-home,.journey-profile-fields{display:grid;gap:12px;min-width:0}
 .journey-home-actions{margin:10px 0 14px}
 .journey-summary-card{display:block}
-.journey-summary-card > .journey-title-row{
+.journey-summary-card > .journey-title-row:first-child{
   display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;
 }
 .journey-detail-link{
@@ -835,7 +833,8 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 }
 .journey-detail-link strong{font-size:1.14rem;line-height:1.18}
 .journey-chevron{font-size:1.5rem;line-height:1;flex:none}
-.journey-price{font-size:1.15rem}
+.journey-price{font-size:1.15rem;max-width:9rem;text-align:end}
+.journey-price[data-known]{white-space:nowrap}
 .journey-summary-card .journey-metrics{display:grid;gap:2px;min-width:0;margin-bottom:8px}
 .journey-plan-action{background:#416c37;color:#fff;border-color:#416c37}
 .journey-summary-card .journey-plan-action{min-width:86px}
@@ -868,7 +867,7 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 .planner-advanced .lookup-field{margin:8px 0}
 .planner-results{display:grid;gap:10px;min-width:0}
 .planner-answer{display:grid;gap:5px;padding:12px;border-radius:12px;color:var(--destination-ink);background:var(--lookup-card)}
-.planner-answer h3,.planner-answer p,.planner-route h3{margin:0}
+.planner-answer h3,.planner-answer p{margin:0}
 .planner-answer > strong{font-size:1.7rem;line-height:1.05}
 .planner-answer .journey-plan-action{justify-self:start}
 .planner-table-scroll{min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
@@ -969,3 +968,6 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 .journey-learning[open] summary::before{content:"▾"}
 .journey-learning-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
 .journey-learning-list li{display:grid;gap:2px;padding-block:6px;border-top:1px solid var(--destination-rule)}
+
+.planner-answer > .lookup-action{justify-self:start}
+.planner-table th button[aria-pressed="true"]{background:var(--destination-active);font-weight:700}
