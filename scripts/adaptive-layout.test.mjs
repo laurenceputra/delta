@@ -80,7 +80,7 @@ function check(g, label) {
   assert.ok(g.speedUnitInk.bottom <= g.track.y + 2,
     `${label}: speed unit overlaps track (unit ${g.speedUnitInk.bottom.toFixed(1)}, track ${g.track.y.toFixed(1)})`);
   assert.ok(g.deltaInk.right <= g.delta.right - 1, `${label}: delta glyph clipped`);
-  assert.ok(g.warning.bottom <= g.speed.bottom - 2, `${label}: warning clipped`);
+  assert.ok(g.warning.bottom <= g.speed.bottom - 2, `${label}: warning bottom ${g.warning.bottom} exceeds speed card ${g.speed.bottom}`);
 }
 
 test('dashboard cards, exit rows, and Settings fit mobile and landscape viewports', { timeout: 90000 }, async () => {

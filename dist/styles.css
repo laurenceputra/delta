@@ -927,3 +927,30 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 .session-action[data-status="blocked"]{border-color:#b98b53}
 .session-ended{flex:none;padding:7px 10px;background:var(--lookup-card);color:var(--destination-ink);
   border:1px solid var(--destination-rule);border-radius:8px;font-size:.88rem}
+
+:root[data-dashboard-view="pace"] .pace-road-merged{position:relative;min-width:0;overflow:hidden}
+:root[data-dashboard-view="pace"] .pace-road-merged .status-copy{min-width:0;width:100%;box-sizing:border-box}
+:root[data-dashboard-view="pace"] .pace-road-merged :is(#signalText,#signalSupport){
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+@media(max-width:360px) and (max-height:640px) and (orientation:portrait){
+  :root[data-dashboard-view="pace"]{--pace-numeral:39px}
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .speed-card{
+    grid-template-rows:auto max-content 5px auto auto;row-gap:2px;padding-block:5px
+  }
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .speed-card .card-top{height:1.7em}
+  :root[data-dashboard-view="pace"] .speed-readout:has(#speedValue[data-unavailable]) .speed-unit{visibility:hidden}
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .exits-card .section-heading h2{
+    font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+  }
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .speed-card,
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .delta-card{height:134px}
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .exits-card{
+    --pace-exit-tracks:minmax(0,1fr) 2.8rem 4.1rem
+  }
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .exit-list li:not(.empty-exits){
+    padding-block:1px;min-height:25px
+  }
+  :root[data-dashboard-view="pace"] .pace-exit-columns > span{font-size:.68rem}
+  :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .pace-road-merged .status-copy strong{font-size:19px}
+}

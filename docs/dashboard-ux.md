@@ -16,7 +16,7 @@ This standard covers Delta’s Everyday and Pace dashboards, ERP lookup and jour
 
 Drive, ERP and Settings stay available in the bottom navigation above the device safe area. Each destination has a labelled icon and a touch target of at least 44 px. Returning to Drive keeps the selected Everyday or Pace view and the existing location watch and session. Keep the next three exits clear of the navigation.
 
-The initial Park First warning offers two choices. Continue opens Live Drive directly, while browsing ERP opens pricing without requesting location. Tap Drive to start live tracking when idle. Tap the selected Drive destination during a session to resume or explicitly end it. Ending returns to ERP and releases the live watch and screen wake lock. Fresh motion blocks the parked end action. ERP search, schedules and journey comparisons stay available across GPS states without interrupting Drive. Settings contains the demo and return-to-live actions, plus its existing update notice and Escape behavior.
+The parked welcome offers **Start live drive**, **Try demo**, and **Browse ERP**. Only Live Drive requests sensors. Open **Session** from Drive or ERP to resume or end the current session. Ending returns to ERP, releases the watch and wake lock, and reports recorded crossings when available. Recent movement blocks ending, changing modes, or explicitly applying an update. GPS denial shows permission help and a parked retry.
 
 Search by gantry, expressway or direction and save gantries by ID on the device. **Saved only** filters the list to those gantries. The detail view shows the verified rate, its dated Singapore-time band and the next verified change when one is available. **Now** follows Singapore time. A custom date or time and a selected tariff row set the crossing time. Compare saved gantries using an editable crossing time for each included gantry. Deselect a gantry to leave it out of the total while keeping it saved. The total uses the selected vehicle and is unavailable if any rate is unverified. Comparison alternatives are tariff times for those gantries. They do not infer a route or advise how to drive.
 
@@ -58,6 +58,7 @@ Settings groups appearance, forecasts, ERP history, drive controls and diagnosti
 | Startup before a confirmed joining ramp, mainline or quote | Keep the ERP strip hidden. | Keep the ERP strip hidden. |
 | Initial confirmation on a reviewed mainline while the first eligible estimate is pending | Show a compact “Checking ERP ahead” row. | Show a compact “Checking ERP ahead” row. |
 | Position uncertainty overlaps a gantry and blocks the quote | Show “Checking ERP ahead” in the space occupied by the previous quote. Clear the prior price, ETA and cutoff. | Keep the same ERP space and instrument positions. Show “Checking ERP ahead” and clear the prior quote. |
+| Reliable GPS while stopped or below forecast speed | Explain why an ETA is unavailable and keep the live speed. | Keep live speed and avoid GPS-pause copy or pace guidance. |
 | Fresh tracking on a confirmed mainline with ERP enabled and no quote | Show “No ERP estimate available”. | Show “No ERP estimate available”. |
 | The forecast finds only verified free gantries within range, with no nearby forecast rise to a charge | Hide the ERP strip. | Hide the ERP strip. |
 

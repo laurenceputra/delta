@@ -347,6 +347,7 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       assert.equal(await page.locator('#showErpToggle').isChecked(),true);
       assert.equal(await page.locator('#showExitsToggle').isChecked(),true);
       assert.equal(await page.locator('#erpVehicle').inputValue(),'car');
+      await page.clock.runFor(6_000); // The simulated moving fix must age out before switching modes.
       await page.locator('#demoButton').click();
       await page.locator('#settingsButton').click();
       await page.locator('#demoRoad').selectOption('CTE');
@@ -619,8 +620,8 @@ test('both views show a conservative cutoff buffer at a far CTE quote', async ()
       const { sampleAt } = await import('./engine.js');
       const { roads } = await (await fetch('./data/roads.json')).json();
       const road = roads.find(row => row.id === 'osm-way-583979026');
-      window.bufferFix = (along,accuracy,offset=0) => window.geoOk({
-        coords:{ ...sampleAt(road,along), accuracy,speed:80/3.6 }, timestamp:Date.now()+offset
+      window.bufferFix = (along,accuracy,offset=0,speed=80) => window.geoOk({
+        coords:{ ...sampleAt(road,along), accuracy,speed:speed/3.6 }, timestamp:Date.now()+offset
       });
       for (const [index,along] of [60,82,104,126].entries()) window.bufferFix(along,5,(index-3)*1000);
     });
@@ -638,6 +639,23 @@ test('both views show a conservative cutoff buffer at a far CTE quote', async ()
     assert.match(await strip.innerText(),/paused/i);
     assert.match(await strip.innerText(),/Rises 08:05 SGT \(\d+:\d+\)/);
     assert.doesNotMatch(await strip.innerText(),/to spare|km\/h/);
+    await page.clock.runFor(1000);
+    await page.evaluate(()=>window.bufferFix(148,5,0,0));
+    assert.equal(await page.locator('#speedValue').innerText(),'0');
+    assert.equal(await page.locator('#speedStatus').innerText(),'STOPPED');
+    assert.match(await strip.innerText(),/ERP estimate resumes when moving/);
+    assert.doesNotMatch(await strip.innerText(),/GPS paused|\d+:\d+|km\/h/);
+    await page.evaluate(()=>document.getElementById('everydayViewButton').click());
+    assert.match(await strip.innerText(),/ERP estimate resumes when moving/);
+    await page.clock.runFor(1000);
+    await page.evaluate(()=>window.bufferFix(170,5));
+    assert.equal(await page.locator('#speedValue').innerText(),'80');
+    assert.match(await strip.innerText(),/Checking GPS/);
+    await page.clock.runFor(1000);
+    await page.evaluate(()=>window.bufferFix(192,5));
+    assert.match(await strip.innerText(),/\$2/);
+    assert.doesNotMatch(await strip.innerText(),/GPS paused|resumes when moving/);
+
     await page.close();
   } finally {
     await browser.close();

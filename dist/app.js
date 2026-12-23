@@ -178,6 +178,8 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
   const fresh = state?.acceptedFix && state.gpsStatus === 'fresh' && !displayPaused;
   const matchedMainline = fresh && confirmed && state.confidence === 'high' && !state.candidateRoad;
   const freshMainline = matchedMainline && !state.inTunnel;
+  const speed = state?.visualSpeedKmh ?? state?.speedKmh;
+  const tooSlow = fresh && Number.isFinite(speed) && speed < 10;
   const confirmedRamp = fresh && road?.kind === 'ramp' && tracker.lastRampFix?.time === fix?.timestamp &&
     tracker.rampTransition?.confidence === 'confirmed' && !state.candidateRoad;
   const completed = lastConfirmedErp && state?.completedSession &&
@@ -232,7 +234,7 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
   if (conditionalErp && (!historyCurrent(conditionalErp) || sgtParts(Date.now()).date>ERP_SNAPSHOT.through)) conditionalErp=null;
   if (lastConfirmedErp?.quote.history && !historyCurrent(lastConfirmedErp))
     lastConfirmedErp.quote=lastConfirmedErp.baseline;
-  const canForecast = enabled && fresh && fix && tracker && !recovering && (freshMainline || confirmedRamp);
+  const canForecast = enabled && fresh && !tooSlow && fix && tracker && !recovering && (freshMainline || confirmedRamp);
   const baseline = canForecast ? forecastErp({snapshot:ERP_SNAPSHOT, tracker, state, accuracyM:fix.accuracy, now:fix.timestamp,
     speedKmh:state.speedKmh, smoothedSpeedKmh:erpSpeed?.kmh, vehicle,
     onUncertainCrossing:() => { crossing = sameMainline; },
@@ -247,7 +249,7 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
   const forecast=historicalRequest && baseline ? historicalErp({...historicalRequest,quote:baseline}) :
     sameSource ? lastConfirmedErp.quote : baseline;
   if (newDisplayFix) {
-    if (!fresh || state?.candidateRoad || freshMainline || confirmedRamp || forecast || crossing || divergent ||
+    if (tooSlow || !fresh || state?.candidateRoad || freshMainline || confirmedRamp || forecast || crossing || divergent ||
         historicalRequest?.evidence?.active.routeEvidence.conflict) conditionalErp=null;
     else if (historicalRequest && state?.status==='local' && road?.kind==='local') {
       const quote=historicalErp({...historicalRequest,quote:null,preEntry:true});
@@ -265,6 +267,7 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
     }
   }
   if (crossing || freeExhaustion || passed || forecast?.gantry.ramp) lastConfirmedErp = null;
+  if (tooSlow && lastConfirmedErp) lastConfirmedErp.usable=false;
   if (mode === 'live' && newDisplayFix && forecast && !forecast.gantry.ramp) {
     lastConfirmedErp = {
       quote:forecast, baseline, historyRevision, profiles, historyVehicle:vehicle,
@@ -273,7 +276,7 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
       pathIds:forecast.path.map(({road}) => road.id)
     };
   }
-  const projected = lastConfirmedErp && !forecast;
+  const projected = lastConfirmedErp && lastConfirmedErp.usable!==false && !forecast && !tooSlow;
   const beforeEntrance=!forecast && !projected && conditionalErp;
   erpProjectionActive = !!(projected || beforeEntrance);
   const quote = show && (projected || beforeEntrance ?
@@ -295,7 +298,8 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
   ui.erpDetail.textContent = '';
   ui.erpDetail.hidden = true;
   if (!quote) {
-    ui.erpLabel.textContent = keepPanel ? (crossing || waiting ? 'Checking ERP ahead' :
+    ui.erpLabel.textContent = keepPanel ? (tooSlow ? (speed<=1?'ERP estimate resumes when moving':'Too slow for an ERP estimate') :
+      crossing || waiting ? 'Checking ERP ahead' :
       checking ? 'Checking GPS · estimate paused' : 'No ERP estimate available') : '';
     return;
   }
@@ -432,9 +436,9 @@ function render(state, fix, sourceFix = false) {
   const currentSpeed=displayPaused ? null : gpsSpeed;
   const shownSpeed=heldFix?.speed ?? currentSpeed;
   ui.speedValue.textContent=Number.isFinite(shownSpeed)?Math.round(shownSpeed):'—';
+  ui.speedValue.toggleAttribute('data-unavailable',!Number.isFinite(shownSpeed));
   ui.speedStatus.textContent=displayPaused ? (heldFix?'LAST KNOWN':'NO SIGNAL') :
-    road?.kind==='ramp'?'RAMP':road?.kind==='local'?'LOCAL ROAD':state?.status==='tracking'?
-    `MAINLINE · ${(state.confidence||'unknown').toUpperCase()}`:(state?.status||'IDENTIFYING').toUpperCase();
+    Number.isFinite(currentSpeed) && currentSpeed<=1 ? 'STOPPED' : '';
   ui.speedTrackFill.style.transition=Number.isFinite(currentSpeed)?'':'none';
   ui.speedTrackFill.style.width=Number.isFinite(currentSpeed)?`${Math.min(100,Math.max(0,currentSpeed/120*100))}%`:'0%';
   const delta=state?.deltaSeconds;
@@ -469,8 +473,8 @@ function render(state, fix, sourceFix = false) {
   ui.limitHeading.textContent=(lastKnownLimit||held&&!state?.visualRoad)&&Number.isFinite(displayedLimit)?'LAST KNOWN LIMIT':'CURRENT LIMIT';
   ui.limitValue.textContent=Number.isFinite(displayedLimit)?`${Math.round(displayedLimit)} KM/H`:'UNKNOWN';
   ui.limitContext.textContent=Number.isFinite(displayedLimit)?`${lastKnownLimit||held&&!state?.visualRoad?'LAST KNOWN · ':''}${(lastKnownLimit?(state?.lastKnownLimitKmh != null ? state.lastKnownLimitAssumed : assumedLimit):state?.visualRoad?state.visualLimitAssumed:held?state.lastKnownLimitAssumed:state.limitAssumed)?'ASSUMED REFERENCE':inferredLimit?'INFERRED REFERENCE':'MAPPED LIMIT'}${!lastKnownLimit&&!held&&!state?.visualRoad&&state.limitUncertain?' · UNCERTAIN':''}`:'MAP DATA UNAVAILABLE';
-  ui.speedWarning.textContent='ABOVE MAPPED LIMIT · CHECK ROAD SIGNS';
-  ui.deltaDescription.textContent=retained?'Paused · checking return to expressway':heldValue?'GPS unavailable · last valid pace held':freshCurrentDelta?`${overspeed?'Above limit · ':''}${delta<-.05?'Ahead of reference':delta>.05?'Behind reference':'At reference'}${state?.timingBasis==='since entrance approach'?' · estimated entry':''}${state.cumulativeReferenceAssumed?' · includes assumed limits':''}`:state?.approachTime&&!state?.expresswayEntryTime?'Entrance approach recorded — awaiting confirmation':state?.provisional?'Entry recorded — awaiting GPS':state?.reconstructionStatus==='pending'?'Checking route · pace paused':state?.reconstructionStatus==='unresolved'?'Full-session pace unavailable':state?.status==='local'||road?.kind==='ramp'?'Expressway only':'Identifying road';
+  ui.speedWarning.textContent='ABOVE LIMIT · CHECK SIGNS';
+  ui.deltaDescription.textContent=retained?'Paused · checking return to expressway':heldValue?'GPS unavailable · last valid pace held':freshCurrentDelta?`${delta<-.05?'Ahead of reference':delta>.05?'Behind reference':'At reference'}${state?.timingBasis==='since entrance approach'?' · estimated entry':''}${state.cumulativeReferenceAssumed?' · includes assumed limits':''}`:state?.approachTime&&!state?.expresswayEntryTime?'Entrance approach recorded — awaiting confirmation':state?.provisional?'Entry recorded — awaiting GPS':state?.reconstructionStatus==='pending'?'Checking route · pace paused':state?.reconstructionStatus==='unresolved'?'Full-session pace unavailable':state?.status==='local'||road?.kind==='ramp'?'Expressway only':'Identifying road';
   if(!retained)refreshHeldAge(state);
   ui.elapsedLabel.textContent=state?.timingBasis==='since entrance approach'?'Since approach':state?.timingBasis==='since mainline entry'?'Since mainline':'Elapsed drive';ui.elapsedValue.textContent=fmtTime(state?.elapsedClockSeconds??state?.elapsedSeconds);
   ui.accuracyValue.textContent=Number.isFinite(fix?.accuracy)?`±${Math.round(fix.accuracy)} m`:'—';
@@ -507,13 +511,13 @@ function render(state, fix, sourceFix = false) {
     ui.elapsedLabel.textContent='Since GPS recovery';
     if(freshCurrentDelta&&!held){
       ui.deltaLabel.textContent='SINCE GPS RECOVERY';
-      ui.deltaDescription.textContent=`${overspeed?'Above limit · ':''}${delta<-.05?'Ahead of reference':delta>.05?'Behind reference':'At reference'} · since GPS recovery`;
+      ui.deltaDescription.textContent=`${delta<-.05?'Ahead of reference':delta>.05?'Behind reference':'At reference'} · since GPS recovery`;
     }
     ui.roadNote.textContent='Earlier section unresolved. Current pace starts from reliable GPS recovery; the incomplete earlier journey is retained in Settings.';
     ui.trackingDiagnostics.textContent=`Earlier section unresolved; this is a separate session since GPS recovery. ${ui.trackingDiagnostics.textContent}`;
   }else if(state?.reconstructionStatus==='reconstructed'&&freshCurrentDelta&&!held){
     ui.deltaLabel.textContent='JOURNEY RECOVERED';
-    ui.deltaDescription.textContent=`${overspeed?'Above limit · ':''}${delta<-.05?'Ahead of reference':delta>.05?'Behind reference':'At reference'} · estimated${state.timingBasis==='since entrance approach'?' from entrance approach':''}`;
+    ui.deltaDescription.textContent=`${delta<-.05?'Ahead of reference':delta>.05?'Behind reference':'At reference'} · estimated${state.timingBasis==='since entrance approach'?' from entrance approach':''}`;
   }else if(Number.isFinite(state?.approachTime)&&!state?.expresswayEntryTime&&!freshCurrentDelta){
     ui.deltaLabel.textContent='ENTRANCE RECORDED';
     ui.deltaDescription.textContent=status.gps==='unavailable'?'Entrance approach recorded · GPS unavailable':'Entrance approach recorded · awaiting mainline confirmation';
@@ -528,7 +532,7 @@ function render(state, fix, sourceFix = false) {
   const combined=dashboardView==='pace' && !!road?.isExpressway;
   ui.signalText.closest('.session-strip').classList.toggle('pace-road-merged',!!combined);
   if (combined) {
-    const direction={N:'northbound',S:'southbound',E:'eastbound',W:'westbound'}[road.direction];
+    const direction={N:'northbound',S:'southbound',E:'eastbound',W:'westbound'}[road.travelDirection ?? road.direction];
     const label=[road.ref,direction].filter(Boolean).join(' ');
     const live=!paceGpsPaused && status.gps==='fresh' && status.match==='identified';
     setSignal(label,overspeed?speedColour:live?'good':'warn',
