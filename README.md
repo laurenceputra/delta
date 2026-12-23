@@ -106,6 +106,12 @@ The installed code identifies itself in Settings as **App vX.Y.Z · build ABC123
 The service worker precaches the compressed local-road bundle (about 1.9 MB transfer; roughly 17 MB expanded JSON). The plain JSON fallback supports browsers without DecompressionStream and is cached after use. A new worker installs in the background and waits. Settings shows **Update ready** when it is installed; **I’m parked — update** activates it and reloads this tab after activation. Active drives never reload automatically. Closing all old tabs allows a waiting worker to activate naturally on the next launch. The previous pre-v0.3.0 worker cannot show the new waiting notice, so close and reopen once to migrate. Offline launches use the last installed assets and display that build’s version; the label does not claim that it is the latest online release. A failed update check leaves the current drive and installed build intact. Newer road data is still a snapshot, not a live road feed.
 
 
+### Find rates and save journeys
+
+Choose **Browse ERP** on the parked screen, then **Look up gantry rates**. You can search by road or gantry and check the tariff by date, time and vehicle without location permission. When a live drive records a gantry crossing, use **Save a recent journey** on Journeys or create one from a drive in **History**.
+
+In journey review, choose whether your Singapore time is when you leave or when you cross the first gantry. You can save a route with missing travel times. Add those times later or let Delta learn them when it has three reliable matching drives with the relevant timing. A price requires enough travel-time information to estimate the crossings.
+
 ### Plan ERP costs
 
 Open **ERP → Journeys → Plan** on a saved journey. Pick a date and departure time in Singapore, vehicle, and starting area. For example, compare two CTE entrances for a 17:50 departure. The route cards show typical ERP cost, time to the last gantry, and the first cheaper time supported by comparable observations. Use the time controls or select a cell in the comparison table. Open the gantry breakdown to see individual crossings or make temporary edits. **Compare** opens the same planner with that breakdown expanded.

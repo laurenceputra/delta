@@ -954,3 +954,11 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
   :root[data-dashboard-view="pace"] .pace-exit-columns > span{font-size:.68rem}
   :root[data-dashboard-view="pace"] body:has(.drive-panel:not([hidden])) .pace-road-merged .status-copy strong{font-size:19px}
 }
+
+.journey-first-run{display:grid;justify-items:start;gap:8px}
+.journey-first-run :is(h2,p){margin:0}
+.journey-first-run .journey-primary{margin:0;max-width:22rem}
+.journey-review-timing{margin-top:12px}
+.journey-timing-help{padding:10px 12px;border-radius:8px;background:var(--lookup-card);line-height:1.45}
+
+@media(max-width:400px){.journey-review-timing{grid-template-columns:minmax(0,1fr)}}
