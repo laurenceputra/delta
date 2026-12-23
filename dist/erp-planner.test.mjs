@@ -30,7 +30,7 @@ test('correlated per-drive tariff totals, nearby times and first majority cheape
   assert.equal(primary.manual.total,500);
   assert.equal(primary.gantryTimes[0].median,130);
   assert.equal(primary.gantryTimes[1].median,240);
-  assert.equal(primary.firstCheaper.time,at('17:52:50'));
+  assert.equal(primary.firstCheaper.time,at('17:53'));
   assert.equal(primary.firstCheaper.cheaper,3);
   assert.equal(primary.firstCheaper.savings.median,50);
 });
@@ -83,7 +83,7 @@ test('approximate starting areas use historical trips for the selected vehicle',
 test('historic subsecond rate boundaries round up and manual-only plans retain nearby options',()=>{
   const fractions=drives.map(drive=>({...drive,events:drive.events.map(event=>({...event,time:event.time+200}))}));
   const [primary]=request({drives:fractions});
-  assert.equal(primary.firstCheaper.time,at('17:52:50'));
+  assert.equal(primary.firstCheaper.time,at('17:53'));
   const unrestricted={...journey,originZone:'',alternatives:[]};
   const [manual]=request({journey:unrestricted,journeys:[unrestricted],origin:''});
   assert.equal(manual.count,0);
@@ -119,7 +119,7 @@ test('CTE saved first-crossing estimate distinguishes a cheaper cutoff and a par
   const route={id:'cte-first',vehicle:'car',gantries:[51,46],mode:'first',intervals:[65]};
   const [plan]=request({journey:route,journeys:[route],mode:'first',origin:'',drives:[],start:at('17:58:41')});
   assert.equal(plan.manual.total,400);
-  assert.equal(plan.manualCheaper.time,at('17:58:55'));
+  assert.equal(plan.manualCheaper.time,at('17:59'));
   assert.equal(plan.manualCheaper.total,350);
   const later=plan.manualOptions.find(option=>option.time===at('18:03:41'));
   assert.equal(later.total,null);
@@ -137,4 +137,36 @@ test('destination duration requires three completed compatible ends and ignores 
   assert.equal(request({drives:[...full,expired]})[0].destinationTiming.count,3);
   assert.equal(request({drives:[full[0],full[1],{...full[2],destinationZoneId:'other'}]})[0].destinationTiming,null);
   assert.equal(request({drives:[full[0],full[1],{...full[2],arrivalAt:undefined}]})[0].destinationTiming,null);
+});
+
+test('each verified option reprices weighted vectors and savings are bounded by the paired reductions',()=>{
+  const fixture={...snapshot,weekday:{'46,67':[[485,486,400],[486,487,600],[535,536,350],[536,537,550]]}};
+  const single={...journey,gantries:[46],firstSeconds:300,intervals:[],alternatives:[]};
+  const attempts=[['08:00',360],['08:00',360],['08:50',300],['08:50',300]].map(([time,seconds],index)=>{
+    const startedAt=at(time,'2026-12-17')+index;
+    return {id:'paired-'+index,vehicle:'car',zoneId:'home',departureSource:'observed',startedAt,
+      routeEvidence:{entrance:'upper'},events:[{id:46,time:startedAt+seconds*1000}]};
+  });
+  const args={snapshot:fixture,journey:single,journeys:[single],drives:attempts};
+  const [initial]=request({...args,start:at('08:00')});
+  const option=initial.firstCheaper;
+  assert.equal(option.time,at('08:50'));
+  assert.equal(option.price.estimate,350);
+  assert.equal(initial.baseline.price.estimate,600);
+  assert.equal(option.savings.estimate,50);
+  assert.equal(option.cheaper,4);
+  assert.equal(request({...args,start:option.time})[0].baseline.price.estimate,option.price.estimate);
+  assert.ok(option.lastErpSeconds<initial.gantryTimes.at(-1).estimate);
+});
+
+test('partial learned travel times do not produce recommendations and temporary overrides can',()=>{
+  const route={id:'cte-first',vehicle:'car',gantries:[51,46],mode:'first',intervals:[65],timingSource:'observed'};
+  const args={journey:route,journeys:[route],mode:'first',origin:'',drives:[],start:at('17:58:41'),
+    learnedOffsets:new Map([['cte-first:primary',[0,70]]]),routesWithPartialEvidence:new Set(['cte-first:primary'])};
+  const [learned]=request(args);
+  assert.equal(learned.manualCheaper,null);
+  assert.equal(learned.searchedSchedule,false);
+  const [temporary]=request({...args,temporaryOffsets:new Map([['cte-first:primary',[0,65]]])});
+  assert.equal(temporary.manualCheaper?.total,350);
+  assert.equal(temporary.searchedSchedule,true);
 });

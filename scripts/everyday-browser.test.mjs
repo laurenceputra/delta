@@ -1412,8 +1412,14 @@ test('ERP planner compares correlated route history and manual schedules on a na
     assert.equal(await page.locator('#erpLookup').getByLabel('Starting zone').inputValue(),'home');
     const answer=page.locator('.planner-answer');
     assert.match(await answer.innerText(),/to last ERP[\s\S]*arrival at Office/);
-    assert.match(await answer.innerText(),/17:52:50 SGT/);
+    assert.match(await answer.innerText(),/17:53 SGT/);
     assert.match(await answer.innerText(),/3 of 3 drives cheaper/);
+    const recommendation=await answer.getByText(/Cheaper at 17:53 SGT/).innerText();
+    const recommendedPrice=recommendation.split(' · ').at(-1);
+    assert.match(await answer.innerText(),/Leave 2 min later · arrival 2 min later/);
+    await answer.getByRole('button',{name:'Use 17:53 SGT'}).click();
+    assert.equal(await answer.locator('.lookup-total-amount').innerText(),recommendedPrice);
+    await page.locator('.planner-controls input[type=time]').fill('17:51:00');
     const cell=page.locator('.planner-cell').filter({hasText:'$4.50–$5.00'});
     assert.ok(await cell.count()>0);
     await page.getByRole('button',{name:'+5 min',exact:true}).click();
@@ -1783,8 +1789,8 @@ test('planner explains the saved CTE cutoff and partial rate after 18:00 SGT', a
     const answer=page.locator('.planner-answer');
     assert.match(await answer.innerText(),/First crossing time · 17:58:41 SGT/);
     assert.equal(await answer.locator('.lookup-total-amount').innerText(),'$4.00');
-    assert.match(await answer.innerText(),/Cheaper at 17:58:55 SGT · \$3.50/);
-    await page.getByRole('button',{name:'Use 17:58:55 SGT'}).click();
+    assert.match(await answer.innerText(),/Cheaper at 17:59 SGT · \$3.50/);
+    await page.getByRole('button',{name:'Use 17:59 SGT'}).click();
     assert.equal(await answer.locator('.lookup-total-amount').innerText(),'$3.50');
     await page.getByRole('button',{name:'Now',exact:true}).click();
     await page.getByRole('button',{name:/18:03:41 SGT · Rate not confirmed/}).click();

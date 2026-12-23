@@ -56,7 +56,7 @@ test('history-only pre-entrance projection requires observed departure and a uni
   const quote=run({preEntry:true,quote:null,evidence:{active:early,drives}});
   assert.equal(quote.history.only,true);
   assert.equal(quote.history.source,'departure');
-  assert.equal(quote.etaSeconds,120);
+  assert.equal(quote.etaSeconds,124);
   assert.equal(quote.guidance,null);
   assert.equal(run({preEntry:true,quote:null,evidence:{active:{...early,zoneId:null},drives}}),null);
   assert.equal(run({preEntry:true,quote:null,journeys:[primary,{...primary,id:'other'}],evidence:{active:early,drives}}),null);
@@ -107,4 +107,14 @@ test('historical-only entry preview suppresses expired or verified free-only pri
     const shifted={...early,startedAt:at-90_000,openedAt:at-100_000};
     assert.equal(run({now:at,preEntry:true,quote:null,evidence:{active:shifted,drives}}),null);
   }
+});
+
+test('live timing uses the selected retention without changing the GPS-only fallback',()=>{
+  const older=drives.map(drive=>{
+    const shift=45*86400_000;
+    return {...drive,startedAt:drive.startedAt-shift,events:drive.events.map(event=>
+      ({...event,time:event.time-shift,entry:{...event.entry,time:event.entry.time-shift}}))};
+  });
+  assert.equal(run({evidence:{active,drives:older,retentionDays:30}}),live);
+  assert.equal(run({evidence:{active,drives:older,retentionDays:90}}).history.count,3);
 });

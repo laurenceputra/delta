@@ -1,7 +1,7 @@
-import { finishedDrive } from './erp-routes.js';
+import { estimateDriveTimings } from './erp-estimator.js';
 import { nextGantry, repriceErp } from './erp.js';
 import { sgtParts } from './erp-journeys.js';
-import { journeyRoutes, resolveJourneyRoute, routeCandidates } from './erp-routes.js';
+import { finishedDrive, journeyRoutes, resolveJourneyRoute, routeCandidates } from './erp-routes.js';
 
 const HORIZON_MS=900_000;
 const finite=Number.isFinite;
@@ -45,17 +45,23 @@ function durations(drives, journeys, active, route, gantry, anchor, learnedAfter
       anchor.kind==='departure' ? drive.departureSource==='observed' && drive.startedAt :
       event.entry?.source==='confirmed-mainline' && event.entry.time;
     const elapsed=event.time-base;
-    if (finite(base) && elapsed>0) {seen.add(drive.id);values.push(elapsed);}
+    if (finite(base) && elapsed>0) {
+      seen.add(drive.id);
+      values.push({driveId:drive.id,anchorAt:base,completedAt:drive.endedAt ?? drive.events.at(-1)?.time,
+        offsetsSeconds:[elapsed/1000]});
+    }
   }
-  return values.sort((a,b)=>a-b);
+  return values;
 }
 
-function shapedHistory(snapshot, quote, now, vehicle, samples, anchor, historyOnly) {
-  if (samples.length<3) return quote;
-  const index=(samples.length-1)/2;
-  const median=(samples[Math.floor(index)]+samples[Math.ceil(index)])/2;
+function shapedHistory(snapshot, quote, now, vehicle, samples, anchor, historyOnly, retentionDays) {
+  const estimate=estimateDriveTimings(samples,{targetAt:anchor.time+(anchor.rampMs ?? 0),
+    asOf:now,holidays:snapshot.holidays,retentionDays});
+  if (!estimate.weights) return quote;
+  const typical=estimate.estimates[0]*1000;
+  const durations=estimate.samples.map(sample=>sample.offsetsSeconds[0]*1000);
   const offset=anchor.rampMs ?? 0;
-  const center=anchor.time+median+offset;
+  const center=anchor.time+typical+offset;
   const remaining=center-now;
   if (!(remaining>0 && remaining<=HORIZON_MS)) return quote;
   const gpsMs=quote.etaSeconds*1000;
@@ -63,14 +69,14 @@ function shapedHistory(snapshot, quote, now, vehicle, samples, anchor, historyOn
   if (!historyOnly && (ratio<.5 || ratio>2)) return quote;
   const weight=historyOnly ? 1 : ratio>=.75 && ratio<=1.25 ? .35 : .12;
   const etaMs=historyOnly ? remaining : gpsMs*(1-weight)+remaining*weight;
-  const lower=anchor.time+samples[0]+offset;
-  const upper=anchor.time+samples.at(-1)+offset;
-  const guard=Math.max(10_000,median*.15);
+  const lower=anchor.time+Math.min(...durations)+offset;
+  const upper=anchor.time+Math.max(...durations)+offset;
+  const guard=Math.max(10_000,typical*.15);
   const earliest=historyOnly ? lower-guard : Math.min(quote.arrivalWindow.earliest,lower-guard);
   const latest=historyOnly ? upper+guard : Math.max(quote.arrivalWindow.latest,upper+guard);
   const historical=repriceErp(snapshot,{...quote,etaSeconds:etaMs/1000,observedAt:now,
     arrivalWindow:{earliest:Math.max(now,earliest),latest},
-    history:{count:samples.length,source:anchor.kind,only:historyOnly}, guidance:null,peek:null},now,vehicle);
+    history:{count:durations.length,broader:!estimate.sameDay,source:anchor.kind,only:historyOnly}, guidance:null,peek:null},now,vehicle);
   const drop=historical.nextChange;
   const baselineDrop=quote.nextChange;
   if (!historyOnly && !quote.joining && quote.guidance?.kind==='slower' && drop &&
@@ -80,7 +86,7 @@ function shapedHistory(snapshot, quote, now, vehicle, samples, anchor, historyOn
 }
 
 export function historicalErp({snapshot,tracker,journeys,evidence,quote,now,vehicle,speedKmh,preEntry=false}) {
-  const {active,drives}=evidence ?? {};
+  const {active,drives,retentionDays}=evidence ?? {};
   if (!active || active.vehicle!==vehicle || active.events.length>24 || quote?.gantry.ramp) return quote;
   const match=historicalRoute(journeys,active,preEntry);
   if (!match) return quote;
@@ -101,15 +107,15 @@ export function historicalErp({snapshot,tracker,journeys,evidence,quote,now,vehi
   }
   if (!basis) return quote;
   const last=active.events.at(-1);
-  const anchors=last ? [{kind:'gantry',id:last.id,time:last.time}] :
+  const anchors=[
+    {kind:'gantry',id:last?.id,time:last?.time},
     basis.joining && active.pendingEntrance===route.entrance && finite(speedKmh) && speedKmh>=10 ?
-      [{kind:'entry',time:now,rampMs:basis.rampRemainingM*3600/speedKmh}] :
-      [{kind:'entry',time:active.entryAt}];
-  anchors.push({kind:'departure',time:active.startedAt});
+      {kind:'entry',time:now,rampMs:basis.rampRemainingM*3600/speedKmh} : {kind:'entry',time:active.entryAt},
+    {kind:'departure',time:active.startedAt},
+  ].filter(anchor=>finite(anchor.time) && anchor.time<=now).sort((a,b)=>b.time-a.time);
   for (const anchor of anchors) {
-    if (!finite(anchor.time) || anchor.time>now) continue;
     const samples=durations(drives,journeys,active,route,id,anchor,match.journey.learnedAfter ?? 0);
-    const shaped=shapedHistory(snapshot,basis,now,vehicle,samples,anchor,preEntry);
+    const shaped=shapedHistory(snapshot,basis,now,vehicle,samples,anchor,preEntry,retentionDays);
     if (shaped!==basis) {
       if (preEntry && shaped.price?.max===0 &&
           !(shaped.nextChange?.before===0 && shaped.nextChange.after>0 &&

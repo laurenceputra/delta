@@ -457,7 +457,7 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
     upwardChange ? `Rises ${time} SGT` : '';
   ui.erpFarCutoff.textContent = !projected&&!beforeEntrance&&!pace&&!close&&time&&!cutoffDetail&&guidance?.kind!=='slower'?time+' SGT':'';
   const details = [];
-  const historySource=quote.history && 'History · '+quote.history.count+' drives';
+  const historySource=quote.history && 'History · '+quote.history.count+' drives'+(quote.history.broader?' · broader days':'');
   if (projected || beforeEntrance) {
     ui.erpDetail.hidden = false;
     const detail = beforeEntrance ? [historySource] :

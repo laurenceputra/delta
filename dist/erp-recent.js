@@ -387,7 +387,7 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       prune(now);
       return {active:{...this.activeRouteEvidence(now),id:active.id,openedAt:active.openedAt,startedAt:active.startedAt,
         entryAt:entryAnchor?.source==='confirmed-mainline' ? entryAnchor.time : null},
-        drives:drives.filter(finishedDrive)};
+        drives:drives.filter(finishedDrive),retentionDays:settings.retention};
     },
     timings(...args){ return this.timingEvidence(...args).stats; },
     timingEvidence(ids,vehicle,origin=null,now=Date.now(),routeContext=null){
@@ -403,16 +403,21 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       const allowed=matching.filter(drive=>!origin || drive.zoneId===origin ||
         routeContext && drive.routeAssignment?.routeId===routeContext.routeId);
       const timingOptions=routeContext?.timingOptions && {...routeContext.timingOptions,mode:routeContext.mode,asOf:now,retentionDays:settings.retention};
-      const cohorts=recentSuggestions(allowed,[],[],settings.zones,!!routeContext,timingOptions);
       const supports=stat=>timingOptions ? stat?.estimate!=null : stat?.median!=null;
       const mode=routeContext?.mode;
-      const qualified=cohorts.filter(cohort=>cohort.stats.some(row=>mode ?
-        (mode!=='first' && supports(row[mode])) || supports(row.interval) :
-        [row.departure,row.entry,row.interval].some(supports)));
-      const cohort=qualified.length===1 ? qualified[0] : cohorts.length===1 ? cohorts[0] : null;
-      return {stats:cohort?.stats ?? [],matched:matching.filter(finishedDrive).length,
-        partial:matching.filter(drive=>driveCompletion(drive)==='partial').length,eligible:cohort?.count ?? 0,
-        originFiltered:matching.length-allowed.length,split:cohorts.length>1,sinceReset:!!routeContext?.learnedAfter};
+      const forTarget=options=>{
+        const cohorts=recentSuggestions(allowed,[],[],settings.zones,!!routeContext,options);
+        const qualified=cohorts.filter(cohort=>cohort.stats.some(row=>mode ?
+          (mode!=='first' && supports(row[mode])) || supports(row.interval) :
+          [row.departure,row.entry,row.interval].some(supports)));
+        const cohort=qualified.length===1 ? qualified[0] : cohorts.length===1 ? cohorts[0] : null;
+        return {stats:cohort?.stats ?? [],eligible:cohort?.count ?? 0,split:cohorts.length>1};
+      };
+      return {...forTarget(timingOptions),matched:matching.filter(finishedDrive).length,
+        partial:matching.filter(drive=>driveCompletion(drive)==='partial').length,
+        originFiltered:matching.length-allowed.length,sinceReset:!!routeContext?.learnedAfter,
+        ...(timingOptions?.nearby?.length ? {nearby:new Map(timingOptions.nearby.map(targetAt=>
+          [targetAt,forTarget({...timingOptions,targetAt}).stats]))} : {})};
     },
     assignRoute(id,routeAssignment,excluded=false){
       const drive=drives.find(item=>item.id===id);
