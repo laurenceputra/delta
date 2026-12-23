@@ -40,9 +40,11 @@ export function observedTimings(drives, ids) {
     id,
     departure:distribution(rows.flatMap(drive => hasObservedDeparture(drive) && drive.startedAt <= drive.events[index].time ?
       [seconds(drive.events[index].time-drive.startedAt)] : [])),
-    entry:distribution(rows.flatMap(drive => drive.events[index].entry?.source === 'confirmed-mainline' ?
-      [seconds(drive.events[index].time-drive.events[index].entry.time)] : [])),
-    interval:index ? distribution(rows.map(drive=>seconds(drive.events[index].time-drive.events[index-1].time))) : null,
+    entry:distribution(rows.flatMap(({events}) => events[index].entry?.source==='confirmed-mainline' &&
+      finite(events[index].entry.time) && events[index].entry.time<=events[index].time ?
+      [seconds(events[index].time-events[index].entry.time)] : [])),
+    interval:index ? distribution(rows.map(({events})=>seconds(events[index].time-events[index-1].time))
+      .filter(value=>value>0)) : null,
   }));
 }
 
@@ -273,21 +275,26 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
         entryAt:entryAnchor?.source==='confirmed-mainline' ? entryAnchor.time : null},
         drives:drives.filter(drive=>drive!==active)};
     },
-    timings(ids,vehicle,origin=null,now=Date.now(),routeContext=null){
+    timings(...args){ return this.timingEvidence(...args).stats; },
+    timingEvidence(ids,vehicle,origin=null,now=Date.now(),routeContext=null){
       prune(now);
       const matching=drives.filter(drive=>!drive.excluded && drive.vehicle===vehicle &&
-        (!origin || drive.zoneId===origin || routeContext && drive.routeAssignment?.routeId===routeContext.routeId) &&
+        journeySignature(drive.events.map(event=>event.id))===journeySignature(ids) &&
         (!routeContext || (()=> {
           const profile=resolveJourneyRoute(routeContext.journeys ?? [routeContext.journey],drive);
           return profile.route?.routeId===routeContext.routeId &&
             drive.events.at(-1)?.time>=(profile.journey?.learnedAfter ?? 0);
         })()));
-      const cohorts=recentSuggestions(matching,[],[],settings.zones,!!routeContext)
-        .filter(suggestion=>journeySignature(suggestion.ids)===journeySignature(ids));
-      const qualified=cohorts.filter(cohort=>cohort.stats.some(row =>
+      const allowed=matching.filter(drive=>!origin || drive.zoneId===origin ||
+        routeContext && drive.routeAssignment?.routeId===routeContext.routeId);
+      const cohorts=recentSuggestions(allowed,[],[],settings.zones,!!routeContext);
+      const mode=routeContext?.mode;
+      const qualified=cohorts.filter(cohort=>cohort.stats.some(row=>mode ?
+        (mode!=='first' && row[mode]?.median!=null) || row.interval?.median!=null :
         [row.departure,row.entry,row.interval].some(stat=>stat?.median!=null)));
-      if (qualified.length===1) return qualified[0].stats;
-      return cohorts.length===1 ? cohorts[0].stats : [];
+      const cohort=qualified.length===1 ? qualified[0] : cohorts.length===1 ? cohorts[0] : null;
+      return {stats:cohort?.stats ?? [],matched:matching.length,eligible:cohort?.count ?? 0,
+        originFiltered:matching.length-allowed.length,split:cohorts.length>1,sinceReset:!!routeContext?.learnedAfter};
     },
     assignRoute(id,routeAssignment,excluded=false){
       const drive=drives.find(item=>item.id===id);

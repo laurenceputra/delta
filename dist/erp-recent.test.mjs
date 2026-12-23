@@ -235,3 +235,27 @@ test('editing another place keeps the selected origin and a material move unlink
   assert.equal(observer.history(clock)[0].zoneId,undefined);
   assert.deepEqual(observer.history(clock)[0].events,[{id:7,time:clock}]);
 });
+
+test('departure and entry progress choose cohorts with observations for the requested timing basis',()=>{
+  const memory=storage();
+  const journey={id:'route',vehicle:'car',gantries:[7],learnedAfter:clock-4*86_400_000};
+  const dates=['2026-12-14','2026-12-15','2026-12-16'];
+  memory.setItem(KEY,JSON.stringify(dates.flatMap(date=>{
+    const morning=sgtTime(date,'08:00'), evening=sgtTime(date,'17:00');
+    return [
+      {id:date+'-am',vehicle:'car',startedAt:morning-60_000,departureSource:'observed',events:[{id:7,time:morning}]},
+      {id:date+'-pm',vehicle:'car',events:[{id:7,time:evening,entry:{time:evening-30_000,source:'confirmed-mainline'}}]},
+    ];
+  })));
+  const observer=createRecentErp([],memory);
+  const context={journeys:[journey],routeId:'route:primary',learnedAfter:journey.learnedAfter};
+  const departure=observer.timingEvidence([7],'car',null,clock,{...context,mode:'departure'});
+  assert.equal(departure.matched,6);
+  assert.equal(departure.eligible,3);
+  assert.equal(departure.sinceReset,true);
+  assert.equal(departure.stats[0].departure.median,60);
+  assert.equal(departure.stats[0].entry,null);
+  const entry=observer.timingEvidence([7],'car',null,clock,{...context,mode:'entry'});
+  assert.equal(entry.stats[0].entry.median,30);
+  assert.equal(entry.stats[0].departure,null);
+});

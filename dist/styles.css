@@ -962,3 +962,10 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 .journey-timing-help{padding:10px 12px;border-radius:8px;background:var(--lookup-card);line-height:1.45}
 
 @media(max-width:400px){.journey-review-timing{grid-template-columns:minmax(0,1fr)}}
+
+.journey-learning{margin-block:10px;padding:0 12px;border:1px solid var(--destination-rule);border-radius:8px}
+.journey-learning summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-weight:700}
+.journey-learning summary::before{content:"▸"}
+.journey-learning[open] summary::before{content:"▾"}
+.journey-learning-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+.journey-learning-list li{display:grid;gap:2px;padding-block:6px;border-top:1px solid var(--destination-rule)}

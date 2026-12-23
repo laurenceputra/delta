@@ -112,6 +112,8 @@ Choose **Browse ERP** on the parked screen, then **Look up gantry rates**. You c
 
 In journey review, choose whether your Singapore time is when you leave or when you cross the first gantry. You can save a route with missing travel times. Add those times later or let Delta learn them when it has three reliable matching drives with the relevant timing. A price requires enough travel-time information to estimate the crossings.
 
+Open **Learning progress** in journey details or the route timeline to see which durations have three usable observations. A matched drive can still lack a reliable departure or mainline entry. Start Live before you leave and use the same starting place for plans based on departure. In **History**, open a drive and choose **Correct route assignment** to resolve an ambiguous match or restore a drive you excluded. A correction cannot add unrecorded timing points. New journeys saved from drives prefer learned times when available and retain the saved times as a fallback.
+
 ### Plan ERP costs
 
 Open **ERP → Journeys → Plan** on a saved journey. Pick a date and departure time in Singapore, vehicle, and starting area. For example, compare two CTE entrances for a 17:50 departure. The route cards show typical ERP cost, time to the last gantry, and the first cheaper time supported by comparable observations. Use the time controls or select a cell in the comparison table. Open the gantry breakdown to see individual crossings or make temporary edits. **Compare** opens the same planner with that breakdown expanded.
