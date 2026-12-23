@@ -1,6 +1,6 @@
 # Delta SG
 
-A Cloudflare-hostable foreground driving companion for Singapore: know your speed and see what is ahead. Everyday view prioritises speed, limit references and upcoming expressway exits; Pace adds expressway-only reference timing. Optional diagnostics can be recorded locally and explicitly uploaded while parked. No paid map APIs or navigation destination are required.
+Delta SG 1.0 is a foreground driving companion for Singapore. Everyday shows GPS speed, mapped limits and upcoming expressway exits. Pace adds expressway reference timing. Browse ERP to check reviewed tariffs, save journeys and compare departure times. The app needs no paid map APIs or navigation destination.
 
 ## Run
 
@@ -24,23 +24,26 @@ The Sites deployment remains public; the upload API and analysis tools have sepa
 See the [dashboard UX standard](docs/dashboard-ux.md) for layout, display states and CTE demo references.
 
 - Identify mapped public motor roads and ramps using a spatial index, heading and recent fixes. Display GPS speed everywhere; change the visible road after two seconds of reliable evidence while independently retaining timing for recovery.
-- Use the bottom navigation to move between Drive, ERP pricing and Settings. Park First can open Live directly or browse ERP without requesting location. In ERP pricing you can look up dated Singapore tariffs, save journeys and compare estimated starts. Recent crossing suggestions stay on the device and can be turned off in Settings.
+- From the parked welcome, choose **Start live drive**, **Try demo**, or **Browse ERP**. Of these options, only **Start live drive** requests device sensors. Use **Session** from Drive or ERP to resume or end the drive while parked. If location access is denied, Drive offers permission help and a parked retry.
 - Switch Everyday / Pace on the main screen without restarting the tracker. The device saves the view preference. Fresh installs default to Everyday; identifiable existing installs retain Pace. Both views show critical GPS and overspeed signals; timing and exit projections are shown only in Pace. Upcoming exits require confirmed expressway tracking.
 - Light, Dark and System themes follow a saved device preference. The separately labelled Screen awake control manages wake lock.
-- Updates download in the background. A waiting update activates at the visible parked gate before the first session in a fresh page. Active or resumed sessions never auto-reload, including after switching modes. An explicit parked update remains available in Settings; other open Delta windows block activation. Offline/failed startup checks are bounded so the installed app remains usable. Existing v0.5.0 clients need one parked update to receive this policy.
 - Follow the current mainline, show up to three mapped exits ahead, update as exits pass.
 - Compare actual elapsed time with reference travel time over matched distance. Negative delta means ahead/faster; positive means behind/slower. A positive delta is not permission to exceed the posted speed limit.
 - Preserve early entrance evidence through GPS loss. Retain a separate latest reliable pre-entry timing anchor, upgrading it to an observed boundary fix or a bracketed crossing when supported. Unobserved crossing times stay estimated. Shared ramps carry candidate destinations rather than an originating expressway's inherited identity; confirmed new local-road entries cannot reuse an unrelated old delta.
-- During a GPS pause, speed and current-session Pace can show neutral last-known readings for up to five seconds after the last reliable fix. Live forecasts pause immediately and retained road and limit are clearly labelled. Supported directed routes can restore estimated full-session timing with piecewise limits. After ten seconds of reliable unresolved recovery evidence, archive the incomplete earlier journey and start a distinct session since GPS recovery. Weak or missing intervals do not consume that recovery budget.
+- During a GPS pause, speed and current-session Pace can show neutral last-known readings for up to five seconds after the last reliable fix. Live exit forecasts pause immediately. An established ERP estimate can continue as a labelled projection, with speed guidance suppressed until GPS recovers. Retained road and limit are clearly labelled. Supported directed routes can restore estimated full-session timing with piecewise limits. After ten seconds of reliable unresolved recovery evidence, archive the incomplete earlier journey and start a distinct session since GPS recovery. Weak or missing intervals do not consume that recovery budget.
 - Missing or implausible speed tags use a visibly marked assumed 50 km/h reference. The current limit and cumulative use of assumed reference segments are shown separately. Missing exits produce no invented destinations.
 - Exit projections assume the current GPS speed continues to each exit; reference time still follows every mapped or assumed speed-limit segment. Projections disappear when stopped or GPS is stale. They are estimates, not a recommended speed.
 - GPS gaps, tunnels, parallel roads and flyovers can prevent dependable tracking. This is advisory software, not a calibrated speedometer or enforcement-compliance assessment.
 
 ## Smooth Driving
 
-The border is on by default. Use **Show Smooth Driving border** in Settings to switch it off on this device. Motion access may require permission during parked setup. The border stays neutral while the phone learns its mounted orientation or checks sensor stability.
+The border is on by default. Use **Show Smooth Driving border** in **Settings → Drive & demo** to switch it off on this device. Motion access may require permission during parked setup. The border stays neutral while the phone learns its mounted orientation or checks sensor stability.
 
 The colour estimates how close water in a nearly full reference cup would get to spilling. Yellow starts at 0.15 g for 300 ms, amber at about 0.267 g for 400 ms, and red at about 0.333 g for 150 ms. Vertical bumps are counted separately. Diagnostics are opt-in and include motion samples when Smooth Driving is active.
+
+## Diagnostics
+
+Use **Settings → Diagnostics** to start or stop a local recording. Recordings expire after seven days and stop at two hours or the per-recording limits. All recordings share a 50 MiB local budget. A parked upload is optional and requires explicit confirmation. Verified uploads remove the local recording, retain a small receipt, and expire on the server after 30 days.
 
 Uploads pack the small, crash-safe local chunks into groups capped at **1 MiB compressed and 8 MiB expanded**, with two concurrent requests, bounded timeouts/retries, verified-byte progress and checksum-based resume. Original local chunks remain until completed server verification. Packing metadata is retained without storing a second payload copy; the upload key is never saved. Analyst reads page events and compressed bytes to keep responses bounded.
 
@@ -63,52 +66,21 @@ Replay tests validate calculations and data wiring. They do not replace passenge
 
 Engine and integration replay tests cover directed route continuity, local-road transitions, GPS gaps, tunnel reconstruction and ambiguous paths. Chromium checks cover theme persistence, compact live and demo layouts, three visible exits on small screens, and offline assets. These tests use simulated positions, not road measurements.
 
-## App v0.4.2
-
-Exit projections assume the current GPS speed continues, against a reference that follows each mapped limit. Their heading identifies this assumption. Ramp role is separated from downstream destination: shared exit paths can show Leaving PIE while retaining branch uncertainty, and a ramp heading follows the two-second visual confirmation. A shared physical boundary is retained only when all compatible paths agree.
-
-## App v0.4.0
-
-Diagnostics recording is opt-in and persists bounded gzip chunks in IndexedDB. All local recordings share a 50 MiB budget, expire after seven days, and stop at two hours or the per-recording limits. Successful checksum-verified uploads remove local chunks and retain a small receipt. Upload authorization is separate from owner-only analysis through the Site's MCP tools. Backend setup and retention must be verified before enabling uploads. The memory-only recorder and its old 10,000-event limit have been removed.
-
-## App v0.3.2
-
-During GPS loss, a confirmed expressway session keeps its elapsed clock and shows the last valid pace in a muted **LAST KNOWN** state with age. Live speed and pace forecasts remain unavailable until the mapped route is recovered from fresh fixes. Last-known exit names and distances are marked stale. A recovered comparison remains an estimate, and an unresolved route cannot claim a full-session pace. A completed expressway segment is archived in Settings and no longer shown as an active delta on local roads.
-
-## App v0.3.7
-
-A reliably detected current road appears after two consistent fixes over two seconds. A prior expressway delta stays visibly paused while the route is checked. It is dismissed only after 20 seconds of reliable evidence for a local road, rather than after a wall-clock timeout; GPS loss alone does not count. Confirmed local roads replace stale ramp labels.
-
-## App v0.3.6
-
-An entrance approach can anchor an estimated session clock before a confirmed mainline fix. GPS, road identification, and pace status are shown separately so a retained road does not imply a fresh position. Optional local diagnostics are off by default; an explicit Settings control records a bounded in-memory trace that can be exported as JSON or cleared without uploading.
-
-## App v0.3.5
-
-The dashboard follows a reliably detected current road after two consistent fixes over two seconds. Current GPS speed and the current mapped or assumed limit take precedence over a paused prior expressway delta.
-
-## App v0.3.4
-
-Mapped ramp paths can show provisional **Possible entry to** or **Possible exit from** a named expressway. After travel confirms the directed path, the header shows Joining, Leaving, or Transfer. Unknown ramp direction stays explicitly unconfirmed. Mainline timing remains inactive on an entry ramp; a pending exit holds the last known pace, then archives the session when the mapped divergence is sufficiently observed. A transfer across a unique mapped expressway connector keeps the original session. Any displayed crossing time is an estimate from GPS fixes, not an official enforcement boundary.
-
-## App v0.3.3
-
-The driving dashboard keeps speed on the left, pace on the right, and exits below across local roads, route confirmation, GPS gaps, and confirmed mainlines. Inactive pace says “Expressway only”; a provisional first fix says “Entry recorded — awaiting GPS”. Road state changes do not rearrange the instruments.
-
-## App v0.3.1
-
-The driving instruments size to their content, keeping the speed value, limit, and limit source inside the card at narrow widths and larger text settings. Compact views retain three exit rows and the bottom safety gutter.
-
 ## Updating an installed copy
 
-The installed code identifies itself in Settings as **App vX.Y.Z · build ABC123…**. The app release number comes from `package.json` and is distinct from the Sites hosting version. The build ID is a deterministic hash of runtime assets and the service worker template, so even an accidental same-version content change produces a new worker cache. For each release, bump `package.json` and run `npm run build:version`; that generates `dist/version.js`, `dist/version.json`, and `dist/sw.js`. `npm run check` fails if these generated files drift from the source.
+Open the existing Delta app while parked and online. A downloaded update can apply automatically at the parked welcome before the first drive. If Settings shows **Update ready**, select **I’m parked — update**. If another Delta window is open, close the other window and retry. Active drives do not reload automatically. Settings displays the installed version and build ID.
 
-The service worker precaches the compressed local-road bundle (about 1.9 MB transfer; roughly 17 MB expanded JSON). The plain JSON fallback supports browsers without DecompressionStream and is cached after use. A new worker installs in the background and waits. Settings shows **Update ready** when it is installed; **I’m parked — update** activates it and reloads this tab after activation. Active drives never reload automatically. Closing all old tabs allows a waiting worker to activate naturally on the next launch. The previous pre-v0.3.0 worker cannot show the new waiting notice, so close and reopen once to migrate. Offline launches use the last installed assets and display that build’s version; the label does not claim that it is the latest online release. A failed update check leaves the current drive and installed build intact. Newer road data is still a snapshot, not a live road feed.
+Update in the same browser profile on the same site to retain saved gantries, journeys, places, preferences and locally stored drive history. Normal retention still applies. Clearing site data removes local records and settings. If offline or an update fails, the installed build remains available.
 
+The service worker precaches the compressed local-road bundle and caches the plain JSON fallback after use. For a release, use `npm version <release> --no-git-tag-version` to update the package and lockfile, then run `npm run build` to generate the version metadata, service worker and site bundle. The build ID changes when runtime assets change. `npm run check` verifies the generated files.
+
+## ERP rates and journeys
+
+The bundled Singapore tariff snapshot covers reviewed gantries and dates from **23 November through 31 December 2026 SGT**. Individual rates may be unverified. Only a verified zero rate displays as **Free**.
 
 ### Find rates and save journeys
 
-Choose **Browse ERP** on the parked screen, then **Look up gantry rates**. You can search by road or gantry and check the tariff by date, time and vehicle without location permission. When a live drive records a gantry crossing, use **Save a recent journey** on Journeys or create one from a drive in **History**.
+Choose **Browse ERP** on the parked screen, then open **Gantries** or choose **Look up gantry rates** if you have no saved journeys. You can search by road or gantry and check the tariff by date, time and vehicle without location permission. When a live drive records a gantry crossing, use **Save a recent journey** on Journeys or create one from a drive in **History**.
 
 In journey review, choose whether your Singapore time is when you leave or when you cross the first gantry. You can save a route with missing travel times. Add those times later or let Delta learn them when it has three reliable matching drives with the relevant timing. A price requires enough travel-time information to estimate the crossings.
 
@@ -118,6 +90,6 @@ Starting-location collection is optional. In **Settings → Journeys & privacy**
 
 ### Plan ERP costs
 
-Open **ERP → Journeys → Plan** on a saved journey. Pick a date and departure time in Singapore, vehicle, and starting area. For example, compare two CTE entrances for a 17:50 departure. The route cards show typical ERP cost, time to the last gantry, and the first cheaper time supported by comparable observations. Use the time controls or select a cell in the comparison table. Choose **Plan** on a journey, its details, or a route. Use **Edit crossing times** to try changes for this plan only. **How this was calculated** shows individual rates and schedule change times.
+Open **ERP → Journeys → Plan** on a saved journey. Pick a date and departure time in Singapore, vehicle, and starting area. For example, compare two CTE entrances for a 17:50 departure. The selected route shows ERP cost, its timing source, and any supported cheaper time. Use the time controls or select a cell in the comparison table. **Plan** is available on journey cards, journey details, and route timelines. Use **Edit crossing times** to try changes for this plan only. **How this was calculated** shows individual rates and schedule change times.
 
-The planner uses verified tariffs and reprices recorded trips one by one. It requires at least three matching drives before showing a typical cost or an observed savings claim. Without a saved starting area, you can still use manual estimates or plan from a first gantry shared by the routes.
+The planner uses verified tariffs and reprices recorded trips one by one. It requires at least three matching drives before showing a typical cost or an observed savings claim. Without a saved starting area, you can still use saved travel times or plan from a first gantry shared by the routes.

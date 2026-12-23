@@ -379,13 +379,26 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
           const line = document.querySelector('#erpSummary');
           const detail = document.querySelector('#erpDetail');
           return { below:rect('#erpStrip').top===rect('.session-strip').bottom,
+            afterInstruments:rect('#erpStrip').top>=rect('#instrumentGrid').bottom,
             insets:['#signalText','#erpLabel','#speedValue','#exitsTitle'].map(selector => rect(selector).left),
             numeralTops:['#speedValue','#deltaValue'].map(selector => rect(selector).top),
             fontSizes:[getComputedStyle(document.querySelector('#erpMetrics')).fontSize,getComputedStyle(detail).fontSize],
             widthFits:[line,detail].every(el=>el.scrollWidth<=el.clientWidth),
             visibleRows:[...document.querySelectorAll('#exitList li')].map(el=>el.getBoundingClientRect().height) };
         });
-        assert.equal(placement.below,true);
+        if (width>height && height<=500) {
+          assert.equal(placement.afterInstruments,true,'short landscape prioritizes speed and limits');
+          const visible=await page.evaluate(()=>{
+            const drive=document.getElementById('driveView');
+            drive.scrollTop=drive.scrollHeight;
+            const erp=document.getElementById('erpStrip').getBoundingClientRect();
+            const nav=document.querySelector('.destination-bar').getBoundingClientRect();
+            const reached=erp.top>=drive.getBoundingClientRect().top && erp.bottom<=nav.top;
+            drive.scrollTop=0;
+            return reached;
+          });
+          assert.equal(visible,true,'the complete landscape ERP quote is reachable above navigation');
+        } else assert.equal(placement.below,true);
         if (width===412 && view==='pace') {
           assert.ok(Math.max(...placement.insets)-Math.min(...placement.insets) <= 1,
             `Pace heading, ERP, speed and exits share a left inset: ${placement.insets}`);
@@ -1047,6 +1060,7 @@ test('live ERP saves only bracketed local crossings and parked ending handles st
     await click(page.getByRole('button',{name:'Continue',exact:true}));
     await click(page.getByRole('button',{name:'Save journey',exact:true}));
     assert.match(await page.locator('#erpLookup').innerText(),/Via PIE/);
+    await click(page.getByRole('button',{name:/Journey details/}));
     await click(page.getByRole('button',{name:/ERP pricing/}));
     await click(page.getByRole('button',{name:'History'}));
     assert.match(await page.locator('#erpLookup').innerText(),/GPS-bracketed/);
@@ -1269,6 +1283,7 @@ test('automatic ERP comparisons use observed inputs and preserve saved manual of
     assert.deepEqual(withAlternative.intervals,[120]);
     assert.deepEqual(withAlternative.alternatives[0].intervals,[135]);
     assert.deepEqual(withAlternative.alternatives[0].gantries,[51,46]);
+    await page.getByRole('button',{name:/Journey details/}).click();
     await page.getByRole('button',{name:/ERP pricing/}).click();
     await page.locator('.journey-detail-link').filter({hasText:'Motorcycle CTE'}).click();
     await page.getByRole('button',{name:'Manage routes'}).click();
@@ -1286,6 +1301,7 @@ test('automatic ERP comparisons use observed inputs and preserve saved manual of
     assert.equal(savedDraft.checkpoints.join(','),'KPE N');
     assert.equal(savedDraft.timingSource,'manual');
     assert.equal(savedDraft.firstSeconds,null);
+    await page.getByRole('button',{name:/Journey details/}).click();
     await page.getByRole('button',{name:/ERP pricing/}).click();
     assert.match(await page.locator('.journey-summary-card').filter({hasText:'Motorcycle CTE'}).innerText(),/Travel time needed/);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
