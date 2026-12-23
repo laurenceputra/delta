@@ -87,3 +87,6 @@ To reproduce, use the CTE browser test’s local `dist` preview and demo sequenc
 
 
 On startup, choose **Start live drive**, **Try demo**, or **Browse ERP**. Only Live Drive requests device sensors. Delta uses precise location in the foreground and can keep ERP crossing history on the device for 30 days by default. Motion access is optional. If location is denied, Drive shows permission help and a parked retry. Demo and ERP remain available without location access.
+
+
+The header shows the current Drive session from either the dashboard or ERP. Open **Session** to resume the same drive or end it while parked. Ending confirms the result in ERP and includes the number of ERP crossings recorded during the drive when available. Fresh movement also blocks mode changes and explicit update activation. A weak GPS fix does not cancel recent movement evidence.

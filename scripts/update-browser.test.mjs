@@ -98,7 +98,7 @@ test('active session and other Delta window block automatic activation; sole-win
   try {
     const context = await browser.newContext();
     await context.addInitScript(() => {
-      navigator.geolocation.watchPosition = () => 1;
+      navigator.geolocation.watchPosition = ok => {window.geoOk=ok;return 1;};
       navigator.geolocation.clearWatch = () => {};
     });
     const active = await context.newPage();
@@ -145,6 +145,16 @@ test('active session and other Delta window block automatic activation; sole-win
     await unknown.close();
     await active.locator('#settingsButton').click();
     await active.waitForFunction(() => !document.querySelector('#updateNotice').hidden);
+    await active.evaluate(()=>{
+      const send=(accuracy,speed,offset)=>window.geoOk({
+        coords:{latitude:1.32827,longitude:103.66814,accuracy,heading:80,speed},timestamp:Date.now()+offset
+      });
+      send(5,20,-100);send(30,0,0);
+    });
+    await active.locator('#updateButton').click();
+    assert.match(await active.locator('#updateNotice').innerText(),/Wait until parked/);
+    assert.match((await workerState(active)).version,/qa-a/);
+    await active.waitForTimeout(2100);
     await active.locator('#updateButton').click();
     await active.waitForFunction(() => document.querySelector('#appVersion')?.textContent.includes('qa-b'), null, { timeout: 12000 });
     assert.equal((await workerState(active)).gate, true, 'approved reload returns to parked gate');

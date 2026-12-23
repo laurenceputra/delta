@@ -13,7 +13,11 @@
   <div class="app-shell">
     <header class="topbar">
       <div class="brand" aria-label="Delta Singapore driving companion"><span class="brand-mark" aria-hidden="true">◢</span><span>DELTA</span><span class="brand-sub">SINGAPORE DRIVING</span></div>
-      <div class="top-actions"><span id="clock" class="clock">--:--</span></div>
+      <div class="top-actions"><span id="clock" class="clock">--:--</span>
+        <button id="sessionAction" class="session-action" type="button" aria-haspopup="dialog" aria-controls="driveSessionDialog" hidden>
+          <span id="sessionActionStatus">Live</span><strong>Session</strong>
+        </button>
+      </div>
     </header>
 
     <main id="driveView">
@@ -43,6 +47,7 @@
       <div id="demoControls" class="demo-controls" hidden><div class="demo-heading"><span class="mode-badge demo">DEMO · SIMULATED</span><span>Controls in settings</span></div></div>
       </section>
     </main>
+    <div id="sessionEnded" class="session-ended" role="status" hidden></div>
     <section id="erpLookup" class="erp-lookup" aria-label="ERP pricing" hidden></section>
     <footer><span>DELTA / SINGAPORE · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></span><span>Use road signs as the authority. Never interact while driving.</span><span id="networkText">LOCAL SESSION</span></footer>
   </div>

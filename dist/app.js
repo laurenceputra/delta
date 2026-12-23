@@ -59,7 +59,7 @@ function initDashboardView(){
   ui.paceViewButton.addEventListener('click',()=>setDashboardView('pace'));
 }
 function setSignal(message,tone='',support=''){ui.signalText.textContent=message;ui.signalSupport.textContent=support;const alert=mode==='live'&&['warn','caution','danger'].includes(tone);ui.statusIcon.hidden=!alert;ui.statusIcon.className=`status-icon ${tone}`;ui.modeBadge.hidden=alert;ui.signalDot.hidden=alert;ui.signalDot.className=`signal-dot ${tone}`;}
-function setMode(next) { if(mode==='live'&&next!=='live'&&diagnostics?.active)void diagnostics.stop();mode=next; if(next!=='live')smoothDriving?.disable(); ui.drivePanel.hidden=false; ui.liveButton.hidden=next==='live'; ui.demoButton.hidden=next==='demo'; ui.demoControls.hidden=next!=='demo';ui.demoSettings.hidden=next!=='demo'; ui.modeBadge.textContent=next==='demo'?'DEMO · SIMULATED':next==='live'?'LIVE LOCATION':'READY'; ui.modeBadge.classList.toggle('demo',next==='demo'); }
+function setMode(next) { if(mode==='live'&&next!=='live'&&diagnostics?.active)void diagnostics.stop();mode=next; if(next!=='live')smoothDriving?.disable(); ui.drivePanel.hidden=false; ui.liveButton.hidden=next==='live'; ui.demoButton.hidden=next==='demo'; ui.demoControls.hidden=next!=='demo';ui.demoSettings.hidden=next!=='demo'; ui.modeBadge.textContent=next==='demo'?'DEMO · SIMULATED':next==='live'?'LIVE LOCATION':'READY'; ui.modeBadge.classList.toggle('demo',next==='demo'); refreshSessionAction(); }
 let gpsGeneration=0, gpsBlocked=false, gpsFixSeen=false;
 function stopGpsWatch(){
   gpsGeneration++;
@@ -78,6 +78,7 @@ function clearSession() { speedWarningState.reset();
   stopGpsWatch();releaseLiveWake();
   gpsBlocked=gpsFixSeen=false;
   $('gpsRecovery').hidden=true;
+  refreshSessionAction();
   freshMotionAt=null;
   recentErp?.end();
   clearTimeout(displayTimer);
@@ -546,7 +547,7 @@ function onFix(position){ if(mode!=='live'||document.visibilityState!=='visible'
   const state=tracker.update(fix);
   if(!gpsFixSeen && state.acceptedFix && state.gpsStatus==='fresh' &&
       fix.accuracy>0 && fix.accuracy<=20 && Date.now()-fix.timestamp<GPS_PAUSE_MS) {
-    gpsFixSeen=true;void smoothDriving.enable();void requestWake();
+    gpsFixSeen=true;refreshSessionAction();void smoothDriving.enable();void requestWake();
   }recentErp?.observe(tracker,state,fix,Date.now(),ui.erpVehicle.value);if(state?.acceptedFix)lastFixTime=Date.now();recordDiagnostic('state',{fix,match:tracker?.diagnosticSnapshot?.()??null,state:{status:state.status,reason:state.reason,gpsStatus:state.gpsStatus,roadMatchStatus:state.roadMatchStatus,timingStatus:state.timingStatus,road:state.road,visualRoad:state.visualRoad,candidateRoad:state.candidateRoad,routeContext:state.routeContext,entryTime:state.entryTime,approachTime:state.approachTime,expresswayEntryTime:state.expresswayEntryTime,entryTimingAnchorAt:state.entryTimingAnchorAt,entryTimingSource:state.entryTimingSource,latestApproachFixAt:state.latestApproachFixAt,timingBasis:state.timingBasis,deltaSeconds:state.deltaSeconds,recovery:state.recovery,reconstructionStatus:state.reconstructionStatus,incompleteJourney:state.incompleteJourney,visualSpeedKmh:state.visualSpeedKmh,visualLimitKmh:state.visualLimitKmh,visualLimitSource:state.visualLimitSource,previousDelta:state.previousDelta,localEvidenceMs:tracker?.localEvidenceMs??null}});render(state,fix,true);}catch(err){recordDiagnostic('error',{message:String(err)});setSignal('Road data unavailable','warn');console.error(err);} }
 function invalidateLocation(message){recentErp?.gap();const state=tracker?.invalidate(message,true);recordDiagnostic('signal',{message,state:state?{status:state.status,road:state.road,routeContext:state.routeContext,gpsStatus:state.gpsStatus,timingStatus:state.timingStatus,recovery:state.recovery,reconstructionStatus:state.reconstructionStatus}:null});if(state)render(state,null);else resetDashboard();const status=state?statusCopy(state,state.visualRoad||state.road||state.routeContext):null;if(!ui.signalText.closest('.session-strip').classList.contains('pace-road-merged'))setSignal(status?.main||message,'warn',dashboardView==='everyday'?status?.contextText||'No road context':status?.support||'No road context');}
 function blockGps(message, help) {
@@ -556,7 +557,7 @@ function blockGps(message, help) {
   smoothDriving.disable();
   invalidateLocation(message);
   $('gpsRecoveryMessage').textContent=help;
-  $('gpsRecovery').hidden=false;
+  $('gpsRecovery').hidden=false;refreshSessionAction();
   $('retryLiveGps').hidden=!navigator.geolocation;
 }
 function onLocationError(err){
@@ -572,7 +573,7 @@ function beginGpsWatch(){
     return;
   }
   gpsBlocked=gpsFixSeen=false;
-  $('gpsRecovery').hidden=true;
+  $('gpsRecovery').hidden=true;refreshSessionAction();
   setSignal('Requesting precise location…','warn');
   const generation=++gpsGeneration;
   try {
@@ -619,10 +620,14 @@ function launchPendingDrive() {
 }
 function requestDrive(next) {
   if (!parkedConfirmed || startupUpdatePending || updateActivationPending) return;
+  if (mode==='live' && next!=='live' && recentSpeed()>1) {
+    openDriveSession('Wait until parked to change modes.');return;
+  }
   selectDestination('drive');
   if (roadLoadFailed) {setSignal('Road data unavailable · reload to retry','warn');return;}
   if (next===mode || next===pendingDrive) return;
   pendingDrive=next;
+  $('sessionEnded').textContent='';$('sessionEnded').hidden=true;refreshSessionAction();
   if (next==='live' && navigator.geolocation) smoothDriving.preparePermission();
   if (dataReady) launchPendingDrive();
   else setSignal('Loading Singapore road names…');
@@ -636,8 +641,19 @@ function recentSpeed() {
   return Number.isFinite(raw) || !displayPaused && Number.isFinite(current) ?
     Math.max(Number.isFinite(raw)?raw*3.6:0,!displayPaused && Number.isFinite(current)?current:0) : null;
 }
+function refreshSessionAction() {
+  const action=$('sessionAction');
+  const status=pendingDrive ? 'Starting' : mode==='demo' ? 'Demo' : gpsBlocked ? 'GPS blocked' :
+    gpsFixSeen ? 'Live' : 'Waiting for GPS';
+  action.hidden=mode==='ready' && !pendingDrive;
+  $('sessionActionStatus').textContent=status;
+  action.dataset.status=gpsBlocked?'blocked':mode;
+  action.setAttribute('aria-label',status+' session');
+}
 function endParkedDrive() {
   if (mode==='live' && recentSpeed()>1) return false;
+  const endedMode=mode;
+  const count=recentErp?.activeCrossingCount() ?? 0;
   if (ui.driveSessionDialog.open) ui.driveSessionDialog.close();
   pendingDrive=null;
   clearSession();
@@ -645,11 +661,19 @@ function endParkedDrive() {
   resetDashboard();
   setSignal('Drive ended');
   selectDestination('erp');
+  const notice=$('sessionEnded');
+  notice.textContent=(endedMode==='demo'?'Demo ended.':endedMode==='ready'?'Drive start cancelled.':'Drive ended.')+
+    (count?' '+count+' ERP '+(count===1?'crossing':'crossings')+' recorded this drive.':'');
+  notice.hidden=false;
   return true;
 }
-function openDriveSession() {
-  ui.driveSessionMessage.textContent='';
-  ui.driveSessionDialog.showModal();
+function openDriveSession(message='') {
+  closeInfoIfOpen();
+  $('driveSessionTitle').textContent=mode==='demo'?'Demo in progress':pendingDrive?'Drive starting':gpsBlocked?'Drive · GPS blocked':'Drive in progress';
+  ui.driveSessionMessage.textContent=message;
+  ui.resumeDriveButton.textContent=mode==='demo'?'Resume demo':'Resume drive';
+  ui.endDriveButton.textContent=mode==='demo'?'End demo':pendingDrive?'Cancel drive start':'I’m parked — end drive';
+  if(!ui.driveSessionDialog.open) ui.driveSessionDialog.showModal();
   ui.resumeDriveButton.focus();
 }
 async function requestWake(){
@@ -693,6 +717,7 @@ function selectDestination(destination) {
   const pricing=destination==='erp';
   ui.driveView.hidden=pricing;
   ui.erpLookup.hidden=!pricing;
+  $('sessionEnded').hidden=!pricing || !$('sessionEnded').textContent;
   document.body.classList.toggle('view-erp',pricing);
   for (const [button,active] of [[ui.driveDestination,!pricing],[ui.erpDestination,pricing]]) {
     if (active) button.setAttribute('aria-current','page');
@@ -739,7 +764,8 @@ function initDestinations() {
     else if (!ui.driveView.hidden && ui.infoDrawer.hidden) openDriveSession();
     else selectDestination('drive');
   });
-  ui.resumeDriveButton.addEventListener('click',() => ui.driveSessionDialog.close());
+  $('sessionAction').addEventListener('click',()=>openDriveSession());
+  ui.resumeDriveButton.addEventListener('click',() => {ui.driveSessionDialog.close();selectDestination('drive');});
   ui.endDriveButton.addEventListener('click',() => {
     if (!endParkedDrive()) ui.driveSessionMessage.textContent='Wait until parked to end the drive.';
   });
@@ -813,14 +839,19 @@ async function checkForAppUpdate(force=false){
   try{await updateRegistration.update();showWaitingUpdate(updateRegistration);}catch{} // Keep the installed version offline.
 }
 function reloadAfterApprovedUpdate(){
-  if(updateRequested&&!updateReloaded){updateReloaded=true;location.reload();}
-  else if(!updateRequested){
+  if(updateRequested&&!updateReloaded && !(mode==='live' && recentSpeed()>1)){updateReloaded=true;location.reload();}
+  else if(!updateReloaded){
+    updateRequested=false;
     controllerUpdateReady=true;ui.updateNotice.hidden=false;
     ui.updateNotice.querySelector('p').textContent='Update installed. It applies on your next launch, or reload below while parked.';
     ui.updateButton.textContent='I’m parked — reload';
   }
 }
 async function activateAppUpdate(automatic=false){
+  if(!automatic && mode==='live' && recentSpeed()>1) {
+    ui.updateNotice.querySelector('p').textContent='Wait until parked before applying the update.';
+    return;
+  }
   const waiting=updateRegistration?.waiting;
   if(!waiting){if(!automatic&&controllerUpdateReady){updateRequested=true;reloadAfterApprovedUpdate();}return;}
   if(updateActivationPending||automatic&&!canAutoUpdate())return;
@@ -876,5 +907,5 @@ function setupServiceWorker(){
   setInterval(()=>{if(document.visibilityState==='visible')void checkForAppUpdate();},15*60*1000);
 }
 
-async function init(){initEvents();void initDiagnostics();ui.appVersion.textContent=`v${APP_VERSION} · build ${BUILD_ID}`;setupServiceWorker();updateClock();setInterval(updateClock,15000);updateNetwork();try{setSignal('Loading Singapore road names…','warn');const response=await fetch('./data/roads.json');if(!response.ok)throw new Error(`Road data ${response.status}`);roadsData=await response.json();erpLookup.refreshRoads();let localData={roads:[]};try{if('DecompressionStream'in window){const compressed=await fetch('./data/local-roads.json.gz');if(!compressed.ok)throw new Error('Compressed road data unavailable');localData=await new Response(compressed.body.pipeThrough(new DecompressionStream('gzip'))).json();}else{const plain=await fetch('./data/local-roads.json');if(!plain.ok)throw new Error('Local road data unavailable');localData=await plain.json();}}catch(error){const plain=await fetch('./data/local-roads.json');if(!plain.ok)throw new Error('Local road data unavailable');localData=await plain.json();}combinedData={...roadsData,localRoads:localData.roads||[]};tracker=new Tracker(combinedData);const meta=roadsData.metadata||{};ui.coverageText.textContent=`Coverage includes ${new Set(roadList().map(r=>r.ref)).size} expressway references and ${(localData.roads||[]).length.toLocaleString()} additional road and ramp segments. Road names and speed are available beyond expressways; delta activates only on confirmed mainlines. Speed limits and exit locations may be missing or outdated. Missing or implausible speed tags use a clearly marked assumed 50 km/h reference. Pace delta starts only after confirmed mainline tracking.`;ui.sourceText.textContent=`Road data: ${meta.sourceAttribution||'© OpenStreetMap contributors'} · ${meta.license||'ODbL-1.0'}. ${meta.note||'Map data may be incomplete.'}`;dataReady=true;if(pendingDrive)launchPendingDrive();else if(!parkedConfirmed)setSignal('Ready · confirm while parked to continue');}catch(err){roadLoadFailed=true;pendingDrive=null;console.error(err);setSignal('Road data unavailable · reload to retry','warn');}}
+async function init(){initEvents();void initDiagnostics();ui.appVersion.textContent=`v${APP_VERSION} · build ${BUILD_ID}`;setupServiceWorker();updateClock();setInterval(updateClock,15000);updateNetwork();try{setSignal('Loading Singapore road names…','warn');const response=await fetch('./data/roads.json');if(!response.ok)throw new Error(`Road data ${response.status}`);roadsData=await response.json();erpLookup.refreshRoads();let localData={roads:[]};try{if('DecompressionStream'in window){const compressed=await fetch('./data/local-roads.json.gz');if(!compressed.ok)throw new Error('Compressed road data unavailable');localData=await new Response(compressed.body.pipeThrough(new DecompressionStream('gzip'))).json();}else{const plain=await fetch('./data/local-roads.json');if(!plain.ok)throw new Error('Local road data unavailable');localData=await plain.json();}}catch(error){const plain=await fetch('./data/local-roads.json');if(!plain.ok)throw new Error('Local road data unavailable');localData=await plain.json();}combinedData={...roadsData,localRoads:localData.roads||[]};tracker=new Tracker(combinedData);const meta=roadsData.metadata||{};ui.coverageText.textContent=`Coverage includes ${new Set(roadList().map(r=>r.ref)).size} expressway references and ${(localData.roads||[]).length.toLocaleString()} additional road and ramp segments. Road names and speed are available beyond expressways; delta activates only on confirmed mainlines. Speed limits and exit locations may be missing or outdated. Missing or implausible speed tags use a clearly marked assumed 50 km/h reference. Pace delta starts only after confirmed mainline tracking.`;ui.sourceText.textContent=`Road data: ${meta.sourceAttribution||'© OpenStreetMap contributors'} · ${meta.license||'ODbL-1.0'}. ${meta.note||'Map data may be incomplete.'}`;dataReady=true;if(pendingDrive)launchPendingDrive();else if(!parkedConfirmed)setSignal('Ready · confirm while parked to continue');}catch(err){roadLoadFailed=true;pendingDrive=null;refreshSessionAction();console.error(err);setSignal('Road data unavailable · reload to retry','warn');}}
 init();

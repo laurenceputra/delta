@@ -253,6 +253,7 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     start,
     gap,
     end(){gap(false);active=null;},
+    activeCrossingCount:()=>active?.events.length ?? 0,
     observe,
     prune,
     suggestions(journeys,now=Date.now()){prune(now);return recentSuggestions(drives,journeys,dismissed,settings.zones);},
