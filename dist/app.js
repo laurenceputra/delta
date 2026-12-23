@@ -817,13 +817,48 @@ function initDestinations() {
   document.querySelector('.destination-bar').inert=true;
   $('safetyTitle').focus();
 }
-function openInfo(){refreshErpHistorySettings();lastFocus=document.activeElement;ui.drawerBackdrop.hidden=false;ui.infoDrawer.hidden=false;ui.infoDrawer.scrollTop=0;ui.settingsButton.setAttribute('aria-expanded','true');ui.closeInfoButton.focus();}
+function openInfo() {
+  refreshErpHistorySettings();
+  lastFocus=document.activeElement;
+  ui.drawerBackdrop.hidden=false;
+  ui.infoDrawer.hidden=false;
+  ui.infoDrawer.scrollTop=0;
+  ui.settingsButton.setAttribute('aria-expanded','true');
+  document.querySelector('.app-shell').inert=true;
+  document.querySelector('.destination-bar').inert=true;
+  ui.closeInfoButton.focus();
+}
 function closeInfoIfOpen(){if(!ui.infoDrawer.hidden)closeInfo();}
-function closeInfo(){ui.drawerBackdrop.hidden=true;ui.infoDrawer.hidden=true;ui.settingsButton.setAttribute('aria-expanded','false');lastFocus?.focus();}
+function closeInfo() {
+  ui.drawerBackdrop.hidden=true;
+  ui.infoDrawer.hidden=true;
+  ui.settingsButton.setAttribute('aria-expanded','false');
+  document.querySelector('.app-shell').inert=false;
+  document.querySelector('.destination-bar').inert=false;
+  if (lastFocus?.isConnected && lastFocus!==document.body) lastFocus.focus();
+  else ui.settingsButton.focus();
+}
+function handlePageKeyboard(event) {
+  if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
+  if (event.key==='Escape') {
+    if (!ui.infoDrawer.hidden) closeInfo();
+    else if (!ui.erpLookup.hidden && !erpLookup.goBack() && mode!=='ready') selectDestination('drive');
+    return;
+  }
+  const modal=!ui.safetyGate.hidden ? ui.safetyGate : !ui.infoDrawer.hidden ? ui.infoDrawer : null;
+  if (event.key!=='Tab' || !modal) return;
+  const controls=[...modal.querySelectorAll('button,a[href],input,select,textarea,summary,[tabindex]')]
+    .filter(control=>!control.disabled && control.tabIndex>=0 && control.getClientRects().length);
+  if (event.shiftKey && (document.activeElement===controls[0] || !controls.includes(document.activeElement))) {
+    event.preventDefault();controls.at(-1)?.focus();
+  } else if (!event.shiftKey && document.activeElement===controls.at(-1)) {
+    event.preventDefault();controls[0]?.focus();
+  }
+}
 function syncVisibleHeight(){const height=window.visualViewport?.height||window.innerHeight;document.documentElement.style.setProperty('--visible-height',`${Math.round(height)}px`);}
 function initEvents(){initDestinations();smoothDriving=new SmoothDrivingController({ui,getContext:()=>({mode,parked:parkedConfirmed,speedKmh:tracker?.state?.visualSpeedKmh??tracker?.state?.speedKmh,gpsFresh:tracker?.state?.gpsStatus==='fresh', gpsFix:lastRenderedFix?.timestamp && Date.now()-lastRenderedFix.timestamp<2000 ? lastRenderedFix : null}),getDiagnostics:()=>diagnostics});smoothDriving.init();const gateMotion=$('gateMotionToggle');gateMotion.checked=ui.motionBorderToggle.checked;
 gateMotion.addEventListener('change',()=>{ui.motionBorderToggle.checked=gateMotion.checked;
-  ui.motionBorderToggle.dispatchEvent(new Event('change'));});initTheme();initDashboardView();initForecastSettings();syncVisibleHeight();window.visualViewport?.addEventListener('resize',syncVisibleHeight);window.addEventListener('resize',syncVisibleHeight);if(!('wakeLock'in navigator)){ui.wakeButton.disabled=true;ui.wakeButton.textContent='Screen awake unavailable';}ui.liveButton.addEventListener('click',()=>requestDrive('live'));ui.demoButton.addEventListener('click',()=>requestDrive('demo'));ui.demoRoad.addEventListener('change',updateDemoDirections);ui.demoDirection.addEventListener('change',selectDemoRoad);ui.demoSpeed.addEventListener('input',()=>{ui.demoSpeedOutput.value=`${ui.demoSpeed.value} km/h`;});ui.demoPlayButton.addEventListener('click',()=>{demoPaused=!demoPaused;ui.demoPlayButton.textContent=demoPaused?'Resume demo':'Pause demo';setSignal(demoPaused?'DEMO · paused':'DEMO · simulated location',demoPaused?'warn':'good');});ui.wakeButton.addEventListener('click',toggleWake);ui.recordDiagnosticsButton.addEventListener('click',()=>diagnosticAction(async()=>{if(!parkedConfirmed)throw new Error('Confirm you are parked before recording.');if(!diagnostics)throw new Error('Local diagnostics unavailable.');if(diagnostics.active)await diagnostics.stop();else {if(mode!=='live')throw new Error('Start a live drive before recording diagnostics.');await diagnostics.start();recordDiagnosticsStart();}}));ui.exportDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.export(selectedDiagnostic(),ui.issueInput.value.trim())));ui.deleteDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>{if(window.confirm('Delete this local recording?'))return diagnostics.delete(selectedDiagnostic());}));ui.clearDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>{if(window.confirm('Clear all local diagnostics recordings?'))return diagnostics.clear();}));ui.uploadDiagnosticsButton.addEventListener('click',uploadSelected);ui.settingsButton.addEventListener('click',openInfo);ui.closeInfoButton.addEventListener('click',closeInfo);ui.drawerBackdrop.addEventListener('click',closeInfo);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){if(!ui.infoDrawer.hidden)closeInfo();else if(!ui.erpLookup.hidden&&mode!=='ready')selectDestination('drive');}const modal=!ui.safetyGate.hidden?ui.safetyGate:!ui.infoDrawer.hidden?ui.infoDrawer:null;if(e.key==='Tab'&&modal){const focusable=[...modal.querySelectorAll('button,a,input,select,textarea,summary,[tabindex]:not([tabindex="-1"])')].filter(control=>!control.disabled && control.getClientRects().length);if(e.shiftKey&&(document.activeElement===focusable[0]||!focusable.includes(document.activeElement))){e.preventDefault();focusable.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===focusable.at(-1)){e.preventDefault();focusable[0]?.focus();}}});document.addEventListener('visibilitychange',()=>{recordDiagnostic('visibility',{visibilityState:document.visibilityState});if(document.visibilityState==='hidden')diagnostics?.checkpoint();if(document.visibilityState==='visible'&&mode==='live'&&!wakeLock)requestWake();});window.addEventListener('pagehide',()=>{
+  ui.motionBorderToggle.dispatchEvent(new Event('change'));});initTheme();initDashboardView();initForecastSettings();syncVisibleHeight();window.visualViewport?.addEventListener('resize',syncVisibleHeight);window.addEventListener('resize',syncVisibleHeight);if(!('wakeLock'in navigator)){ui.wakeButton.disabled=true;ui.wakeButton.textContent='Screen awake unavailable';}ui.liveButton.addEventListener('click',()=>requestDrive('live'));ui.demoButton.addEventListener('click',()=>requestDrive('demo'));ui.demoRoad.addEventListener('change',updateDemoDirections);ui.demoDirection.addEventListener('change',selectDemoRoad);ui.demoSpeed.addEventListener('input',()=>{ui.demoSpeedOutput.value=`${ui.demoSpeed.value} km/h`;});ui.demoPlayButton.addEventListener('click',()=>{demoPaused=!demoPaused;ui.demoPlayButton.textContent=demoPaused?'Resume demo':'Pause demo';setSignal(demoPaused?'DEMO · paused':'DEMO · simulated location',demoPaused?'warn':'good');});ui.wakeButton.addEventListener('click',toggleWake);ui.recordDiagnosticsButton.addEventListener('click',()=>diagnosticAction(async()=>{if(!parkedConfirmed)throw new Error('Confirm you are parked before recording.');if(!diagnostics)throw new Error('Local diagnostics unavailable.');if(diagnostics.active)await diagnostics.stop();else {if(mode!=='live')throw new Error('Start a live drive before recording diagnostics.');await diagnostics.start();recordDiagnosticsStart();}}));ui.exportDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.export(selectedDiagnostic(),ui.issueInput.value.trim())));ui.deleteDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>{if(window.confirm('Delete this local recording?'))return diagnostics.delete(selectedDiagnostic());}));ui.clearDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>{if(window.confirm('Clear all local diagnostics recordings?'))return diagnostics.clear();}));ui.uploadDiagnosticsButton.addEventListener('click',uploadSelected);ui.settingsButton.addEventListener('click',openInfo);ui.closeInfoButton.addEventListener('click',closeInfo);ui.drawerBackdrop.addEventListener('click',closeInfo);document.addEventListener('keydown',handlePageKeyboard);document.addEventListener('visibilitychange',()=>{recordDiagnostic('visibility',{visibilityState:document.visibilityState});if(document.visibilityState==='hidden')diagnostics?.checkpoint();if(document.visibilityState==='visible'&&mode==='live'&&!wakeLock)requestWake();});window.addEventListener('pagehide',()=>{
   if (ui.driveSessionDialog.open) ui.driveSessionDialog.close();
   pendingDrive=null;
   if(smoothDriving?.enabled)smoothDriving.disable();

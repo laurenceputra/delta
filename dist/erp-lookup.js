@@ -32,9 +32,10 @@ function el(tag, text, className) {
   if (className) node.className = className;
   return node;
 }
-function button(text, action, className) {
+function button(text, action, className, focusKey) {
   const node = el('button',text,className);
   node.type = 'button';
+  if (focusKey) node.dataset.erpFocus=focusKey;
   node.addEventListener('click',action);
   return node;
 }
@@ -89,6 +90,8 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
   let catalogSource, catalog=[];
   let listTab='journeys', journeys=loadJourneys(), draft, draftAnchors, draftFromDrive, editorStep, editorSavedOnly=false, editorQuery='';
   const expanded=new Set();
+  const returnFocus=new Map();
+  let timelineParent='routes';
   let recentExpanded=false, routeJourneyId=null, editingRoute=null, planning=null, detailId=null, historyJourneyId=null, quickReview=false, returnFromEditor=null, activeTimelineId=null, activeDriveId=null;
 
   function entranceOptions() {
@@ -160,14 +163,58 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     return gantries().filter(gantry => (!savedOnly || saved.has(gantry.id)) && terms.every(term =>
       (gantry.location + ' ' + gantry.subtitle).toLowerCase().includes(term)));
   }
-  function open(next, gantry=null) {
+  function focusScreen() {
+    render();
+    root.scrollTop=0;
+    root.querySelector('h1')?.focus({preventScroll:true});
+  }
+
+  function open(next, gantry=null, returning=false) {
+    const opener=document.activeElement;
+    if (!returning && next!==screen && root.contains(opener) && opener.dataset.erpFocus)
+      returnFocus.set(next,opener.dataset.erpFocus);
+    if (next==='timeline' && (screen==='profile' || screen==='routes')) timelineParent=screen;
     if (screen==='places' && next!=='places') savedPlaces.cancel();
     screen=next;
     selected=gantry;
-    render();
-    root.scrollTop=0;
-    root.querySelector('h1')?.focus();
+    focusScreen();
   }
+
+  function topLevelScreen() {
+    return screen==='list' || (screen==='history' && !historyJourneyId);
+  }
+
+  function parentScreen() {
+    if (screen==='editor') return returnFromEditor ?? 'list';
+    if (screen==='planner') return planning.parent ?? 'list';
+    if (screen==='timeline') return timelineParent;
+    if (screen==='drive-detail') return 'history';
+    if (screen==='routes' || screen==='history') return 'profile';
+    return 'list';
+  }
+
+  function editorPreviousStep() {
+    return screen==='editor' && (editorStep>(quickReview?2:1) || quickReview && editorStep===1);
+  }
+
+  function returnToParent() {
+    const key=returnFocus.get(screen);
+    returnFocus.delete(screen);
+    open(parentScreen(),null,true);
+    if (key) [...root.querySelectorAll('[data-erp-focus]')].find(control=>control.dataset.erpFocus===key)?.focus();
+  }
+
+  function goBack() {
+    if (topLevelScreen()) return false;
+    if (editorPreviousStep()) {
+      editorStep=quickReview && editorStep===1 ? 3 : editorStep-1;
+      focusScreen();
+      return true;
+    }
+    returnToParent();
+    return true;
+  }
+
   function drawList() {
     const list=el('div',null,'lookup-list');
     const search=el('input');
@@ -207,7 +254,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
         savedOnly=!savedOnly;toggle.setAttribute('aria-pressed',String(savedOnly));updateResults();
       },'lookup-action');
       toggle.setAttribute('aria-pressed',String(savedOnly));
-      actions.append(toggle,button('Compare saved gantries',()=>open('compare'),'lookup-action'));
+      actions.append(toggle,button('Compare saved gantries',()=>open('compare'),'lookup-action','compare-gantries'));
       const favourites=gantries().filter(gantry=>saved.has(gantry.id) && !gantry.ramp && gantry.chainId &&
         Number.isFinite(gantry.routeMetres));
       for (const entries of Map.groupBy(favourites,gantry=>gantry.chainId).values()) if (entries.length>=2)
@@ -385,7 +432,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const row=el('div',null,'gantry-row');
     const name=el('span');
     name.append(el('strong',gantry.location),el('small',gantry.subtitle));
-    const detail=button(null,()=>open('detail',gantry),'lookup-result');
+    const detail=button(null,()=>open('detail',gantry),'lookup-result','gantry:'+gantry.id);
     detail.append(name);
     if (includeRate) {
       const rates=ratesForDay(gantry,vehicle,selection.date);
@@ -539,8 +586,8 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
   function drawMyJourneys() {
     const home=el('div',null,'journeys-home');
     const actions=el('div',null,'lookup-actions journey-home-actions');
-    actions.append(button('Create journey',()=>startEditor(null,[],null,null,true),'lookup-action'),
-      button('Saved places',()=>open('places'),'lookup-action'));
+    actions.append(button('Create journey',()=>startEditor(null,[],null,null,true),'lookup-action','create-journey'),
+      button('Saved places',()=>open('places'),'lookup-action','saved-places'));
     root.append(actions,home);
     updateResults=()=>{
       home.replaceChildren();
@@ -560,7 +607,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       for (const journey of journeys) {
         const {primary,price,saving,count,seconds}=journeySummary(journey);
         const card=el('article',null,'journey-card journey-summary-card');
-        const detail=button(null,()=>{detailId=journey.id;open('profile');},'journey-detail-link');
+        const detail=button(null,()=>{detailId=journey.id;open('profile');},'journey-detail-link','journey:'+journey.id);
         detail.append(el('strong',journey.name),el('span','›','journey-chevron'));
         const titleRow=el('div',null,'journey-title-row');
         const amountLabel=el('strong',price.text,'journey-price');
@@ -578,7 +625,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
           metrics.append(el('small','Est. '+amount(saving.cents)+' less at '+
             (cheaper.date!==selection.date?dateLabel(cheaper.date)+' · ':'')+briefTime(cheaper.time)+' SGT'));
         }
-        card.append(titleRow,metrics,button('Plan',()=>openPlanner(journey),'lookup-action journey-plan-action'));
+        card.append(titleRow,metrics,button('Plan',()=>openPlanner(journey),'lookup-action journey-plan-action','plan:'+journey.id));
         home.append(card);
       }
       if (journeys.length && suggestions.length) drawRecent(home,suggestions);
@@ -602,10 +649,10 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const {primary,price,count,seconds}=journeySummary(journey);
     const lead=el('section',null,'journey-profile-lead');
     const buttons=el('div',null,'lookup-actions');
-    buttons.append(button('Plan',()=>openPlanner(journey),'lookup-action journey-plan-action'),
-      button('Edit',()=>startEditor(journey),'lookup-action'),
-      button('Manage routes',()=>{routeJourneyId=journey.id;open('routes');},'lookup-action'),
-      button('Journey history',()=>{historyJourneyId=journey.id;open('history');},'lookup-action'));
+    buttons.append(button('Plan',()=>openPlanner(journey),'lookup-action journey-plan-action','plan:'+journey.id),
+      button('Edit',()=>startEditor(journey),'lookup-action','edit-journey'),
+      button('Manage routes',()=>{routeJourneyId=journey.id;open('routes');},'lookup-action','manage-routes'),
+      button('Journey history',()=>{historyJourneyId=journey.id;open('history');},'lookup-action','journey-history'));
     lead.append(el('strong',price.text),el('small',baseTimeLabel(primary.mode)+' · '+briefTime(journey.time)+' SGT · '+dateLabel(selection.date)));
     if (price.total!=null) lead.append(el('small',price.source,'journey-price-source'));
     lead.append(el('p',Number.isFinite(seconds) ?
@@ -655,7 +702,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     for(const route of journeyRoutes(journey)) {
       root.append(button('View '+route.routeName+' timeline',()=>{
         routeJourneyId=journey.id;activeTimelineId=route.routeId;open('timeline');
-      },'lookup-action'));
+      },'lookup-action','timeline:'+route.routeId));
     }
     root.append(button('Add alternative route',()=>{routeJourneyId=journey.id;addAlternativeRoute(journey);},'lookup-action'));
     const more=el('details',null,'journey-overflow');
@@ -793,7 +840,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       root.append(controls,el('h3','Repeat days'),repeat,message,button('Continue',()=>{
         if (editingRoute) draft.routeName=name.value.trim(); else draft.name=name.value.trim();
         if (!(editingRoute ? draft.routeName : draft.name)) { message.textContent='Enter a journey name.';name.focus();return; }
-        editorStep=2;render();root.scrollTop=0;
+        editorStep=quickReview && draft.gantries.length?3:2;focusScreen();
       },'primary-button journey-primary'));
       if (draft.id && !editingRoute) root.append(button('Delete journey',()=>{
         if (!window.confirm('Delete this saved journey?')) return;
@@ -813,7 +860,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       const choices=el('div',null,'lookup-list');
       const message=el('p');
       message.setAttribute('role','status');
-      const next=button('Continue',()=>{editorStep=3;render();root.scrollTop=0;},'primary-button journey-primary');
+      const next=button('Continue',()=>{editorStep=3;focusScreen();},'primary-button journey-primary');
       const refill=()=>{
         const selectedGantries=draft.gantries.map(findJourneyGantry);
         const route=routeJourney(selectedGantries);
@@ -873,8 +920,8 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       if (!draft.name) draft.name=draft.gantries.map(id=>findJourneyGantry(id).location).join(' → ').slice(0,64);
       const title=input('text',draft.name,value=>{draft.name=value.trim();});title.maxLength=64;
       root.append(field('Journey name',title),
-        button('Edit journey settings',()=>{editorStep=1;render();root.scrollTop=0;},'lookup-action'),
-        button('Cancel',()=>open(returnFromEditor),'lookup-action'));
+        button('Edit journey settings',()=>{editorStep=1;focusScreen();},'lookup-action'),
+        button('Cancel',returnToParent,'lookup-action'));
     }
     const message=el('p');
     message.setAttribute('role','status');
@@ -1128,7 +1175,11 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
         const th=el('th');th.scope='col';
         if(plans.length===1) th.textContent='Estimated ERP';
         else {
-          const select=button(plan.route.routeName,()=>{planning.routeId=plan.route.routeId;showResults();},'lookup-action');
+          const select=button(plan.route.routeName,()=>{
+            planning.routeId=plan.route.routeId;
+            showResults();
+            results.querySelector('th button[aria-pressed="true"]')?.focus({preventScroll:true});
+          },'lookup-action');
           select.setAttribute('aria-pressed',String(plan===active));
           th.append(select);
         }
@@ -1277,8 +1328,8 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       const count=recentErp.history().filter(drive=>resolveJourneyRoute(journeys,drive).route?.routeId===route.routeId).length;
       card.append(el('strong',route.routeName),el('small',count+' matched '+(count===1?'drive':'drives')),
         el('small',route.gantries.map(id=>findJourneyGantry(id).location).join(' → ')),
-        button('View '+route.routeName+' timeline',()=>{activeTimelineId=route.routeId;open('timeline');},'lookup-action'),
-        button('Plan',()=>openPlanner(journey,route),'lookup-action journey-plan-action'));
+        button('View '+route.routeName+' timeline',()=>{activeTimelineId=route.routeId;open('timeline');},'lookup-action','timeline:'+route.routeId),
+        button('Plan',()=>openPlanner(journey,route),'lookup-action journey-plan-action','plan:'+route.routeId));
       root.append(card);
     }
   }
@@ -1318,7 +1369,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const quote=quoteJourney(ERP_SNAPSHOT,gantries(),route,start,timing.offsets);
     const routeName=el('p',route.routeName+' · '+dateLabel(selection.date)+' SGT');
     root.append(routeName,el('p',timingSourceLabel(route,timing)),
-      button('Plan',()=>openPlanner(journey,route),'lookup-action journey-plan-action'));
+      button('Plan',()=>openPlanner(journey,route),'lookup-action journey-plan-action','plan:'+route.routeId));
     if (recentErp.enabled() && !journey.learningDisabled && needsTravelTime(route)) root.append(drawLearning(route,evidence));
     const timeline=el('ol',null,'route-timeline');
     const step=(title,details,edit)=>{
@@ -1445,9 +1496,9 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
           (data.durationSeconds==null?'':' · '+compactDuration(data.durationSeconds)+
             (data.observedDeparture?' from departure to last ERP':' between first and last ERP'))),button('View drive',()=>{
           activeDriveId=drive.id;open('drive-detail');
-        },'lookup-action'));
+        },'lookup-action','drive:'+drive.id));
       if (!drive.excluded && !learning.result.route)
-        card.append(button('Create journey from drive',()=>startFromDrive(drive),'lookup-action'));
+        card.append(button('Create journey from drive',()=>startFromDrive(drive),'lookup-action','create:'+drive.id));
       root.append(card);
     }
   }
@@ -1487,7 +1538,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     }
     root.append(timeline);
     if (!drive.excluded && !learning.result.route)
-      root.append(button('Create journey from drive',()=>startFromDrive(drive),'lookup-action'));
+      root.append(button('Create journey from drive',()=>startFromDrive(drive),'lookup-action','create:'+drive.id));
     const actions=el('div',null,'lookup-actions drive-detail-actions');
     actions.append(button('Correct route assignment',()=>{
       const selected=drive.excluded?'exclude':drive.routeAssignment ?
@@ -1578,16 +1629,13 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       screen==='editor'?(quickReview ? ['','Journey settings','Choose gantries','Review journey'][editorStep] : draft.name || 'Create journey'):'ERP pricing';
     const heading=el('h1',title);
     heading.tabIndex=-1;
-    const topLevel=screen==='list' || screen==='history' && !historyJourneyId;
-    const parent=screen==='timeline'?'routes':screen==='drive-detail'?'history':screen==='planner'?planning.parent:null;
+    const topLevel=topLevelScreen();
+    const parent=parentScreen();
     const backLabel=parent==='routes'?'‹  Journey routes':parent==='history'?'‹  Drive history':
-      parent==='timeline'?'‹  Route timeline':parent==='profile'?'‹  Journey details':'‹  ERP pricing';
-    if (!topLevel) root.append(button(screen==='editor' && editorStep>(quickReview?2:1)?'‹  Previous step':backLabel,()=>{
-      if (screen==='editor' && editorStep>(quickReview?2:1)) {editorStep--;render();root.scrollTop=0;}
-      else if (screen==='editor' && editingRoute) open(returnFromEditor==='timeline'?'timeline':'routes');
-      else open(parent ?? 'list');
-    },'lookup-back'));
+      parent==='timeline'?'‹  Route timeline':parent==='profile'?'‹  Journey details':
+      parent==='drive-detail'?'‹  Drive details':'‹  ERP pricing';
     root.append(heading);
+    if (!topLevel) root.append(button(editorPreviousStep()?'‹  Previous step':backLabel,goBack,'lookup-back'));
     if (topLevel) {
       const tabs=el('div',null,'journey-tabs');
       for (const [id,name] of [['journeys','Journeys'],['gantries','Gantries'],['history','History']]) {
@@ -1622,6 +1670,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
   },1000);
   return {
     journeyProfiles:()=>journeys,
+    goBack,
     showSavedPlaces() { open('places'); },
     afterErasingPlaces() {
       savedPlaces.eraseTransient();

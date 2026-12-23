@@ -1705,7 +1705,7 @@ test('route timeline edits one interval and drive detail orders observed and est
     await page.getByLabel('Manual interval (seconds)').fill('180');
     await page.getByRole('button',{name:'Save checkpoint'}).click();
     assert.match(await timeline.innerText(),/3 min from previous gantry/);
-    await page.getByRole('button',{name:/Journey routes/}).click();
+    await page.getByRole('button',{name:/Journey details/}).click();
     await page.getByRole('button',{name:/ERP pricing/}).click();
     await page.getByRole('button',{name:'History',exact:true}).click();
     await page.getByRole('button',{name:'View drive'}).click();
@@ -1821,5 +1821,84 @@ test('startup offers three focused paths and denied GPS releases the watch witho
     assert.equal((await calls()).watch,0);
     await page.locator('#erpDestination').click();
     assert.equal(await page.locator('#erpLookup').isVisible(),true);
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('keyboard back restores ERP actions and Settings keeps focus within its controls', async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:412,height:915},serviceWorkers:'block'});
+    const name='ClementiAvenueToOrchardRoadViaTheLongWayAround';
+    await page.addInitScript(name=>localStorage.setItem('delta-erp-journeys',JSON.stringify([{
+      id:'keyboard',name,vehicle:'car',mode:'departure',time:'17:35',gantries:[51,46],days:[],firstSeconds:60,intervals:[60],
+    }])),name);
+    await page.goto(url);
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    const enter=async control=>{await control.focus();await page.keyboard.press('Enter');};
+    const focused=control=>control.evaluate(node=>node===document.activeElement);
+    await enter(page.locator('#parkedErpButton'));
+    const card=page.locator('.journey-detail-link');
+    await enter(card);
+    assert.equal(await focused(page.getByRole('heading',{name,exact:true})),true);
+    await page.keyboard.press('Tab');
+    assert.equal(await focused(page.locator('.lookup-back')),true);
+    const plan=page.getByRole('button',{name:'Plan',exact:true});
+    await enter(plan);
+    assert.equal(await focused(page.getByRole('heading',{name:'ERP planner',exact:true})),true);
+    const summaries=page.locator('.planner-options > summary');
+    for (const control of await summaries.all()) {
+      const box=await control.boundingBox();
+      if (box) assert.ok(box.height>=44);
+    }
+    await page.keyboard.press('Escape');
+    assert.equal(await focused(plan),true);
+    const timeline=page.getByRole('button',{name:'View Primary route timeline'});
+    await enter(timeline);
+    assert.equal(await focused(page.getByRole('heading',{name:'Route timeline',exact:true})),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await focused(timeline),true);
+    const manageRoutes=page.getByRole('button',{name:'Manage routes',exact:true});
+    await enter(manageRoutes);
+    await enter(timeline);
+    await plan.focus();
+    await page.keyboard.press('Escape');
+    assert.equal(await focused(timeline),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await focused(manageRoutes),true);
+    await enter(page.getByRole('button',{name:'Journey history',exact:true}));
+    await page.keyboard.press('Escape');
+    assert.equal(await focused(page.getByRole('button',{name:'Journey history',exact:true})),true);
+    await enter(page.getByRole('button',{name:'Edit',exact:true}));
+    await enter(page.getByRole('button',{name:'Continue',exact:true}));
+    await enter(page.getByRole('button',{name:'Continue',exact:true}));
+    const timing=page.getByLabel('Comparison timing');
+    assert.equal(await timing.inputValue(),'legacy');
+    assert.ok(await timing.evaluate(node=>node.clientWidth>=300));
+    await page.setViewportSize({width:280,height:550});
+    assert.equal(await page.locator('#erpLookup').evaluate(node=>node.scrollWidth<=node.clientWidth),true);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    assert.equal(await focused(page.getByRole('button',{name:'Edit',exact:true})),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await focused(card),true);
+
+    const settings=page.locator('#settingsButton');
+    await enter(settings);
+    const close=page.locator('#closeInfoButton');
+    assert.equal(await focused(close),true);
+    assert.equal(await page.locator('#erpLookup').evaluate(node=>node.closest('.app-shell').inert),true);
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await focused(page.locator('#aboutSettings > summary')),true);
+    await page.keyboard.press('Tab');
+    assert.equal(await focused(close),true);
+    const paceHelp=page.getByText('How to read Pace',{exact:true});
+    assert.ok((await paceHelp.boundingBox()).height>=44);
+    await enter(paceHelp);
+    assert.equal(await paceHelp.evaluate(node=>node.parentElement.open),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await focused(settings),true);
+    assert.equal(await page.locator('#erpLookup').evaluate(node=>node.closest('.app-shell').inert),false);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });

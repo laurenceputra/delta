@@ -249,3 +249,70 @@ test('live speed colors override positive pace and stale readings become neutral
     }
   } finally { await browser.close(); await new Promise(resolve => http.close(resolve)); }
 });
+
+test('landscape Pace keeps live CTE instruments readable and exits reachable with ERP visible', async () => {
+  const {http,url}=await server();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    for (const [width,height] of [[568,320],[844,390]]) {
+      const page=await browser.newPage({viewport:{width,height}});
+      const at=Date.parse('2026-12-17T08:00:00+08:00');
+      await page.clock.install({time:at-60_000});
+      await page.addInitScript(()=>{
+        navigator.geolocation.watchPosition=ok=>{window.geoOk=ok;return 1;};
+        navigator.geolocation.clearWatch=()=>{};
+      });
+      await page.goto(url);
+      await page.waitForFunction(()=>document.querySelector('#signalText').textContent.includes('Ready'));
+      await page.locator('#parkedButton').click();
+      await page.locator('#paceViewButton').click();
+      await page.waitForFunction(()=>window.geoOk);
+      await page.clock.pauseAt(at);
+      await page.evaluate(async()=>{
+        const {sampleAt}=await import('./engine.js');
+        const {roads}=await (await fetch('./data/roads.json')).json();
+        const road=roads.find(item=>item.id==='osm-way-583979026');
+        for (const [index,along] of [60,82,104,126].entries()) {
+          window.geoOk({coords:{...sampleAt(road,along),accuracy:5,speed:80/3.6},timestamp:Date.now()+(index-3)*1000});
+        }
+        await document.fonts.ready;
+      });
+      assert.match(await page.locator('#erpStrip').innerText(),/\$[23]/);
+      const session=await page.locator('#sessionAction').boundingBox();
+      assert.ok(session.y>=0 && session.height>=44,JSON.stringify(session));
+      const top=await geometry(page);
+      assert.equal(top.rows,3);
+      assert.ok(top.speedInk.bottom<=top.track.y+2,JSON.stringify(top));
+      assert.ok(top.speedUnitInk.bottom<=top.track.y+2,JSON.stringify(top));
+      assert.ok(top.speedInk.bottom<=top.navigation.y,JSON.stringify(top));
+      assert.ok(top.limit.bottom<=top.navigation.y,JSON.stringify(top));
+      assert.ok(await page.evaluate(()=>{
+        const end=selector=>{
+          const range=document.createRange();
+          range.selectNodeContents(document.querySelector(selector));
+          return range.getBoundingClientRect().right;
+        };
+        const start=selector=>document.querySelector(selector).getBoundingClientRect().left;
+        const bounds=selector=>document.querySelector(selector).getBoundingClientRect();
+        return end('#limitHeading')<=start('#limitValue') && end('#exitsTitle')<=start('.pace-exit-columns span') &&
+          bounds('#deltaLabel').bottom<=bounds('#deltaValue').top;
+      }));
+      if (process.env.DELTA_LAYOUT_SCREENSHOTS)
+        await page.screenshot({path:`/tmp/delta-layout-cte-${width}x${height}-pace.png`});
+      await page.locator('#everydayViewButton').click();
+      const everyday=await geometry(page);
+      assert.ok(everyday.speedInk.bottom<=everyday.track.y+2,JSON.stringify(everyday));
+      assert.ok(everyday.limit.bottom<=everyday.navigation.y,JSON.stringify(everyday));
+      assert.ok(everyday.warning.bottom<=everyday.navigation.y,JSON.stringify(everyday));
+      if (process.env.DELTA_LAYOUT_SCREENSHOTS)
+        await page.screenshot({path:`/tmp/delta-layout-cte-${width}x${height}-everyday.png`});
+      await page.locator('#driveView').evaluate(node=>{node.scrollTop=node.scrollHeight;});
+      const bottom=await geometry(page);
+      assert.ok(bottom.lastExit<bottom.navigation.y,JSON.stringify(bottom));
+      assert.ok(bottom.scroll<=height,JSON.stringify(bottom));
+      if (process.env.DELTA_LAYOUT_SCREENSHOTS)
+        await page.screenshot({path:`/tmp/delta-layout-cte-${width}x${height}.png`});
+      await page.close();
+    }
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
