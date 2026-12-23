@@ -7,7 +7,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const version = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).version;
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('package.json version must be semver');
 const template = readFileSync(resolve(root, 'scripts/sw.template.js'), 'utf8');
-const runtimeAssets = ['dist/index.html', 'dist/styles.css', 'dist/app.js', 'dist/engine.js', 'dist/data/roads.json', 'dist/data/local-roads.json.gz', 'dist/data/local-roads.json', 'dist/manifest.webmanifest', 'dist/icons/icon-192.png', 'dist/icons/icon-512.png'];
+const runtimeAssets = ['dist/index.html', 'dist/styles.css', 'dist/app.js', 'dist/parked-end.js', 'dist/engine.js', 'dist/data/roads.json', 'dist/data/local-roads.json.gz', 'dist/data/local-roads.json', 'dist/manifest.webmanifest', 'dist/icons/icon-192.png', 'dist/icons/icon-512.png'];
 runtimeAssets.push('dist/motion.js', 'dist/motion-controller.js', 'dist/readings.js', 'dist/erp.js', 'dist/erp-lookup.js', 'dist/erp-journeys.js', 'dist/erp-recent.js', 'dist/erp-origins.js', 'dist/erp-places.js', 'dist/erp-routes.js', 'dist/erp-timeline.js', 'dist/erp-history-forecast.js', 'dist/erp-planner.js', 'dist/erp-snapshot.js', 'dist/diagnostics.js', 'dist/upload.js', 'dist/diagnostics-format.js', 'server/diagnostics.js', 'worker/index.js');
 const roadDataVersion = createHash('sha256').update(readFileSync(resolve(root, 'dist/data/roads.json')))
   .update(readFileSync(resolve(root, 'dist/data/local-roads.json'))).digest('hex');

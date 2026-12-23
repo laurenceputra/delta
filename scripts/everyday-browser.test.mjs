@@ -1918,3 +1918,103 @@ test('keyboard back restores ERP actions and Settings keeps focus within its con
     assert.equal(await page.locator('#erpLookup').evaluate(node=>node.closest('.app-shell').inert),false);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
+
+test('parked detection follows a live drive into ERP, checks fresh fixes and cleans up once', {timeout:60_000}, async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+    const at=Date.parse('2026-12-17T07:50:26+08:00');
+    await page.clock.install({time:at-60_000});
+    await page.addInitScript(()=>{
+      window.watchCount=window.clearCount=0;
+      navigator.geolocation.watchPosition=(ok,error)=>{window.parkedFix=ok;window.parkedError=error;return ++window.watchCount;};
+      navigator.geolocation.clearWatch=()=>window.clearCount++;
+    });
+    await page.goto(url);
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedButton').click();
+    await page.clock.pauseAt(at);
+    await page.evaluate(async()=>{
+      const {sampleAt}=await import('./engine.js');
+      const {roads}=await (await fetch('./data/roads.json')).json();
+      const {roads:local}=await (await fetch('./data/local-roads.json')).json();
+      const cte=['osm-way-652551699','osm-way-482108838','osm-way-482108839'].map(id=>roads.find(road=>road.id===id));
+      const localRoad=local.find(road=>road.id==='osm-way-25992222');
+      window.parkingSample=(index,distance,speed=0,accuracy=5)=>{
+        const point=sampleAt(index===-1?localRoad:cte[index],distance);
+        window.parkedFix({coords:{...point,speed,accuracy},timestamp:Date.now()});
+      };
+      window.startParkingSamples=()=>{window.parkingTimer=setInterval(()=>window.parkingSample(-1,10),3000);};
+      window.stopParkingSamples=()=>clearInterval(window.parkingTimer);
+    });
+    const banner=page.locator('#parkedEndNotice');
+    const sample=async(index,distance,speed,advance=1000)=>{
+      await page.clock.runFor(advance);
+      await page.evaluate(args=>window.parkingSample(...args),[index,distance,speed]);
+    };
+    for (const [index,distance] of [[0,161],[0,181],[0,201],[0,221],[0,241],[1,17],[2,5]])
+      await sample(index,distance,20);
+    const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-recent')));
+    assert.equal(stored[0].events.length,1);
+    await page.evaluate(()=>window.startParkingSamples());
+    await page.clock.runFor(15*60_000+42_000);
+    assert.match(await banner.innerText(),/Looks like you’ve parked/);
+
+    // Settings can cover the banner. A full warning must follow dismissal.
+    await page.locator('#settingsButton').click();
+    await page.clock.runFor(65_000);
+    assert.equal(await banner.isVisible(),false);
+    assert.equal(await page.evaluate(()=>window.clearCount),0);
+    await page.locator('#closeInfoButton').click();
+    await page.clock.runFor(3000);
+    assert.match(await banner.innerText(),/Drive ends in (?:5[89]|60) s/);
+
+    // A weak fix just before expiry removes the banner, without ending the drive.
+    await page.clock.runFor(55_000);
+    await page.evaluate(()=>{
+      window.stopParkingSamples();
+      window.parkedError({code:2,message:'GPS gap'});
+    });
+    await page.clock.runFor(60_000);
+    assert.equal(await banner.isVisible(),false);
+    assert.equal(await page.evaluate(()=>window.clearCount),0);
+
+    await page.locator('#erpDestination').click();
+    await page.evaluate(()=>window.startParkingSamples());
+    await page.clock.runFor(15*60_000+12_000);
+    assert.match(await banner.innerText(),/Looks like you’ve parked/);
+    await page.clock.runFor(65_000);
+    const summary=page.locator('#sessionEnded');
+    assert.match(await summary.innerText(),/Drive ended automatically.*1 ERP crossing recorded this drive/);
+    assert.match(await summary.innerText(),/Estimated driving time [0-5]?\d s/);
+    assert.match(await summary.innerText(),/Estimated ERP \$\d+\.\d\d/);
+    assert.equal(await page.evaluate(()=>window.clearCount),1);
+    await page.evaluate(()=>window.stopParkingSamples());
+    await summary.getByRole('button',{name:'View drive'}).click();
+    assert.match(await page.locator('#erpLookup').innerText(),/GPS-bracketed/);
+    await summary.getByRole('button',{name:'Start new drive'}).click();
+    assert.equal(await page.evaluate(()=>window.watchCount),2);
+    assert.equal(await banner.isVisible(),false);
+
+    // Returning after a long background period only offers manual confirmation.
+    for (const distance of [10,25,40]) await sample(-1,distance,10,3000);
+    await page.evaluate(()=>{
+      let background=true;
+      Object.defineProperty(document,'hidden',{configurable:true,get:()=>background});
+      Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>background?'hidden':'visible'});
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.returnToDelta=()=>{background=false;document.dispatchEvent(new Event('visibilitychange'));};
+    });
+    await page.clock.fastForward(31*60_000);
+    assert.equal(await page.evaluate(()=>window.clearCount),1);
+    await page.evaluate(()=>{window.returnToDelta();window.startParkingSamples();});
+    await page.clock.runFor(12_000);
+    assert.match(await banner.innerText(),/Still driving\?/);
+    await page.clock.runFor(65_500);
+    assert.equal(await page.evaluate(()=>window.clearCount),1);
+    await banner.getByRole('button',{name:'I’m parked — end drive'}).click();
+    assert.match(await summary.innerText(),/Drive ended\..*Estimated driving time [0-5]?\d s/);
+    assert.equal(await page.evaluate(()=>window.clearCount),2);
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});

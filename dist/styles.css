@@ -1060,3 +1060,15 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{text-deco
   :root[data-dashboard-view="everyday"] body:has(.drive-panel:not([hidden])) .drive-topline{height:20px}
   :root[data-dashboard-view="everyday"] body:has(.drive-panel:not([hidden])) .speed-readout #speedValue{font-size:42px}
 }
+
+.parked-end{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.parked-end p{margin:3px 0}
+.session-ended-actions{display:flex;flex-wrap:wrap;gap:6px}
+.session-ended-actions .lookup-action{margin-top:4px}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body:has(.parked-end:not([hidden])) #driveView{overflow-y:auto}
+
+@media(max-width:360px) and (orientation:portrait){
+  :root[data-dashboard-view="pace"] .speed-card #speedStatus{white-space:nowrap}
+  body:has(.parked-end:not([hidden])) .exits-card:has(.empty-exits){display:none}
+}

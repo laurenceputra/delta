@@ -1677,6 +1677,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       if (screen==='places') savedPlaces.draw();
       if (screen==='editor') render();
     },
+    showDrive(id) { activeDriveId=id;historyJourneyId=null;open('drive-detail'); },
     showJourneys() { listTab='journeys';open('list'); },
     refreshRecent(){
       if (!recentErp.settings().origins) {
