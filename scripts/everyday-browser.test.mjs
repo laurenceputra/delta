@@ -1229,7 +1229,7 @@ test('automatic ERP comparisons use observed inputs and preserve saved manual of
         timingSource:'observed',gantries:[51,46],days:[],firstSeconds:null,intervals:[null],
       }]));
       localStorage.setItem('delta-erp-recent',JSON.stringify([40,45,50].map((duration,index)=>{
-        const time=at-index*86400_000;
+        const time=at-60_000-index*86400_000;
         const events=[{id:51,time},{id:46,time:time+duration*1000}];
         return [{id:'drive-'+index,vehicle:'car',events},{id:'motorcycle-'+index,vehicle:'motorcycle',
           departureSource:'observed',startedAt:time-60_000,routeEvidence:{checkpoints:['CTE N']},events}];
@@ -1239,7 +1239,7 @@ test('automatic ERP comparisons use observed inputs and preserve saved manual of
     await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
     await page.locator('#parkedErpButton').click();
     const journey=page.locator('.journey-card').filter({hasText:'Evening CTE'});
-    assert.match(await journey.innerText(),/3 drives/);
+    assert.match(await journey.innerText(),/3 route matches/);
     await journey.locator('.journey-detail-link').click();
     await page.getByRole('button',{name:'Edit',exact:true}).click();
     await page.getByRole('button',{name:'Continue',exact:true}).click();
@@ -1401,7 +1401,7 @@ test('ERP planner compares correlated route history and manual schedules on a na
     await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
     await page.locator('#parkedErpButton').click();
     const card=page.locator('.journey-summary-card');
-    assert.match(await card.locator('.journey-destination').innerText(),/arrival at Office · 18:06 SGT · 15 min from departure · 3 drives/);
+    assert.match(await card.locator('.journey-destination').innerText(),/arrival at Office · 18:06 SGT · 15 min/);
     const homePrice=await card.locator('.journey-price').innerText();
     const homeSource=await card.locator('.journey-price-source').innerText();
     await page.getByRole('button',{name:'Plan',exact:true}).click();
@@ -1441,6 +1441,7 @@ test('ERP planner compares correlated route history and manual schedules on a na
     assert.equal(afterEdit.name,'CTE commute updated');
     assert.equal(afterEdit.timingSource,undefined);
     assert.equal(await page.locator('.journey-profile-lead > strong').innerText(),homePrice);
+    await page.locator('.journey-profile-settings summary').click();
     await page.getByLabel('Comparison timing').selectOption('manual');
     const savedPrice=await page.locator('.journey-profile-lead > strong').innerText();
     await page.getByRole('button',{name:'Plan',exact:true}).click();
@@ -1666,6 +1667,7 @@ test('compact journey home supports recurring review, detail changes and protect
     await page.getByRole('button',{name:'Save journey',exact:true}).click();
     assert.equal(await page.getByRole('heading',{name:/ClementiAvenueToOrchardRoadViaTheLongWayAround/}).isVisible(),true);
     assert.equal(await page.locator('#erpLookup').evaluate(node=>node.scrollWidth<=node.clientWidth),true);
+    await page.locator('.journey-profile-settings summary').click();
     await page.getByLabel('Starting place').selectOption('work');
     const [saved]=await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-journeys')));
     assert.equal(saved.originZone,'work');
@@ -1673,6 +1675,7 @@ test('compact journey home supports recurring review, detail changes and protect
     await page.getByLabel('Starting place').selectOption('home');
     await page.getByText('More journey actions').click();
     await page.getByRole('button',{name:'Duplicate journey',exact:true}).click();
+    await page.locator('.journey-profile-settings summary').click();
     await page.getByLabel('Comparison timing').selectOption('observed');
     assert.match(await page.locator('#erpLookup').innerText(),/Use a distinct route before enabling automatic timing/);
     await page.getByLabel('Starting place').selectOption('work');
@@ -1682,8 +1685,21 @@ test('compact journey home supports recurring review, detail changes and protect
     assert.equal(copy.learningDisabled,true);
     assert.equal(copy.timingSource,'manual');
     await page.getByText('More journey actions').click();
+    await page.evaluate(()=>{
+      const store=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(key,value) {
+        if (key==='delta-erp-journeys' && window.blockJourneySave) throw new Error('Storage blocked');
+        return store.call(this,key,value);
+      };
+      window.blockJourneySave=true;
+    });
+    await page.getByRole('button',{name:'Rename journey',exact:true}).click();
+    assert.match(await page.locator('.journey-overflow [role=status]').innerText(),/could not save/);
     await page.getByRole('button',{name:'Reset learned timings',exact:true}).click();
-    await page.getByText('More journey actions').click();
+    assert.match(await page.locator('.journey-overflow [role=status]').innerText(),/could not save/);
+    await page.evaluate(()=>{window.blockJourneySave=false;});
+    await page.getByRole('button',{name:'Reset learned timings',exact:true}).click();
+    assert.equal(await page.locator('.journey-overflow').evaluate(node=>node.open),true);
     await page.getByRole('button',{name:'Delete journey',exact:true}).click();
     assert.equal(await page.locator('.journey-summary-card').count(),1);
     assert.equal(await page.locator('#erpLookup').evaluate(node=>node.scrollWidth<=node.clientWidth),true);
@@ -2223,6 +2239,7 @@ test('saved weekday journey keeps its next SGT date after browsing Sunday gantry
     });
     await page.goto(url);
     await page.locator('#parkedErpButton').click();
+    assert.equal(await page.locator('.journey-summary-card[data-upcoming]').count(),1);
     await page.getByRole('button',{name:'Weekday CTE'}).click();
     assert.match(await page.locator('.journey-profile-lead').innerText(),/Fri 18 Dec, 2026/);
     await page.clock.fastForward(3*60_000);
@@ -2234,6 +2251,7 @@ test('saved weekday journey keeps its next SGT date after browsing Sunday gantry
     await page.locator('#erpLookup input[type=date]').fill('2026-12-20');
     await page.getByRole('button',{name:'Journeys',exact:true}).click();
     const card=page.locator('.journey-summary-card');
+    assert.equal(await page.locator('.journey-summary-card[data-upcoming]').count(),0);
     assert.match(await card.innerText(),/Next first crossing · Mon 21 Dec, 2026/);
     assert.equal(await card.locator('.journey-price').innerText(),'$3.50');
     await card.getByRole('button',{name:'Plan',exact:true}).click();

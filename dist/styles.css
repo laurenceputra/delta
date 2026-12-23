@@ -11,7 +11,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}foote
 }
 
 .wake-button{border:1px solid #46534a;background:#1d2520;color:#eef2ea;border-radius:4px;padding:8px 10px;font-size:11px}.wake-button[aria-pressed=true]{border-color:#d5fa5a;color:#d5fa5a}.wake-button:disabled{opacity:.5}@media(max-width:600px){.wake-button{max-width:85px;padding:6px;font-size:10px}}
-:root[data-theme="light"]{color-scheme:light;color:#17231a;background:#e8efe5}:root[data-theme="light"] body{background:radial-gradient(circle at 70% -15%,#d6e8d2 0,transparent 38%),#e8efe5;color:#17231a}:root[data-theme="light"] .topbar,:root[data-theme="light"] footer{border-color:#b8c9b7}:root[data-theme="light"] .exits-card,:root[data-theme="light"] .drive-details,:root[data-theme="light"] .demo-controls{background:#f8fbf6;border-color:#b9cbb7}:root[data-theme="light"] .info-drawer{background:#f8fbf6}:root[data-theme="light"] .icon-button,:root[data-theme="light"] :root[data-theme="light"] .wake-button,:root[data-theme="light"] .control-row select,:root[data-theme="light"] .secondary-button{background:#edf4e9;color:#17231a;border-color:#9eae9d}:root[data-theme="light"] .road-heading strong,:root[data-theme="light"] .detail-row strong,:root[data-theme="light"] .exit-list .exit-delta{color:#17231a}:root[data-theme="light"] .info-drawer p,:root[data-theme="light"] .detail-row,:root[data-theme="light"] .exit-list .exit-distance,:root[data-theme="light"] .road-heading span,:root[data-theme="light"] .session-strip,:root[data-theme="light"] .eyebrow,:root[data-theme="light"] .detail-note{color:#516753}:root[data-theme="light"] .exit-list li,:root[data-theme="light"] .detail-row{border-color:#ccd9c9}:root[data-theme="light"] .brand-mark{color:#557719}
+:root[data-theme="light"]{color-scheme:light;color:#17231a;background:#e8efe5}:root[data-theme="light"] body{background:radial-gradient(circle at 70% -15%,#d6e8d2 0,transparent 38%),#e8efe5;color:#17231a}:root[data-theme="light"] .topbar,:root[data-theme="light"] footer{border-color:#b8c9b7}:root[data-theme="light"] .exits-card,:root[data-theme="light"] .drive-details,:root[data-theme="light"] .demo-controls{background:#f8fbf6;border-color:#b9cbb7}:root[data-theme="light"] .info-drawer{background:#f8fbf6}:root[data-theme="light"] .icon-button,:root[data-theme="light"] .wake-button,:root[data-theme="light"] .control-row select,:root[data-theme="light"] .secondary-button{background:#edf4e9;color:#17231a;border-color:#9eae9d}:root[data-theme="light"] .road-heading strong,:root[data-theme="light"] .detail-row strong,:root[data-theme="light"] .exit-list .exit-delta{color:#17231a}:root[data-theme="light"] .info-drawer p,:root[data-theme="light"] .detail-row,:root[data-theme="light"] .exit-list .exit-distance,:root[data-theme="light"] .road-heading span,:root[data-theme="light"] .session-strip,:root[data-theme="light"] .eyebrow,:root[data-theme="light"] .detail-note{color:#516753}:root[data-theme="light"] .exit-list li,:root[data-theme="light"] .detail-row{border-color:#ccd9c9}:root[data-theme="light"] .brand-mark{color:#557719}
 :root[data-theme="light"] .brand,:root[data-theme="light"] .info-drawer h2,:root[data-theme="light"] .info-drawer h3,:root[data-theme="light"] .section-heading h2,:root[data-theme="light"] .clock,:root[data-theme="light"] .exit-list .exit-name{color:#17231a}
 
 :root[data-theme="dark"]{color-scheme:dark}
@@ -811,9 +811,16 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 .saved-places p:empty{display:none}
 
 .journeys-home,.journey-profile-fields{display:grid;gap:12px;min-width:0}
-.journey-home-actions{margin:10px 0 14px}
-.journey-summary-card{display:block}
-.journey-summary-card > .journey-title-row:first-child{
+.journey-home-actions{margin:0 0 2px}
+.journey-summary-card{display:grid;gap:9px;margin:0;padding:13px;border:1px solid var(--destination-rule)}
+.journey-summary-card[data-upcoming]{border-inline-start:4px solid #698d50;padding-inline-start:11px}
+.journey-upcoming,.journey-section-heading{margin:0;color:var(--destination-ink);font-weight:650}
+.journey-section-heading{font-size:1rem}
+.journey-when,.journey-destination,.journey-metrics small{line-height:1.35}
+.journey-when{font-weight:650}
+.journey-destination{padding-block:3px}
+.journey-summary-card .journey-plan-action,.journey-profile-lead .journey-plan-action{justify-self:start}
+.journey-summary-card > .journey-title-row{
   display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;
 }
 .journey-detail-link{
@@ -824,15 +831,21 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 .journey-chevron{font-size:1.5rem;line-height:1;flex:none}
 .journey-price{font-size:1.15rem;max-width:9rem;text-align:end}
 .journey-price[data-known]{white-space:nowrap}
-.journey-summary-card .journey-metrics{display:grid;gap:2px;min-width:0;margin-bottom:8px}
+.journey-summary-card .journey-metrics{display:grid;gap:5px;min-width:0}
 .journey-plan-action{background:#416c37;color:#fff;border-color:#416c37}
-.journey-summary-card .journey-plan-action{min-width:86px}
-.journey-profile-lead,.journey-profile-fields,.journey-overflow{padding:12px;border-radius:12px;background:var(--lookup-card);margin:10px 0}
-.journey-profile-lead > small{display:block;margin-block:3px 6px}
+.journey-summary-card .journey-plan-action{min-width:86px;margin-top:1px}
+.journey-profile-lead,.journey-profile-settings,.journey-overflow{padding:12px;border-radius:12px;background:var(--lookup-card);margin:10px 0}
+.journey-profile-lead{display:grid;gap:6px}
+.journey-profile-lead > strong{font-size:1.5rem}
+.journey-manage{display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:6px}
+.journey-route-links{display:grid;gap:5px;margin:12px 0}
+.journey-route-links h2{margin:0;font-size:1rem}
+.journey-route-links button{justify-self:start}
+.journey-profile-fields{margin-top:8px}
 .journey-profile-fields h2,.journey-profile-fields h3{margin:0}
 .journey-profile-fields .journey-days button[aria-pressed="true"]{background:#416c37;color:#fff;border-color:#416c37}
 .journey-overflow[open]{display:grid;gap:8px}
-.journey-overflow summary{min-height:44px;padding:8px 0;cursor:pointer}
+.journey-overflow summary,.journey-profile-settings summary{min-height:44px;padding:8px 0;cursor:pointer}
 .journey-overflow button{margin:4px}
 .journey-delete{color:#a94130}
 :root[data-theme="dark"] .journey-delete{color:#ffb4a8}

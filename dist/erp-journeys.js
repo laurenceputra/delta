@@ -36,6 +36,13 @@ export function rankJourneys(journeys,{now,origin,vehicle}) {
     Number(b.vehicleMatch)-Number(a.vehicleMatch) || a.upcoming-b.upcoming);
 }
 
+export function upcomingJourney(ranked, now, origin) {
+  const candidates=ranked.filter(item=>item.schedule.scheduled && item.vehicleMatch &&
+    (!origin || item.placeMatch) && item.upcoming>=now && item.upcoming-now<=120*MINUTE);
+  const [first,next]=candidates;
+  return first && (!next || next.upcoming-first.upcoming>=5*MINUTE) ? first.journey.id : null;
+}
+
 export function describeGantries(gantries, data) {
   const roads = new Map((data?.roads ?? []).map(road => [road.id,road]));
   const chains = new Map((data?.chains ?? []).map(chain => [chain.id,chain]));

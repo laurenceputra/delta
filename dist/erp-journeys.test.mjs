@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ERP_SNAPSHOT } from './erp-snapshot.js';
 import { describeGantries, estimateInterval, journeyAlternatives, journeyOffsets, observedJourneyTiming, quoteJourney,
-  routeJourney, journeySchedule, rankJourneys, sgtParts, sgtTime } from './erp-journeys.js';
+  routeJourney, journeySchedule, rankJourneys, upcomingJourney, sgtParts, sgtTime } from './erp-journeys.js';
 
 const data=JSON.parse(readFileSync(new URL('./data/roads.json',import.meta.url)));
 const catalog=describeGantries(ERP_SNAPSHOT.gantries,data);
@@ -64,4 +64,16 @@ test('journey relevance orders saved context without changing any profile',()=>{
   const ranked=rankJourneys(journeys,{origin:'home',vehicle:'car',now:sgtTime('2026-12-20','23:00')});
   assert.deepEqual(ranked.map(item=>item.journey.name),['Home Monday','Home Tuesday','Home motorcycle','Other place']);
   assert.deepEqual(journeys,original);
+});
+
+test('featured journey needs a private-context match, a near recurrence, and no near tie',()=>{
+  const now=sgtTime('2026-12-21','17:00');
+  const home={id:'home',originZone:'home',vehicle:'car',time:'18:00',days:[1]};
+  const rank=journeys=>rankJourneys(journeys,{origin:'home',vehicle:'car',now});
+  assert.equal(upcomingJourney(rank([home,{...home,id:'later',time:'19:00'}]),now,'home'),'home');
+  assert.equal(upcomingJourney(rank([home,{...home,id:'tie',time:'18:03'}]),now,'home'),null);
+  assert.equal(upcomingJourney(rank([{...home,time:'19:01'}]),now,'home'),null);
+  assert.equal(upcomingJourney(rank([{...home,days:[]}]),now,'home'),null);
+  assert.equal(upcomingJourney(rank([{...home,originZone:'work'}]),now,'home'),null);
+  assert.equal(upcomingJourney(rank([{...home,vehicle:'motorcycle'}]),now,'home'),null);
 });
