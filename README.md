@@ -114,6 +114,8 @@ In journey review, choose whether your Singapore time is when you leave or when 
 
 Open **Learning progress** in journey details or the route timeline to see which durations have three usable observations. A matched drive can still lack a reliable departure or mainline entry. Start Live before you leave and use the same starting place for plans based on departure. In **History**, open a drive and choose **Correct route assignment** to resolve an ambiguous match or restore a drive you excluded. A correction cannot add unrecorded timing points. New journeys saved from drives prefer learned times when available and retain the saved times as a fallback.
 
+Starting-location collection is optional. In **Settings → Journeys & privacy**, pause collection without erasing saved places or earlier starts. **Remove local ERP data** offers separate, confirmed actions for starting areas and crossing history. Drive records expire after 30 days by default, or 90 days if selected. If you remove a place, its journey still keeps its timings and can be linked to another place.
+
 ### Plan ERP costs
 
 Open **ERP → Journeys → Plan** on a saved journey. Pick a date and departure time in Singapore, vehicle, and starting area. For example, compare two CTE entrances for a 17:50 departure. The route cards show typical ERP cost, time to the last gantry, and the first cheaper time supported by comparable observations. Use the time controls or select a cell in the comparison table. Choose **Plan** on a journey, its details, or a route. Use **Edit crossing times** to try changes for this plan only. **How this was calculated** shows individual rates and schedule change times.

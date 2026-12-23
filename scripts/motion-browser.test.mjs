@@ -120,6 +120,7 @@ test('Smooth Driving defaults on, uses parked permission and works without recor
     await samples(page, 36, undefined, 120);
     assert.equal(await page.locator('#unevenMotion').textContent(), '');
     assert.equal(await support.evaluate(node => node.clientWidth), quietWidth);
+    await page.locator('#diagnosticsSettings > summary').click();
     await page.locator('#recordDiagnosticsButton').click();
     await page.getByRole('button', {name:'Stop recording'}).waitFor();
     await page.locator('#recordDiagnosticsButton').click();

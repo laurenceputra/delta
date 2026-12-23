@@ -35,7 +35,7 @@ function offsetsForDrive(drive, mode) {
   const first=drive.events[0];
   const base=mode==='first' ? first?.time :
     mode==='entry' ? first?.entry?.source==='confirmed-mainline' ? first.entry.time : null :
-    drive.departureSource==='observed' ? drive.startedAt : null;
+    !drive.originRemoved && drive.departureSource==='observed' ? drive.startedAt : null;
   if (!Number.isFinite(base)) return null;
   const offsets=drive.events.map(event=>(event.time-base)/1000);
   if (offsets.some((offset,index)=>!Number.isFinite(offset) || offset<0 || index && offset<=offsets[index-1]))

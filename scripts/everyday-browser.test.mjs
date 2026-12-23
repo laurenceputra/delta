@@ -1069,6 +1069,8 @@ test('live ERP saves only bracketed local crossings and parked ending handles st
     assert.match(await page.locator('#erpLookup').innerText(),/restore automatic matching/);
     await click(page.locator('#settingsButton'));
     await page.evaluate(()=>{window.confirm=()=>true;});
+    await click(page.locator('#erpHistorySettings > summary'));
+    await click(page.locator('.settings-removal > summary'));
     await click(page.locator('#clearRecentErp'));
     assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-recent'))),[]);
     await click(page.locator('#erpOriginsEnabled'));
@@ -1097,7 +1099,9 @@ test('live ERP saves only bracketed local crossings and parked ending handles st
     await click(places.getByRole('button',{name:'Cancel'}));
     await click(page.locator('#settingsButton'));
     await click(page.locator('#erpOriginsEnabled'));
-    assert.match(await page.locator('#recentErpStatus').innerText(),/locations and zones erased/);
+    assert.match(await page.locator('#recentErpStatus').innerText(),/Collection paused/);
+    await click(page.locator('#eraseErpOrigins'));
+    assert.match(await page.locator('#recentErpStatus').innerText(),/Starting locations erased/);
     await page.close();
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
@@ -1461,6 +1465,8 @@ test('mobile Settings keeps the header and Saved Places link usable while scroll
     const highlights=await page.locator('.destination-bar .destination').evaluateAll(nodes=>
       nodes.filter(node=>getComputedStyle(node).backgroundColor!=='rgba(0, 0, 0, 0)').map(node=>node.id));
     assert.deepEqual(highlights,['settingsButton']);
+    assert.equal(await drawer.locator('#erpOriginsEnabled').isVisible(),false);
+    await drawer.locator('#erpHistorySettings > summary').click();
     await drawer.locator('label.settings-toggle').filter({hasText:'Store approximate starting locations'}).click();
     await drawer.getByRole('button',{name:'Manage saved places'}).scrollIntoViewIfNeeded();
     const [headerBox,drawerBox]=await Promise.all([header.boundingBox(),drawer.boundingBox()]);
@@ -1481,13 +1487,15 @@ test('Saved Places names an approximate departure and saves an adjustable local 
     const at=Date.parse('2026-12-21T08:00:00+08:00');
     await page.clock.install({time:at});
     await page.addInitScript(at=>{
+      window.confirm=()=>window.allowDataChange!==false;
+      if (sessionStorage.getItem('saved-places-fixture')) return;
+      sessionStorage.setItem('saved-places-fixture','1');
       localStorage.setItem('delta-erp-history-settings',JSON.stringify({origins:true,selected:'auto',zones:[]}));
       localStorage.setItem('delta-erp-recent',JSON.stringify([0,1,2].map(index=>({
         id:'departure-'+index,startedAt:at-(index+1)*86_400_000,departureSource:'observed',vehicle:'car',
         origin:{latitude:1.34,longitude:103.84,accuracy:25},
         events:[{id:46,time:at-(index+1)*86_400_000+300_000}],
       }))));
-      window.confirm=()=>true;
     },at);
     await page.goto(url);
     await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
@@ -1499,6 +1507,10 @@ test('Saved Places names an approximate departure and saves an adjustable local 
     await places.getByLabel('Use a recorded starting area').selectOption('departure-0');
     assert.match(await places.locator('.place-preview-caption').innerText(),/Approximate prior departure/);
     await places.getByRole('button',{name:'Save place',exact:true}).click();
+    const choice=places.getByLabel('Starting area for future drives');
+    assert.equal(await choice.inputValue(),'auto');
+    await choice.selectOption({label:'Morning start'});
+    const originalId=await choice.inputValue();
     await places.getByRole('button',{name:'Add saved place'}).click();
     await places.getByLabel('Place name').fill('Nearby place');
     await places.getByLabel('Use a recorded starting area').selectOption('departure-0');
@@ -1525,7 +1537,12 @@ test('Saved Places names an approximate departure and saves an adjustable local 
     await places.getByRole('button',{name:'Save place',exact:true}).click();
     const save=places.getByRole('button',{name:'Save place',exact:true});
     if(await save.isVisible()) await save.click();
+    assert.equal(await choice.inputValue(),originalId);
     await places.getByRole('button',{name:'Edit Map pick'}).click();
+    await page.evaluate(()=>window.allowDataChange=false);
+    await places.getByRole('button',{name:'Delete saved place'}).click();
+    assert.ok(await places.getByLabel('Place name').isVisible());
+    await page.evaluate(()=>window.allowDataChange=true);
     await places.getByRole('button',{name:'Delete saved place'}).click();
     assert.equal(await places.getByRole('button',{name:'Edit Map pick'}).count(),0);
     assert.equal(await places.getByRole('button',{name:'Edit Morning start'}).count(),1);
@@ -1533,12 +1550,61 @@ test('Saved Places names an approximate departure and saves an adjustable local 
     await places.getByLabel('Place name').fill('Uncommitted draft');
     await page.locator('#driveDestination').click();
     await page.locator('#settingsButton').click();
+    await page.locator('#erpHistorySettings > summary').click();
     await page.locator('#erpOriginsEnabled').uncheck();
     await page.locator('#closeInfoButton').click();
     await page.locator('#erpDestination').click();
-    assert.match(await places.innerText(),/Allow approximate starting locations/);
+    assert.match(await places.innerText(),/Resume starting location collection/);
+    assert.match(await places.innerText(),/Morning start/);
     assert.equal(await places.getByLabel('Place name').count(),0);
-    assert.doesNotMatch(await places.innerText(),/Uncommitted draft|Morning start|Place saved/);
+    assert.doesNotMatch(await places.innerText(),/Uncommitted draft|Place saved/);
+    const before=await page.evaluate(id=>{
+      const drives=JSON.parse(localStorage.getItem('delta-erp-recent'));
+      drives[0].zoneId=id;
+      localStorage.setItem('delta-erp-recent',JSON.stringify(drives));
+      localStorage.setItem('delta-erp-journeys',JSON.stringify([{id:'journey',name:'Morning CTE',vehicle:'car',
+        mode:'departure',time:'08:00',gantries:[46],firstSeconds:300,intervals:[],timingSource:'observed',originZone:id,timingOrigin:id}]));
+      return drives;
+    },originalId);
+    await page.reload();
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedErpButton').click();
+    await page.locator('.journey-detail-link').filter({hasText:'Morning CTE'}).click();
+    await page.getByRole('button',{name:'Edit',exact:true}).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    assert.match(await page.getByLabel('Timing origin').innerText(),/Morning start/);
+    await page.locator('#driveDestination').click();
+    await page.locator('#settingsButton').click();
+    await page.locator('#erpHistorySettings > summary').click();
+    assert.equal(await page.locator('#erpOriginsEnabled').isChecked(),false);
+    await page.locator('.settings-removal > summary').click();
+    await page.evaluate(()=>window.allowDataChange=false);
+    await page.locator('#eraseErpOrigins').click();
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-recent'))),before);
+    await page.evaluate(()=>window.allowDataChange=true);
+    await page.locator('#eraseErpOrigins').click();
+    const after=await page.evaluate(()=>({
+      drives:JSON.parse(localStorage.getItem('delta-erp-recent')),
+      settings:JSON.parse(localStorage.getItem('delta-erp-history-settings')),
+      journey:JSON.parse(localStorage.getItem('delta-erp-journeys'))[0]
+    }));
+    assert.deepEqual(after.drives.map(drive=>drive.events),before.map(drive=>drive.events));
+    assert.ok(after.drives.every(drive=>!('origin' in drive) && !('zoneId' in drive)));
+    assert.equal(after.settings.zones.length,0);
+    assert.equal(after.journey.firstSeconds,300);
+    assert.equal(after.journey.originZone,originalId,'erasure must not broaden the journey match');
+    await page.locator('#closeInfoButton').click();
+    await page.locator('#erpDestination').click();
+    const editorOrigin=page.getByLabel('Timing origin');
+    assert.doesNotMatch(await editorOrigin.innerText(),/Morning start/);
+    assert.match(await editorOrigin.innerText(),/Deleted starting zone/);
+    await page.reload();
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedErpButton').click();
+    await page.locator('.journey-detail-link').filter({hasText:'Morning CTE'}).click();
+    assert.match(await page.locator('#erpLookup').innerText(),/Starting place removed/);
+    assert.equal(await page.getByLabel('Starting place').inputValue(),originalId);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
 
@@ -1652,6 +1718,8 @@ test('route timeline edits one interval and drive detail orders observed and est
     assert.equal(await page.locator('#erpLookup').evaluate(node=>node.scrollWidth<=node.clientWidth),true);
     await page.locator('#driveDestination').click();
     await page.locator('#settingsButton').click();
+    await page.locator('#erpHistorySettings > summary').click();
+    await page.locator('.settings-removal > summary').click();
     await page.locator('#clearRecentErp').click();
     await page.locator('#closeInfoButton').click();
     await page.locator('#erpDestination').click();

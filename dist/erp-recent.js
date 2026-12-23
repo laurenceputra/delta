@@ -28,6 +28,11 @@ function median(values) {
 }
 function finite(value) { return Number.isFinite(value); }
 const hasObservedDeparture = drive => drive.departureSource==='observed' && finite(drive.startedAt);
+function removeOrigin(drive) {
+  if (drive.origin || drive.zoneId) drive.originRemoved=true;
+  delete drive.origin;
+  delete drive.zoneId;
+}
 function distribution(values) {
   return values.length ? {count:values.length,median:values.length >= 3 ? median(values) : null,
     min:Math.min(...values),max:Math.max(...values)} : null;
@@ -38,7 +43,7 @@ export function observedTimings(drives, ids) {
   const seconds = value => Math.round(value/1000);
   return ids.map((id,index)=>({
     id,
-    departure:distribution(rows.flatMap(drive => hasObservedDeparture(drive) && drive.startedAt <= drive.events[index].time ?
+    departure:distribution(rows.flatMap(drive => !drive.originRemoved && hasObservedDeparture(drive) && drive.startedAt <= drive.events[index].time ?
       [seconds(drive.events[index].time-drive.startedAt)] : [])),
     entry:distribution(rows.flatMap(({events}) => events[index].entry?.source==='confirmed-mainline' &&
       finite(events[index].entry.time) && events[index].entry.time<=events[index].time ?
@@ -78,7 +83,7 @@ export function recentSuggestions(drives, journeys, dismissed=[], zones=[], incl
     const estimates=samples.length>=3?samples:[samples[0]];
     const intervals=group.ids.slice(1).map((_,index)=>median(estimates.map(({events})=>
       Math.max(1,Math.round((events[index+1].time-events[index].time)/1000)))));
-    const starts=estimates.filter(sample=>hasObservedDeparture(sample) && sample.startedAt<=sample.events[0].time);
+    const starts=estimates.filter(sample=>!sample.originRemoved && hasObservedDeparture(sample) && sample.startedAt<=sample.events[0].time);
     const reliable=starts.length>=(samples.length>=3?3:1);
     const durations=starts.map(sample=>Math.round((sample.events[0].time-sample.startedAt)/1000));
     const base=reliable ? (starts[0]?.startedAt ?? samples[0].events[0].time) : samples[0].events[0].time;
@@ -102,13 +107,16 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
   }
   let forecastRevision=0;
   let enabled=read(storage,ENABLED,true)!==false;
-  const settings={retention:30,origins:false,selected:'none',zones:[],...read(storage,SETTINGS,{})};
+  const savedSettings=read(storage,SETTINGS,{});
+  const settings={retention:30,origins:false,selected:'auto',zones:[],...savedSettings};
+  if (!savedSettings.originsConfigured && !settings.origins && settings.selected==='none' && !settings.zones.length)
+    settings.selected='auto';
   const storeSettings=()=>{write(storage,SETTINGS,settings);notify();};
   let entryAnchor=null, routeProgress={};
   let drives=read(storage,KEY,[]);
   drives=Array.isArray(drives) ? drives.filter(drive=>Array.isArray(drive?.events)).map(drive=>({
     id:drive.id ?? 'legacy-'+drive.openedAt+'-'+drive.events[0]?.time,
-    zoneId:drive.zoneId ?? null, origin:drive.origin ?? null,
+    ...(drive.originRemoved===true ? {originRemoved:true} : {zoneId:drive.zoneId ?? null,origin:drive.origin ?? null}),
     routeEvidence:drive.routeEvidence ?? {checkpoints:[]}, routeAssignment:drive.routeAssignment ?? null,
     excluded:drive.excluded===true,
     openedAt:finite(drive.openedAt)?drive.openedAt:null,
@@ -311,14 +319,21 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       if ('selected' in values) settings.selected=values.selected;
       if ('origins' in values) {
         settings.origins=!!values.origins;
+        settings.originsConfigured=true;
         if (!settings.origins) {
           stationary=null;departureCandidate=null;
-          settings.zones=[];settings.selected='none';
-          for(const drive of [...drives,active].filter(Boolean)){delete drive.origin;delete drive.zoneId;}
-          save();
+          if (active && !drives.includes(active)) removeOrigin(active);
         }
       }
       prune();storeSettings();
+    },
+    eraseOrigins(){
+      forecastRevision++;
+      stationary=null;departureCandidate=null;
+      settings.zones=[];
+      if (settings.selected!=='auto') settings.selected='none';
+      for (const drive of [...drives,active].filter(Boolean)) removeOrigin(drive);
+      save();storeSettings();
     },
     saveZone({id,name,radius,fix,center:placement}){
       if (!settings.origins || !name?.trim() || !Number.isFinite(radius) || radius<100 || radius>2000) return false;
@@ -331,18 +346,17 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       settings.zones=settings.zones.filter(item=>item.id!==updated.id).concat(updated);
       if (zone && materiallyMovedPlace(zone,updated)) {
         for (const drive of [...drives,active].filter(Boolean))
-          if (drive.zoneId===zone.id) delete drive.zoneId;
+          if (drive.zoneId===zone.id) removeOrigin(drive);
         save();
       }
       forecastRevision++;
-      if (!zone) settings.selected=updated.id;
       storeSettings();return true;
     },
     deleteZone(id){
       forecastRevision++;
       settings.zones=settings.zones.filter(zone=>zone.id!==id);
       if(settings.selected===id) settings.selected='none';
-      for(const drive of [...drives,active].filter(Boolean)) if(drive.zoneId===id) delete drive.zoneId;
+      for(const drive of [...drives,active].filter(Boolean)) if(drive.zoneId===id) removeOrigin(drive);
       save();storeSettings();
     },
     deleteDrive(id){

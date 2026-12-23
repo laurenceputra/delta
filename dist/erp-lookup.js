@@ -622,11 +622,15 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     };
     const zones=recentErp.settings().zones;
     const origins=[['','No starting place'],...zones.map(zone=>[zone.id,zone.name])];
-    if(journey.originZone && !origins.some(([id])=>id===journey.originZone)) origins.push([journey.originZone,'Deleted starting place']);
+    const startingPlace=journey.originZone || journey.timingOrigin || '';
+    const needsRelink=!!startingPlace && !origins.some(([id])=>id===startingPlace);
+    if (needsRelink) origins.push([startingPlace,'Starting place removed']);
     const time=input('time',journey.time,value=>{if(value) update({time:value});});
     time.step=1;
-    fields.append(el('h2','Journey settings'),field('Starting place',selectControl(origins,journey.originZone ?? '',originZone=>update({originZone,timingOrigin:originZone}))),
-      field(baseTimeLabel(journey.mode),time),
+    const placeControl=selectControl(origins,startingPlace,originZone=>update({originZone,timingOrigin:originZone}));
+    fields.append(el('h2','Journey settings'),field('Starting place',placeControl));
+    if (needsRelink) fields.append(el('p','This journey kept its travel times. Choose another starting place to match future drives.','journey-timing-help'));
+    fields.append(field(baseTimeLabel(journey.mode),time),
       field('Vehicle',selectControl(Object.entries(VEHICLES),journey.vehicle,vehicle=>update({vehicle}))));
     if (needsTravelTime(primary)) fields.append(field('Comparison timing',selectControl([
         ['manual','Saved travel times'],['observed','Learn from drives'],
@@ -1323,13 +1327,17 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       body.append(el('strong',title),...details.map(value=>el('small',value)));
       row.append(body,edit);timeline.append(row);
     };
-    const place=origin.find(zone=>zone.id===route.originZone);
-    step(place?.name ?? 'Starting place', [route.mode==='departure'?'Planned departure · '+route.time+' SGT':
-      place?'Saved place · departure time not set':'Starting place unrecorded'],
-    button('Edit origin',()=>{
+    const startingPlace=route.originZone || route.timingOrigin || '';
+    const place=origin.find(zone=>zone.id===startingPlace);
+    const needsRelink=!!startingPlace && !place;
+    const originDetails=[route.mode==='departure'?'Planned departure · '+route.time+' SGT':
+      place?'Saved place · departure time not set':'Starting place unrecorded'];
+    if (needsRelink) originDetails.push('Starting place removed. Choose another place to match future drives.');
+    step(place?.name ?? 'Starting place',originDetails,
+    button(needsRelink?'Relink starting place':'Edit origin',()=>{
       const options=[['','No starting place'],...origin.map(zone=>[zone.id,zone.name])];
-      if(route.originZone && !place) options.push([route.originZone,'Saved place unavailable']);
-      const select=selectControl(options,route.originZone ?? '',()=>{});
+      if (needsRelink) options.push([startingPlace,'Starting place removed']);
+      const select=selectControl(options,startingPlace,()=>{});
       checkpointSheet('Starting place',[field('Saved place',select)],()=>saveTimelineRoute(journey,route,{originZone:select.value,timingOrigin:select.value}));
     },'lookup-action'));
     const entrance=entrances.find(([id])=>route.entrance===id);
@@ -1456,6 +1464,8 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     if(data.durationSeconds!=null) root.append(el('small',compactDuration(data.durationSeconds)+
       (data.observedDeparture?' from departure to last ERP':' between first and last ERP')));
     if (learning.help) root.append(el('p',learning.help,'journey-timing-help'));
+    if (drive.originRemoved && data.observedDeparture)
+      root.append(el('p','The departure time stays in History. It no longer contributes to learned departure timing.'));
     if (!data.observedDeparture) root.append(el('p',data.crossings.length>1 ?
       'This drive can supply observed crossing intervals, but departure was not observed.' :
       'Departure was not observed. Only the crossing time is available.'));
@@ -1465,7 +1475,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       const row=el('li',null,'route-checkpoint');
       row.append(el('strong',title),el('small',detail));timeline.append(row);
     };
-    step(place?.name ?? 'Starting place',data.departure==null?'Departure unobserved':
+    step(place?.name ?? (drive.originRemoved?'Starting place removed':'Starting place'),data.departure==null?'Departure unobserved':
       (data.observedDeparture?'Observed departure · ':'Earlier departure estimate · ')+stamp(data.departure));
     if (!data.entry) step('Expressway entry','Entrance timing unobserved');
     for (const item of data.ordered) {
@@ -1613,6 +1623,11 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
   return {
     journeyProfiles:()=>journeys,
     showSavedPlaces() { open('places'); },
+    afterErasingPlaces() {
+      savedPlaces.eraseTransient();
+      if (screen==='places') savedPlaces.draw();
+      if (screen==='editor') render();
+    },
     showJourneys() { listTab='journeys';open('list'); },
     refreshRecent(){
       if (!recentErp.settings().origins) {

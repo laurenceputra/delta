@@ -192,6 +192,8 @@ test('settings gate, persisted list, secret handling, and compact layout', { tim
       await page.locator('#parkedButton').click();
       await page.waitForFunction(() => !!window.testGeoOk);
       await page.locator('#settingsButton').click();
+      if ((await page.locator('#diagnosticsSettings').getAttribute('open'))==null)
+        await page.locator('#diagnosticsSettings > summary').click();
       assert.match(await page.locator('#recordDiagnosticsButton').textContent(), /record/i);
       assert.equal(await page.locator('#exportDiagnosticsButton').isDisabled(), true);
       await page.locator('#recordDiagnosticsButton').click();
@@ -220,6 +222,8 @@ test('settings gate, persisted list, secret handling, and compact layout', { tim
       await page.waitForFunction(() => document.querySelector('#signalText')?.textContent.includes('Ready'));
       await page.locator('#parkedButton').click();
       await page.locator('#settingsButton').click();
+      if ((await page.locator('#diagnosticsSettings').getAttribute('open'))==null)
+        await page.locator('#diagnosticsSettings > summary').click();
       assert.match(await page.locator('#recordDiagnosticsButton').textContent(), /record/i);
       assert.match(await page.locator('#diagnosticsList').textContent(), /recording|saved|interrupted/i);
       assert.equal(await page.locator('#uploadKeyInput').inputValue(), '');

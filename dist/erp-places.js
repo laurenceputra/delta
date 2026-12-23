@@ -65,20 +65,22 @@ export function createSavedPlaces(root, recent, getRoads) {
     }
     root.append(element('p','Saved places identify where journeys start. Approximate coordinates stay on this device.'));
     if (!settings.origins) {
-      root.append(action('Allow approximate starting locations',()=>{recent.configure({origins:true});draw();}));
-      return;
+      root.append(element('p','Starting location collection is off. Saved places are kept.'),
+        action(settings.originsConfigured?'Resume starting location collection':'Allow approximate starting locations',
+          ()=>{recent.configure({origins:true});draw();root.querySelector('#placeLearningChoice')?.focus();}));
+    } else {
+      const choice=element('select');
+      choice.id='placeLearningChoice';
+      for (const [value,label] of [['none','No origin zone'],['auto','Automatic starting areas'],...settings.zones.map(zone=>[zone.id,zone.name])])
+        choice.append(new Option(label,value));
+      choice.value=settings.selected;
+      choice.addEventListener('change',()=>recent.configure({selected:choice.value}));
+      root.append(labelled('Starting area for future drives',choice),action('Add saved place',()=>begin()));
     }
-    const choice=element('select');
-    choice.id='placeLearningChoice';
-    for (const [value,label] of [['none','No origin zone'],['auto','Automatic starting areas'],...settings.zones.map(zone=>[zone.id,zone.name])])
-      choice.append(new Option(label,value));
-    choice.value=settings.selected;
-    choice.addEventListener('change',()=>recent.configure({selected:choice.value}));
-    root.append(labelled('Starting area for future drives',choice),action('Add saved place',()=>begin()));
     for (const zone of settings.zones) {
       const card=element('article',null,'journey-card saved-place');
-      card.append(element('strong',zone.name),element('small',zone.radius+' m radius'),
-        action('Edit '+zone.name,()=>begin(zone)));
+      card.append(element('strong',zone.name),element('small',zone.radius+' m radius'));
+      if (settings.origins) card.append(action('Edit '+zone.name,()=>begin(zone)));
       root.append(card);
     }
     if (!settings.zones.length) root.append(element('p','No saved places yet.'));
@@ -260,7 +262,7 @@ export function createSavedPlaces(root, recent, getRoads) {
       presets,warning,footer,status);
     if (place.id) {
       const remove=action('Delete saved place',()=>{
-        if(!window.confirm('Delete this saved place?')) return;
+        if(!window.confirm('Delete this saved place and remove its links from past drives? Saved journeys and travel times remain. You can choose another starting place for an affected journey.')) return;
         recent.deleteZone(place.id);listNotice='Saved place deleted.';cancel();draw();root.scrollTop=0;
       });
       remove.classList.add('place-delete');form.append(remove);

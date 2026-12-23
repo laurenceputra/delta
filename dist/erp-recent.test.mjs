@@ -145,6 +145,8 @@ test('origin zones store approximate centers only after opt-in and treat overlap
   assert.equal(drive.zoneId,null);
   assert.equal(drive.origin,undefined);
   observer.configure({origins:false});
+  assert.equal(observer.settings().zones.length,2);
+  observer.eraseOrigins();
   assert.deepEqual(observer.settings().zones,[]);
 });
 
@@ -208,7 +210,7 @@ test('Saved Places preserve the ID when the pin and radius change',()=>{
   assert.deepEqual(revised,{...place,name:'Home revised',radius:500,latitude:1.311});
   observer.configure({origins:false});
   assert.equal(observer.saveZone({name:'Office',radius:250,center}),false);
-  assert.deepEqual(observer.settings().zones,[]);
+  assert.deepEqual(observer.settings().zones,[revised]);
 });
 
 test('place overlap checks include both radii and historical areas keep nearby departures separate',()=>{
@@ -258,4 +260,77 @@ test('departure and entry progress choose cohorts with observations for the requ
   const entry=observer.timingEvidence([7],'car',null,clock,{...context,mode:'entry'});
   assert.equal(entry.stats[0].entry.median,30);
   assert.equal(entry.stats[0].departure,null);
+});
+
+test('erasing or deleting origins retains drives without pooling removed departure samples',()=>{
+  const memory=storage();
+  const settingsKey='delta-erp-history-settings';
+  memory.setItem(settingsKey,JSON.stringify({origins:true,selected:'a',zones:[
+    {id:'a',name:'Home',latitude:1.3,longitude:103.8,radius:200,accuracy:15},
+    {id:'b',name:'Work',latitude:1.32,longitude:103.82,radius:200,accuracy:15},
+  ]}));
+  const original=[40,50,400,500].map((duration,index)=>{
+    const time=clock+index*60_000;
+    return {id:'drive-'+index,vehicle:'car',zoneId:index<2?'a':'b',
+      origin:{latitude:1.3,longitude:103.8,accuracy:15},departureSource:'observed',startedAt:time-duration*1000,
+      routeEvidence:{checkpoints:['CTE N']},events:[{id:7,time},{id:8,time:time+45_000}]};
+  });
+  memory.setItem(KEY,JSON.stringify(original));
+  const observer=createRecentErp([],memory);
+  observer.deleteZone('a');
+  const afterDelete=JSON.parse(memory.getItem(KEY));
+  assert.equal(afterDelete[0].originRemoved,true);
+  assert.equal(afterDelete[0].zoneId,undefined);
+  assert.equal(afterDelete[2].zoneId,'b');
+  observer.eraseOrigins();
+  const persisted=JSON.parse(memory.getItem(KEY));
+  assert.ok(persisted.every(drive=>drive.originRemoved && !('zoneId' in drive) && !('origin' in drive)));
+  assert.deepEqual(persisted.map(drive=>drive.events),original.map(drive=>drive.events));
+  assert.deepEqual(persisted.map(drive=>drive.startedAt),original.map(drive=>drive.startedAt));
+  const reloaded=createRecentErp([],memory);
+  const rows=reloaded.timings([7,8],'car',null,clock+360_000);
+  assert.equal(rows[0].departure,null);
+  assert.deepEqual(rows[1].interval,{count:4,median:45,min:45,max:45});
+  assert.equal(reloaded.suggestions([],clock+360_000)[0].timing.mode,'first');
+});
+
+test('pausing keeps recorded origins but drops an unpersisted active origin before a crossing',()=>{
+  const {memory,observer,send}=fixture();
+  const fix={latitude:1.30123,longitude:103.80123,accuracy:5};
+  observer.configure({origins:true});
+  assert.equal(observer.settings().selected,'auto');
+  observer.start(clock);
+  send(0,0,5,{},0,fix);send(1,0,5,{},0,fix);send(2,9,5,{},10,fix);send(3,20,5,{},10,fix);
+  observer.configure({origins:false});
+  send(4,34);send(5,47);send(6,61);
+  const [first]=JSON.parse(memory.getItem(KEY));
+  assert.equal(first.originRemoved,true);
+  assert.equal(first.origin,undefined);
+  assert.equal(first.departureSource,'observed');
+  observer.configure({selected:'none',origins:true});
+  observer.configure({origins:false});
+  const reloaded=createRecentErp([],memory);
+  reloaded.configure({origins:true});
+  assert.equal(reloaded.settings().selected,'none');
+});
+
+test('erasing a recorded active drive clears its origin and keeps the crossing available',()=>{
+  const {memory,observer,send}=fixture();
+  const fix={latitude:1.30123,longitude:103.80123,accuracy:5};
+  observer.configure({origins:true});
+  observer.saveZone({name:'Home',radius:250,fix});
+  const [{id}]=observer.settings().zones;
+  observer.start(clock);
+  send(0,0,5,{},0,fix);send(1,0,5,{},0,fix);send(2,9,5,{},10,fix);send(3,20,5,{},10,fix);
+  send(4,34);send(5,47);send(6,61);
+  assert.equal(observer.activeRouteEvidence(clock+6000).zoneId,id);
+  observer.configure({origins:false});
+  assert.equal(JSON.parse(memory.getItem(KEY))[0].zoneId,id);
+  observer.eraseOrigins();
+  assert.equal(observer.activeRouteEvidence(clock+6000).zoneId,undefined);
+  assert.equal(observer.activeCrossingCount(),1);
+  const [stored]=JSON.parse(memory.getItem(KEY));
+  assert.equal(stored.originRemoved,true);
+  assert.equal(stored.zoneId,undefined);
+  assert.equal(stored.events.length,1);
 });

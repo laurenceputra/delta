@@ -33,7 +33,7 @@ function durations(drives, journeys, active, route, gantry, anchor, learnedAfter
   for (const drive of drives) {
     if (!drive.id || drive.id===active.id || seen.has(drive.id) || drive.excluded || drive.vehicle!==active.vehicle ||
         drive.events.at(-1)?.time<learnedAfter || drive.events[0]?.time>=active.openedAt || route.entrance && drive.routeEvidence?.entrance!==route.entrance ||
-        active.zoneId && drive.zoneId!==active.zoneId || anchor.kind==='departure' && !active.zoneId ||
+        active.zoneId && drive.zoneId!==active.zoneId || anchor.kind==='departure' && (!active.zoneId || drive.originRemoved) ||
         active.routeEvidence.checkpoints.some((checkpoint,index)=>drive.routeEvidence.checkpoints?.[index]!==checkpoint)) continue;
     const match=resolveJourneyRoute(journeys,{...drive,routeAssignment:null});
     if (match.route?.routeId!==route.routeId ||
