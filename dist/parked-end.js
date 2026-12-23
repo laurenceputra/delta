@@ -83,3 +83,41 @@ export class ParkedEnd {
     return this.countdown!=null && at>=this.countdown;
   }
 }
+
+// Keep only the latest usable point and the first point of a possible final stop.
+export class ArrivalEvidence {
+  constructor() { this.reset(); }
+
+  reset() {
+    this.last=this.stop=null;
+    this.samples=0;
+  }
+
+  interrupt() {
+    this.stop=null;
+    this.samples=0;
+  }
+
+  observe(fix, locallySafe) {
+    if (this.last && fix.at-this.last.at>SAMPLE_GAP_MS) this.interrupt();
+    this.last={at:fix.at,point:locallySafe?fix:null};
+    if (!locallySafe || !Number.isFinite(fix.speed) || fix.speed>1 || this.stop && moved(this.stop,fix)) {
+      this.interrupt();
+      return;
+    }
+    this.stop ??= fix;
+    this.samples++;
+  }
+
+  eraseLocations() {
+    if (this.last) this.last.point=null;
+    if (this.stop) this.stop.recordable=false;
+  }
+
+  boundary(reason, at) {
+    if (reason==='gps-gap') return {reason,at,point:this.last?.at===at && this.last.point?.recordable?this.last.point:null};
+    const stopped=(reason==='manual' || reason==='automatic') && this.stop && this.samples>=3 && this.last.at-this.stop.at>=5000 &&
+      at>=this.last.at && at-this.last.at<=SAMPLE_GAP_MS;
+    return {reason,at,arrivalAt:stopped?this.stop.at:null,point:stopped && this.stop.recordable?this.stop:null};
+  }
+}

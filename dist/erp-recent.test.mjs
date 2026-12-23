@@ -328,7 +328,7 @@ test('erasing a recorded active drive clears its origin and keeps the crossing a
   assert.equal(JSON.parse(memory.getItem(KEY))[0].zoneId,id);
   observer.eraseOrigins();
   assert.equal(observer.activeRouteEvidence(clock+6000).zoneId,undefined);
-  assert.equal(observer.activeCrossingCount(),1);
+  assert.equal(observer.history(clock+6000)[0].events.length,1);
   const [stored]=JSON.parse(memory.getItem(KEY));
   assert.equal(stored.originRemoved,true);
   assert.equal(stored.zoneId,undefined);
@@ -409,4 +409,40 @@ test('a known moving drive or a stop on the expressway cannot later gain a depar
     const [drive]=observer.history(clock+15_000);
     assert.equal(drive.startedAt,null,start);
   }
+});
+
+test('ending locations are separately opt-in, rounded, conservatively named and erasable',()=>{
+  const {observer,memory,send}=fixture();
+  const point={latitude:1.30123,longitude:103.80123,accuracy:5};
+  const crossing=at=>{observer.start(clock+at*1000);send(at,38);send(at+1,50);send(at+2,62);};
+  crossing(0);
+  observer.end({at:clock+15_000,reason:'manual',arrivalAt:clock+7_000,point});
+  let [drive]=observer.history(clock+15_000);
+  assert.equal(drive.arrivalAt,clock+7_000);
+  assert.equal(drive.destination,undefined);
+  assert.equal(observer.settings().destinations,false);
+  observer.configure({origins:true,destinations:true});
+  observer.saveZone({name:'Home',radius:250,fix:point});
+  crossing(20);
+  observer.end({at:clock+30_000,reason:'automatic',arrivalAt:clock+24_000,point});
+  const reloaded=createRecentErp([],memory);
+  [drive]=reloaded.history(clock+30_000);
+  assert.equal(drive.destination.latitude,1.301);
+  assert.equal(drive.destinationZoneId,reloaded.settings().zones[0].id);
+  assert.equal(drive.endReason,'automatic');
+  assert.equal(drive.arrivalAt,clock+24_000);
+  reloaded.deleteZone(drive.destinationZoneId);
+  assert.equal(reloaded.history(clock+30_000)[0].destinationZoneId,undefined);
+  reloaded.eraseDestinations();
+  assert.equal(reloaded.history(clock+30_000)[0].destination,undefined);
+  assert.equal(reloaded.history(clock+30_000)[0].arrivalAt,clock+24_000);
+  assert.equal(reloaded.history(clock+30_000)[0].events.length,1);
+  crossing(40);
+  observer.end({at:clock+50_000,reason:'gps-gap',point});
+  assert.equal(observer.history(clock+50_000)[0].arrivalAt,undefined);
+  observer.configure({destinations:false});
+  assert.equal(createRecentErp([],memory).history(clock+50_000)[0].destination,undefined);
+  observer.start(clock+51_000);
+  observer.end({at:clock+60_000,reason:'manual',arrivalAt:clock+51_000,point});
+  assert.equal(observer.history(clock+60_000).length,3,'drives with no crossings stay outside ERP history');
 });

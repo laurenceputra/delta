@@ -50,3 +50,18 @@ test('a replacement on a mapped chain cannot reverse its order or direction',()=
   assert.equal(editRouteGantry(route,0,4,null,chain),null);
   assert.deepEqual(editRouteGantry(route,1,3,null,chain).intervals,[null]);
 });
+
+test('whole journey duration stays distinct from time to ERP and gaps never supply arrival',()=>{
+  const drive={startedAt:1000,departureSource:'observed',vehicle:'car',events:[{id:99,time:5000}],
+    endedAt:20_000,endReason:'manual',arrivalAt:10_000};
+  const observed=observedDriveTimeline(drive,[],{});
+  assert.equal(observed.durationSeconds,4);
+  assert.equal(observed.journeySeconds,9);
+  assert.equal(observed.endpointSource,'observed-stop');
+  const gap=observedDriveTimeline({...drive,endReason:'gps-gap'},[],{});
+  assert.equal(gap.arrival,null);
+  assert.equal(gap.journeySeconds,null);
+  assert.equal(gap.toLastFixSeconds,19);
+  assert.equal(gap.endpointSource,'last-gps-fix');
+  assert.equal(observedDriveTimeline({...drive,arrivalAt:4500},[],{}).journeySeconds,null);
+});

@@ -1476,6 +1476,16 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     return {result,title:'Route unmatched'};
   }
 
+  function driveEnding(drive,data) {
+    const place=recentErp.settings().zones.find(zone=>zone.id===drive.destinationZoneId);
+    const title=place?.name ?? (drive.destination?'Approximate ending area':'');
+    const duration=data.journeySeconds!=null ? 'Journey duration '+compactDuration(data.journeySeconds) :
+      data.toLastFixSeconds!=null ? compactDuration(data.toLastFixSeconds)+' from departure to last GPS fix' : null;
+    const source=data.endpointSource==='observed-stop'?'Observed final stop':
+      data.endpointSource==='last-gps-fix'?'Last GPS fix · arrival unknown':'Arrival not observed';
+    return {title,duration,source};
+  }
+
   function drawHistory() {
     const drives=recentErp.history().filter(drive=>!historyJourneyId ||
       resolveJourneyRoute(journeys,drive).journey?.id===historyJourneyId);
@@ -1494,9 +1504,15 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
         el('small',learning.title),el('small',data.total==null?'Historical charge unavailable':'Estimated historical charge · '+amount(data.total)),
         el('small',data.crossings.length+' GPS-bracketed '+(data.crossings.length===1?'gantry':'gantries')+
           (data.durationSeconds==null?'':' · '+compactDuration(data.durationSeconds)+
-            (data.observedDeparture?' from departure to last ERP':' between first and last ERP'))),button('View drive',()=>{
-          activeDriveId=drive.id;open('drive-detail');
-        },'lookup-action','drive:'+drive.id));
+            (data.observedDeparture?' from departure to last ERP':' between first and last ERP'))));
+      if (data.endedAt!=null) {
+        const ending=driveEnding(drive,data);
+        card.append(el('small',[ending.title,ending.duration ?? ending.source,
+          ending.duration && data.endpointSource==='last-gps-fix'?'Arrival unknown':''].filter(Boolean).join(' · ')));
+      }
+      card.append(button('View drive',()=>{
+        activeDriveId=drive.id;open('drive-detail');
+      },'lookup-action','drive:'+drive.id));
       if (!drive.excluded && !learning.result.route)
         card.append(button('Create journey from drive',()=>startFromDrive(drive),'lookup-action','create:'+drive.id));
       root.append(card);
@@ -1535,6 +1551,13 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       else step(item.gantry?.location ?? findJourneyGantry(item.id).location,
         stamp(item.time)+' · GPS-bracketed · '+amount(item.charge)+(item.segmentSeconds==null?'':' · '+
         compactDuration(item.segmentSeconds)+' from previous gantry'));
+    }
+    if (data.endedAt!=null) {
+      const ending=driveEnding(drive,data);
+      step(ending.title || 'Journey end',ending.source+(data.endpointAt==null?'':' · '+stamp(data.endpointAt)));
+      if (ending.duration) root.append(el('p',ending.duration,'drive-journey-duration'));
+      if (data.endpointSource!=='last-gps-fix')
+        root.append(el('small','Drive ended · '+stamp(data.endedAt)));
     }
     root.append(timeline);
     if (!drive.excluded && !learning.result.route)

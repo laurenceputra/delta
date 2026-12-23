@@ -89,6 +89,8 @@ Open **Learning progress** in journey details or the route timeline to see which
 
 Starting-location collection is optional. In **Settings → Journeys & privacy**, pause collection without erasing saved places or earlier starts. **Remove local ERP data** offers separate, confirmed actions for starting areas and crossing history. Drive records expire after 30 days by default, or 90 days if selected. If you remove a place, its journey still keeps its timings and can be linked to another place.
 
+A recorded ERP drive can show the first fix of its final confirmed local stop as its arrival. **Journey duration** runs from observed departure to observed arrival. Time to the last ERP gantry is listed separately. A GPS gap supplies a last-fix time rather than an arrival. **Store approximate ending locations** is off by default and can be enabled independently in **Settings → Journeys & privacy**. Turning it off erases saved ending locations while keeping drive timing and ERP crossings.
+
 ### Plan ERP costs
 
 Open **ERP → Journeys → Plan** on a saved journey. Pick a date and departure time in Singapore, vehicle, and starting area. For example, compare two CTE entrances for a 17:50 departure. The selected route shows ERP cost, its timing source, and any supported cheaper time. Use the time controls or select a cell in the comparison table. **Plan** is available on journey cards, journey details, and route timelines. Use **Edit crossing times** to try changes for this plan only. **How this was calculated** shows individual rates and schedule change times.

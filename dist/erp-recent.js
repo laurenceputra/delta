@@ -107,7 +107,7 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
   let forecastRevision=0;
   let enabled=read(storage,ENABLED,true)!==false;
   const savedSettings=read(storage,SETTINGS,{});
-  const settings={retention:30,origins:false,selected:'auto',zones:[],...savedSettings};
+  const settings={retention:30,origins:false,destinations:false,selected:'auto',zones:[],...savedSettings};
   if (!savedSettings.originsConfigured && !settings.origins && settings.selected==='none' && !settings.zones.length)
     settings.selected='auto';
   const storeSettings=()=>{write(storage,SETTINGS,settings);notify();};
@@ -119,7 +119,11 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     routeEvidence:drive.routeEvidence ?? {checkpoints:[]}, routeAssignment:drive.routeAssignment ?? null,
     excluded:drive.excluded===true,
     openedAt:finite(drive.openedAt)?drive.openedAt:null,
-    ...(drive.endReason==='gps-gap' && finite(drive.endedAt) ? {endedAt:drive.endedAt,endReason:drive.endReason} : {}),
+    ...(finite(drive.endedAt) && ['gps-gap','manual','automatic','page-exit','mode-change'].includes(drive.endReason) ?
+      {endedAt:drive.endedAt,endReason:drive.endReason} : {}),
+    ...(finite(drive.arrivalAt) ? {arrivalAt:drive.arrivalAt} : {}),
+    ...(settings.destinations && drive.destination ? {destination:drive.destination,
+      destinationZoneId:drive.destinationZoneId ?? null} : {}),
     startedAt:finite(drive.startedAt)?drive.startedAt:null,
     departureSource:hasObservedDeparture(drive)?'observed':finite(drive.startedAt)?'legacy':null,
     vehicle:Object.hasOwn(VEHICLE_CLASSES,drive.vehicle)?drive.vehicle:'car',
@@ -132,6 +136,14 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
   const pending=new Map();
 
   function save() { write(storage,KEY,drives); }
+  function eraseDestinations() {
+    for (const drive of drives) {delete drive.destination;delete drive.destinationZoneId;}
+    save();
+  }
+  function detachDestination(id) {
+    for (const drive of drives)
+      if (id==null || drive.destinationZoneId===id) delete drive.destinationZoneId;
+  }
   function prune(now=Date.now()) {
     const valid=drives.filter(drive=>Array.isArray(drive?.events) && drive.events.length &&
       now-drive.events.at(-1).time<=settings.retention*DAY).slice(-LIMIT);
@@ -285,10 +297,20 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       if (boundary && completed && drives.includes(completed)) {
         completed.endedAt=Math.max(boundary.at,completed.events.at(-1).time);
         completed.endReason=boundary.reason;
+        if (['manual','automatic'].includes(boundary.reason) && finite(boundary.arrivalAt) && boundary.arrivalAt>=completed.events.at(-1).time &&
+            boundary.arrivalAt<=completed.endedAt) completed.arrivalAt=boundary.arrivalAt;
+        if (settings.destinations && (completed.arrivalAt!=null || boundary.reason==='gps-gap')) {
+          const destination=approximateOrigin(boundary.point);
+          if (destination) {
+            completed.destination=destination;
+            completed.destinationZoneId=originZone(settings.zones,destination);
+          }
+        }
         save();notify();
+        return structuredClone(completed);
       }
+      return null;
     },
-    activeCrossingCount:()=>active?.events.length ?? 0,
     observe,
     prune,
     suggestions(journeys,now=Date.now()){prune(now);return recentSuggestions(drives,journeys,dismissed,settings.zones);},
@@ -340,6 +362,10 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     settings:()=>structuredClone(settings),
     configure(values){
       forecastRevision++;
+      if ('destinations' in values) {
+        settings.destinations=!!values.destinations;
+        if (!settings.destinations) eraseDestinations();
+      }
       if ('retention' in values) settings.retention=values.retention===90 ? 90 : 30;
       if ('selected' in values) settings.selected=values.selected;
       if ('origins' in values) {
@@ -352,10 +378,12 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       }
       prune();storeSettings();
     },
+    eraseDestinations(){eraseDestinations();notify();},
     eraseOrigins(){
       forecastRevision++;
       stationary=null;departureCandidate=null;
       settings.zones=[];
+      detachDestination();
       if (settings.selected!=='auto') settings.selected='none';
       for (const drive of [...drives,active].filter(Boolean)) removeOrigin(drive);
       save();storeSettings();
@@ -370,6 +398,7 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       const updated={...center,id:zone?.id ?? crypto.randomUUID(),name:name.trim().slice(0,48),radius};
       settings.zones=settings.zones.filter(item=>item.id!==updated.id).concat(updated);
       if (zone && materiallyMovedPlace(zone,updated)) {
+        detachDestination(zone.id);
         for (const drive of [...drives,active].filter(Boolean))
           if (drive.zoneId===zone.id) removeOrigin(drive);
         save();
@@ -380,6 +409,7 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     deleteZone(id){
       forecastRevision++;
       settings.zones=settings.zones.filter(zone=>zone.id!==id);
+      detachDestination(id);
       if(settings.selected===id) settings.selected='none';
       for(const drive of [...drives,active].filter(Boolean)) if(drive.zoneId===id) removeOrigin(drive);
       save();storeSettings();

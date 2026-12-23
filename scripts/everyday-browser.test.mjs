@@ -2090,3 +2090,71 @@ test('visible GPS gaps reset the dashboard with parking and crossing history dis
     assert.equal(await page.evaluate(()=>window.clearCount),1);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
+
+test('observed journey end survives reload and destination erasure updates the ended summary',async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+    const at=Date.parse('2026-12-17T07:50:26+08:00');
+    await page.clock.install({time:at-60_000});
+    await page.addInitScript(()=>{
+      navigator.geolocation.watchPosition=callback=>{window.endSample=callback;return 1;};
+      navigator.geolocation.clearWatch=()=>{};
+    });
+    await page.goto(url);
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedButton').click();
+    await page.clock.pauseAt(at);
+    await page.locator('#settingsButton').click();
+    await page.locator('#erpHistorySettings > summary').click();
+    const destinations=page.locator('#erpDestinationsEnabled');
+    assert.equal(await destinations.isChecked(),false);
+    await destinations.check();
+    await page.locator('#closeInfoButton').click();
+    await page.evaluate(async()=>{
+      const {sampleAt}=await import('./engine.js');
+      const {roads}=await (await fetch('./data/roads.json')).json();
+      const {roads:local}=await (await fetch('./data/local-roads.json')).json();
+      const cte=['osm-way-652551699','osm-way-482108838','osm-way-482108839'].map(id=>roads.find(road=>road.id===id));
+      const localRoad=local.find(road=>road.id==='osm-way-25992222');
+      window.arrivalFix=(index,distance,speed)=>window.endSample({coords:{...sampleAt(index<0?localRoad:cte[index],distance),
+        speed,accuracy:5},timestamp:Date.now()});
+    });
+    for (const [index,distance] of [[0,161],[0,181],[0,201],[0,221],[0,241],[1,17],[2,5]]) {
+      await page.clock.runFor(1000);
+      await page.evaluate(([i,d])=>window.arrivalFix(i,d,20),[index,distance]);
+    }
+    for(let index=0;index<15;index++) {
+      await page.clock.runFor(3000);
+      await page.evaluate(()=>window.arrivalFix(-1,10,0));
+    }
+    await page.locator('#sessionAction').click();
+    await page.getByRole('button',{name:'I’m parked — end drive'}).click();
+    const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-recent'))[0]);
+    const drive=await stored();
+    assert.equal(drive.endReason,'manual');
+    assert.ok(drive.arrivalAt>=drive.events[0].time && drive.endedAt-drive.arrivalAt>=5000);
+    assert.equal(drive.destination.latitude,Math.round(drive.destination.latitude*1000)/1000);
+    const summary=page.locator('#sessionEnded');
+    assert.match(await summary.innerText(),/Approximate destination saved/);
+    await page.locator('#settingsButton').click();
+    page.once('dialog',dialog=>dialog.dismiss());
+    await destinations.click();
+    assert.equal(await destinations.isChecked(),true);
+    assert.ok((await stored()).destination);
+    page.once('dialog',dialog=>dialog.accept());
+    await destinations.uncheck();
+    assert.equal((await stored()).destination,undefined);
+    assert.equal((await stored()).arrivalAt,drive.arrivalAt);
+    await page.locator('#closeInfoButton').click();
+    assert.doesNotMatch(await summary.innerText(),/destination/i);
+    await page.reload();
+    await page.locator('#parkedErpButton').click();
+    await page.getByRole('button',{name:'History',exact:true}).click();
+    await page.getByRole('button',{name:'View drive',exact:true}).click();
+    const detail=page.locator('#erpLookup');
+    assert.match(await detail.innerText(),/Observed final stop/);
+    assert.doesNotMatch(await detail.innerText(),/Approximate ending area/);
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});

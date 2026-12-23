@@ -77,9 +77,11 @@
 <label class="settings-toggle"><span>Remember recent ERP crossings</span><input id="collectRecentErp" type="checkbox"></label>
 <label class="settings-field" for="erpRetention">Keep drive history for</label>
 <select id="erpRetention"><option value="30">30 days</option><option value="90">90 days</option></select>
-<p>Crossings and recorded starting areas expire after this period. Saved places and journeys stay until you remove them. Everything stays on this device.</p>
+<p>Crossings and recorded starting and ending areas expire after this period. Saved places and journeys stay until you remove them. Everything stays on this device.</p>
 <label class="settings-toggle"><span>Store approximate starting locations</span><input id="erpOriginsEnabled" type="checkbox" aria-describedby="erpOriginsHelp"></label>
 <p id="erpOriginsHelp">Turn off to pause collection for future starts. Saved places and past starting areas remain available.</p>
+<label class="settings-toggle"><span>Store approximate ending locations</span><input id="erpDestinationsEnabled" type="checkbox" aria-describedby="erpDestinationsHelp"></label>
+<p id="erpDestinationsHelp">Keep an approximate ending area with recent ERP drives on this device. Turning this off erases stored ending locations.</p>
 <div class="settings-actions">
   <button id="manageSavedPlaces" class="secondary-button" type="button">Manage saved places</button>
   <button id="manageErpJourneys" class="secondary-button" type="button">Manage saved journeys</button>
@@ -88,6 +90,7 @@
 <details class="settings-removal"><summary>Remove local ERP data</summary>
 <div class="settings-danger">
   <button id="eraseErpOrigins" class="secondary-button" type="button">Erase saved places and starting areas</button>
+  <button id="eraseErpDestinations" class="secondary-button" type="button">Erase recorded ending locations</button>
   <button id="clearRecentErp" class="secondary-button" type="button">Clear recent ERP crossings</button>
 </div></details>
 </div></details>

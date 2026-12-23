@@ -7,6 +7,11 @@ export function observedDriveTimeline(drive, catalog, snapshot) {
   const last=drive.events.at(-1)?.time;
   const departure=Number.isFinite(drive.startedAt) && drive.startedAt<=first ? drive.startedAt : null;
   const observedDeparture=departure!=null && drive.departureSource==='observed';
+  const endedAt=Number.isFinite(drive.endedAt) && drive.endedAt>=last ? drive.endedAt : null;
+  const arrival=Number.isFinite(drive.arrivalAt) && drive.arrivalAt>=last && endedAt!=null &&
+    drive.arrivalAt<=endedAt && drive.endReason!=='gps-gap' ? drive.arrivalAt : null;
+  const endpointAt=arrival ?? (drive.endReason==='gps-gap'?endedAt:null);
+  const endpointSource=arrival!=null?'observed-stop':endpointAt!=null?'last-gps-fix':null;
   const crossings=drive.events.map((event,index)=>{
     const gantry=byId.get(event.id);
     const prior=drive.events[index-1];
@@ -23,7 +28,9 @@ export function observedDriveTimeline(drive, catalog, snapshot) {
   const entry=drive.events.find(event=>event.entry)?.entry;
   const ordered=[...[...anchors.values()].map(anchor=>({...anchor,kind:'entry'})),...crossings.map(event=>({...event,kind:'gantry'}))]
     .sort((a,b)=>a.time-b.time);
-  return {first,last,departure,observedDeparture,entry,crossings,ordered,
+  return {first,last,departure,observedDeparture,entry,crossings,ordered,arrival,endedAt,endpointAt,endpointSource,
+    journeySeconds:observedDeparture && arrival!=null ? (arrival-departure)/1000 : null,
+    toLastFixSeconds:observedDeparture && endpointSource==='last-gps-fix' ? (endpointAt-departure)/1000 : null,
     total:verified ? crossings.reduce((amount,crossing)=>amount+crossing.charge,0) : null,
     durationSeconds:observedDeparture ? (last-departure)/1000 : crossings.length>1 ? (last-first)/1000 : null};
 }

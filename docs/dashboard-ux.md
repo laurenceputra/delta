@@ -40,6 +40,10 @@ Open a route timeline from journey details or **Manage routes** to see the origi
 
 **History** lists recorded drives with a compact summary. Open **View drive** for the chronological crossings and entry anchors. Mapped boundary estimates are labelled and excluded from verified entry timing. Historical charge estimates use the recorded crossing times and vehicle class, and remain unavailable if any tariff is unverified. Route assignment changes take effect only after saving. Excluding a drive retains its record and removes it from learning. Deleting removes it from this device.
 
+When a recorded ERP drive is manually ended while parked or ends automatically, a final reliable local stop can supply arrival at the first fix of that stationary period. End-button time and countdown time do not count as arrival. A long GPS gap records its last reliable fix as an approximate endpoint and leaves arrival unknown. A page exit or mode change can close the record without establishing arrival. Show whole journey duration only with observed departure and arrival. Keep it separate from time to the last ERP or time to the last GPS fix.
+
+In **Settings → Journeys & privacy**, **Store approximate ending locations** is separate and off by default. Only fixes collected with that setting on can supply a rounded ending location. Match a saved place only if the uncertainty lies inside one place without overlapping another. Do not store an expressway, ramp or tunnel as a destination. Disabling ending locations or erasing them from **Remove local ERP data** retains timestamps and ERP crossings. No drive without a crossing is added to ERP History.
+
 ## Plan an ERP journey
 
 In ERP, open **Journeys** and choose **Plan** on a saved journey. Journey details and route timelines open the same planner through **Plan**. Select a Singapore date and time, vehicle, and a common starting area. Use **Departure** with a saved or learned starting area. Use **First gantry crossing** to compare routes that start at the same gantry. The primary and alternative routes are evaluated against the same selection.

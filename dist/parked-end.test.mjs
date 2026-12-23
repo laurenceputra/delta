@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ParkedEnd } from './parked-end.js';
+import { ArrivalEvidence, ParkedEnd } from './parked-end.js';
 
 const minute=60_000;
 const fix=(at,speed=0,longitude=103.8)=>({at,speed,latitude:1.3,longitude,accuracy:5});
@@ -87,4 +87,36 @@ test('uncertain road context clears the stopped-duration snapshot',()=>{
   state.observe(fix(31_000),true);
   assert.equal(state.stationary.at,31_000);
   assert.equal(state.parkedDurationMs,27_000);
+});
+
+test('arrival is the first reliable sample of the final sustained local stop',()=>{
+  const state=new ArrivalEvidence();
+  for (const at of [10_000,13_000,16_000]) state.observe({...fix(at),recordable:true},true);
+  state.observe({...fix(19_000,22),recordable:true},true);
+  for (const at of [22_000,25_000,28_000,31_000]) state.observe({...fix(at),recordable:true},true);
+  const boundary=state.boundary('automatic',32_000);
+  assert.equal(boundary.at,32_000);
+  assert.equal(boundary.arrivalAt,22_000);
+  assert.equal(boundary.point.at,22_000);
+  assert.equal(state.boundary('page-exit',32_000).arrivalAt,null);
+  assert.equal(state.boundary('mode-change',32_000).arrivalAt,null);
+  state.interrupt();
+  assert.equal(state.boundary('manual',32_000).arrivalAt,null);
+  const gap=state.boundary('gps-gap',31_000);
+  assert.equal(gap.arrivalAt,undefined);
+  assert.equal(gap.point.at,31_000);
+});
+
+test('arrival works without location consent and gap endpoints are local only',()=>{
+  const state=new ArrivalEvidence();
+  state.observe({...fix(1000),recordable:false},true);
+  state.observe({...fix(4000),recordable:true},true);
+  state.observe({...fix(7000),recordable:true},true);
+  assert.equal(state.boundary('manual',8000).arrivalAt,1000);
+  assert.equal(state.boundary('manual',8000).point,null,'enabling later must not save the pre-consent stop fix');
+  state.eraseLocations();
+  assert.equal(state.boundary('gps-gap',7000).point,null);
+  state.observe({...fix(9000),recordable:true},false);
+  assert.equal(state.boundary('gps-gap',9000).point,null);
+  assert.equal(state.boundary('manual',10_000).arrivalAt,null);
 });
