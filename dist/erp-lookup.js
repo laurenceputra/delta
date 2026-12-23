@@ -464,14 +464,15 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     row.append(detail,saveStar(gantry));
     return row;
   }
-  function routeTimingEvidence(journey, profiles=journeys) {
+  function routeTimingEvidence(journey, profiles=journeys, targetAt=sgtTime(selection.date,journey.time)) {
     const saved=profiles.find(item=>item.id===journey.id);
-    const context=saved && journey.routeId ? {journeys:profiles,routeId:journey.routeId,mode:journey.mode,learnedAfter:saved.learnedAfter} : null;
+    const context=saved && journey.routeId ? {journeys:profiles,routeId:journey.routeId,mode:journey.mode,learnedAfter:saved.learnedAfter,
+      timingOptions:{targetAt,holidays:ERP_SNAPSHOT.holidays}} : null;
     return recentErp.timingEvidence(journey.gantries,journey.vehicle,journey.timingOrigin,Date.now(),context);
   }
 
-  function journeyTiming(journey, profiles=journeys) {
-    return journey.timingSource==='observed' ? observedJourneyTiming(journey,routeTimingEvidence(journey,profiles).stats) :
+  function journeyTiming(journey, profiles=journeys, targetAt) {
+    return journey.timingSource==='observed' ? observedJourneyTiming(journey,routeTimingEvidence(journey,profiles,targetAt).stats) :
       {offsets:journeyOffsets(journey),source:'Manual timing'};
   }
 
@@ -505,10 +506,11 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
   function timingSourceLabel(route,timing) {
     if (!needsTravelTime(route)) return 'Price uses the first crossing time directly.';
     if (!timing.offsets.length) return 'Travel time needed';
-    return {
+    const source={
       'Observed median':'Typical travel times from drives',
       'Observed median + manual timing':'Typical and saved travel times',
     }[timing.source] ?? 'Saved travel times';
+    return timing.broader ? source+' · broader days' : source;
   }
 
   function drawLearning(route,evidence) {
@@ -562,12 +564,12 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       if (summaryRouteId && route.routeId!==summaryRouteId || route.timingSource!=='observed' ||
           route.vehicle!==choices.vehicle || route.mode!==choices.mode ||
           (route.originZone || route.timingOrigin || '')!==choices.origin) continue;
-      const reading=journeyTiming(route);
+      const reading=journeyTiming(route,journeys,start);
       if (reading.offsets.length && reading.source.startsWith('Observed median')) learned.set(route.routeId,reading);
     }
     const savedOnly=summaryRouteId && journeyRoutes(journey).find(route=>route.routeId===summaryRouteId)?.timingSource==='manual';
     const plans=planErp({snapshot:ERP_SNAPSHOT,catalog:gantries(),journey,journeys,
-      drives:savedOnly?[]:recentErp.planningHistory(),...choices,start,summaryRouteId,
+      drives:savedOnly?[]:recentErp.planningHistory(),...choices,start,summaryRouteId,asOf:Date.now(),retentionDays:recentErp.settings().retention,
       learnedOffsets:new Map([...learned].map(([id,reading])=>[id,reading.offsets]))});
     return {plans,learned};
   }
@@ -576,13 +578,13 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const temporary=choices.temporaryOffsets?.has(plan.route.routeId);
     const direct=!needsTravelTime({...plan.route,mode:choices.mode});
     const learned=reading && schedule ? timingSourceLabel(plan.route,reading) : null;
-    const typical=plan.route.timingSource!=='manual' && !temporary && !direct && observed?.price && observed.verified===plan.count && plan.count>=3;
-    const total=typical ? observed.price.median : schedule?.total;
+    const typical=plan.route.timingSource!=='manual' && !temporary && !direct && Number.isFinite(observed?.price?.estimate) && observed.verified===plan.count && plan.count>=3;
+    const total=typical ? observed.price.estimate : schedule?.total;
     const crossings=schedule?.crossings ?? observed?.incompleteCrossings ?? [];
     const status=plannerPriceStatus(ERP_SNAPSHOT,crossings,start,crossings.length?'ready':plan.timingStatus);
     return {temporary,direct,typical,total,crossings,status,learned,
       text:total==null?priceReasons[status]:plannerRate(total),
-      source:temporary?'Temporary crossing times':direct?'Rate at first crossing':typical?'Typical travel times':
+      source:temporary?'Temporary crossing times':direct?'Rate at first crossing':typical?(plan.cohortKey?'Typical travel times':'Typical travel times · broader days'):
         learned ?? 'Saved travel times'};
   }
 
@@ -593,9 +595,9 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const {plans,learned}=evaluatePlan(journey,choices,start,primary.routeId);
     const plan=plans[0];
     const price=plan?planPrice(plan,choices,start,learned.get(primary.routeId)):{text:'Choose a valid Singapore time'};
-    const saving=price.typical ? plan.firstCheaper && {time:plan.firstCheaper.time,cents:plan.firstCheaper.savings.median} :
+    const saving=price.typical ? plan.firstCheaper && {time:plan.firstCheaper.time,cents:plan.firstCheaper.savings.estimate} :
       plan?.manualCheaper && {time:plan.manualCheaper.time,cents:plan.manualCheaper.saving};
-    const seconds=price.typical ? plan.gantryTimes.at(-1)?.median : plan?.offsets.at(-1);
+    const seconds=price.typical ? plan.gantryTimes.at(-1)?.estimate : plan?.offsets.at(-1);
     const count=recentErp.planningHistory().filter(drive=>resolveJourneyRoute(journeys,drive).journey?.id===journey.id).length;
     return {primary,price,saving,count,seconds};
   }
@@ -1156,10 +1158,10 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       const option=observed ? active.firstCheaper : null;
       if (option) {
         headline.append(el('p','Cheaper at '+when(option.time)+' · '+priceRange(option.price)),
-          el('small',option.cheaper+' of '+active.count+' drives cheaper · '+amount(option.savings.median)+' typical saving'),
+          el('small',option.cheaper+' of '+active.count+' drives cheaper · '+amount(option.savings.estimate)+' typical saving'),
           button('Use '+when(option.time),()=>shift(option.time,active.route.routeId),'lookup-action journey-plan-action'));
         const largest=active.largestSaving;
-        if(largest.time!==option.time) headline.append(el('small','Largest supported saving · '+amount(largest.savings.median)+' at '+
+        if(largest.time!==option.time) headline.append(el('small','Largest supported saving · '+amount(largest.savings.estimate)+' at '+
           when(largest.time)+' · '+largest.cheaper+' of '+active.count+' drives cheaper'));
       } else if (active.manualCheaper && !observed) {
         const cheaper=active.manualCheaper;
@@ -1431,7 +1433,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       if (Number.isFinite(offset) && Number.isFinite(previous)) details.push(index ?
         compactDuration(offset-previous)+' from previous gantry' : route.mode==='first' ? 'First crossing timing anchor' :
           compactDuration(offset)+' from '+(route.mode==='entry'?'entry':'departure'));
-      if (stats) details.push(stats.count+' observed · '+(stats.median==null?'':compactDuration(stats.median)+' typical · ')+
+      if (stats) details.push(stats.count+' observed · '+(stats.median==null?'':compactDuration(stats.median)+' unweighted median · ')+
         compactDuration(stats.min)+'–'+compactDuration(stats.max));
       step(gantry.location,details,button('Edit gantry '+(index+1),()=>{
         const select=selectControl(gantries().filter(option=>option.id===id || !route.gantries.includes(option.id))
@@ -1463,7 +1465,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
         const stat=row[key];
         if (key==='interval' && id===route.gantries[0]) continue;
         observations.append(el('small',label+' · '+(stat?stat.count+' observed · '+
-          (stat.median==null?'':compactDuration(stat.median)+' typical · ')+
+          (stat.median==null?'':compactDuration(stat.median)+' unweighted median · ')+
           compactDuration(stat.min)+'–'+compactDuration(stat.max):'Unobserved')));
       }
     }

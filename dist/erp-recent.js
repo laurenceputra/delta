@@ -1,3 +1,4 @@
+import { estimateDriveTimings } from './erp-estimator.js';
 import { journeySignature, sgtParts } from './erp-journeys.js';
 import { roadLengthM } from './engine.js';
 import { VEHICLE_CLASSES } from './erp.js';
@@ -37,25 +38,50 @@ function distribution(values) {
     min:Math.min(...values),max:Math.max(...values)} : null;
 }
 
-export function observedTimings(drives, ids) {
+export function observedTimings(drives, ids, timingOptions=null) {
   const rows = drives.filter(drive => journeySignature(drive.events.map(event=>event.id)) === journeySignature(ids));
   const seconds = value => Math.round(value/1000);
+  const weight = entries=>timingOptions && estimateDriveTimings(entries,timingOptions);
+  const timings = (entries,index,weighted=weight(entries))=>{
+    const stat=distribution(entries.map(entry=>entry.offsetsSeconds[index]));
+    if (!stat || !weighted) return stat;
+    return {...stat,estimate:weighted.estimates[index] ?? null,usable:weighted.samples.length,
+      broader:!!weighted.weights && !weighted.sameDay};
+  };
+  const entriesFor = (anchorFor,indices) => rows.flatMap(drive=>{
+    const anchorAt=anchorFor(drive);
+    const completedAt=drive.endedAt ?? drive.events.at(-1)?.time;
+    if (!finite(anchorAt) || indices.some(index=>drive.events[index].time<anchorAt)) return [];
+    return [{driveId:drive.id,anchorAt,completedAt,
+      offsetsSeconds:indices.map(index=>seconds(drive.events[index].time-anchorAt))}];
+  });
+  const departures=entriesFor(drive=>finishedDrive(drive) && !drive.originRemoved && hasObservedDeparture(drive) ?
+    drive.startedAt : null,ids.map((_,index)=>index));
+  const weightedDepartures=weight(departures);
+  const intervals=rows.flatMap(drive=>{
+    const {events}=drive;
+    const offsetsSeconds=events.slice(1).map((event,index)=>seconds(event.time-events[index].time));
+    if (!offsetsSeconds.length || offsetsSeconds.some(value=>!finite(value) || value<=0)) return [];
+    const entry=events[0].entry;
+    const anchorAt=timingOptions?.mode==='departure' && finishedDrive(drive) && !drive.originRemoved &&
+      hasObservedDeparture(drive) && drive.startedAt<=events[0].time ? drive.startedAt :
+      timingOptions?.mode==='entry' && entry?.source==='confirmed-mainline' && entry.time<=events[0].time ?
+        entry.time : events[0].time;
+    return [{driveId:drive.id,anchorAt,completedAt:drive.endedAt ?? events.at(-1).time,offsetsSeconds}];
+  });
+  const weightedIntervals=weight(intervals);
   return ids.map((id,index)=>({
     id,
-    departure:distribution(rows.flatMap(drive => finishedDrive(drive) && !drive.originRemoved && hasObservedDeparture(drive) && drive.startedAt <= drive.events[index].time ?
-      [seconds(drive.events[index].time-drive.startedAt)] : [])),
-    entry:distribution(rows.flatMap(drive => {
-      const {events}=drive;
-      return finishedDrive(drive) && events[index].entry?.source==='confirmed-mainline' &&
-      finite(events[index].entry.time) && events[index].entry.time<=events[index].time ?
-      [seconds(events[index].time-events[index].entry.time)] : [];
-    })),
-    interval:index ? distribution(rows.map(({events})=>seconds(events[index].time-events[index-1].time))
-      .filter(value=>value>0)) : null,
+    departure:timings(departures,index,weightedDepartures),
+    entry:timings(entriesFor(drive=>{
+      const entry=drive.events[index].entry;
+      return finishedDrive(drive) && entry?.source==='confirmed-mainline' ? entry.time : null;
+    },[index]),0),
+    interval:index ? timings(intervals,index-1,weightedIntervals) : null,
   }));
 }
 
-export function recentSuggestions(drives, journeys, dismissed=[], zones=[], includeAssigned=false) {
+export function recentSuggestions(drives, journeys, dismissed=[], zones=[], includeAssigned=false, timingOptions=null) {
   const saved=journeys.map(journey=>({...journey,vehicle:journey.vehicle ?? 'car'}));
   const groups=new Map();
   for (const drive of drives) {
@@ -63,7 +89,7 @@ export function recentSuggestions(drives, journeys, dismissed=[], zones=[], incl
     const ids=drive.events.map(event=>event.id), signature=journeySignature(ids);
     const time=sgtParts(drive.events[0].time).time;
     const band=time<'12:00'?'Morning':'Evening';
-    const key=band+':'+signature+':'+(drive.vehicle ?? 'car');
+    const key=(timingOptions?'All times':band)+':'+signature+':'+(drive.vehicle ?? 'car');
     if (dismissed.includes(key)) continue;
     if (drive.excluded || drive.routeAssignment && !includeAssigned) continue;
     const evidence=drive.routeEvidence;
@@ -94,7 +120,7 @@ export function recentSuggestions(drives, journeys, dismissed=[], zones=[], incl
     const reliable=starts.length>=(samples.length>=3?3:1);
     const durations=starts.map(sample=>Math.round((sample.events[0].time-sample.startedAt)/1000));
     const base=reliable ? (starts[0]?.startedAt ?? samples[0].events[0].time) : samples[0].events[0].time;
-    return { key:group.key,ids:group.ids,band:group.band,zoneId:samples[0].zoneId,routeEvidence:group.routeEvidence,originLabel:group.originLabel,stats:observedTimings(samples,group.ids),count:samples.length,latest:samples[0].events[0].time,
+    return { key:group.key,ids:group.ids,band:group.band,zoneId:samples[0].zoneId,routeEvidence:group.routeEvidence,originLabel:group.originLabel,stats:observedTimings(samples,group.ids,timingOptions),count:samples.length,latest:samples[0].events[0].time,
       recurring:samples.length>=3, timing:{
         vehicle:samples[0].vehicle ?? 'car',
         mode:reliable?'departure':'first',
@@ -376,11 +402,13 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
         })()));
       const allowed=matching.filter(drive=>!origin || drive.zoneId===origin ||
         routeContext && drive.routeAssignment?.routeId===routeContext.routeId);
-      const cohorts=recentSuggestions(allowed,[],[],settings.zones,!!routeContext);
+      const timingOptions=routeContext?.timingOptions && {...routeContext.timingOptions,mode:routeContext.mode,asOf:now,retentionDays:settings.retention};
+      const cohorts=recentSuggestions(allowed,[],[],settings.zones,!!routeContext,timingOptions);
+      const supports=stat=>timingOptions ? stat?.estimate!=null : stat?.median!=null;
       const mode=routeContext?.mode;
       const qualified=cohorts.filter(cohort=>cohort.stats.some(row=>mode ?
-        (mode!=='first' && row[mode]?.median!=null) || row.interval?.median!=null :
-        [row.departure,row.entry,row.interval].some(stat=>stat?.median!=null)));
+        (mode!=='first' && supports(row[mode])) || supports(row.interval) :
+        [row.departure,row.entry,row.interval].some(supports)));
       const cohort=qualified.length===1 ? qualified[0] : cohorts.length===1 ? cohorts[0] : null;
       return {stats:cohort?.stats ?? [],matched:matching.filter(finishedDrive).length,
         partial:matching.filter(drive=>driveCompletion(drive)==='partial').length,eligible:cohort?.count ?? 0,

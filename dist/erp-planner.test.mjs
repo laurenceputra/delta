@@ -19,7 +19,7 @@ const drive=(id,first,second,overrides={})=>{
 };
 const drives=[drive(1,90,130),drive(2,130,240),drive(3,210,260)];
 const request=(options={})=>planErp({snapshot,catalog,journey,journeys:[journey],drives,
-  vehicle:'car',origin:'home',start:at('17:51'),...options});
+  vehicle:'car',origin:'home',start:at('17:51'),asOf:at('00:00','2026-12-21'),...options});
 
 test('correlated per-drive tariff totals, nearby times and first majority cheaper time',()=>{
   const [primary,alternate]=request();
@@ -124,4 +124,17 @@ test('CTE saved first-crossing estimate distinguishes a cheaper cutoff and a par
   const later=plan.manualOptions.find(option=>option.time===at('18:03:41'));
   assert.equal(later.total,null);
   assert.deepEqual(later.crossings.map(crossing=>crossing.cents),[null,300]);
+});
+
+test('destination duration requires three completed compatible ends and ignores expired conflicting ends',()=>{
+  const full=drives.map(item=>{
+    const arrivalAt=item.events.at(-1).time+120_000;
+    return {...item,arrivalAt,endedAt:arrivalAt+10_000,destinationZoneId:'office'};
+  });
+  const expired={...full[0],id:'older',destinationZoneId:'other',startedAt:full[0].startedAt-60*86400_000,
+    arrivalAt:full[0].arrivalAt-60*86400_000,endedAt:full[0].endedAt-60*86400_000,
+    events:full[0].events.map(event=>({...event,time:event.time-60*86400_000}))};
+  assert.equal(request({drives:[...full,expired]})[0].destinationTiming.count,3);
+  assert.equal(request({drives:[full[0],full[1],{...full[2],destinationZoneId:'other'}]})[0].destinationTiming,null);
+  assert.equal(request({drives:[full[0],full[1],{...full[2],arrivalAt:undefined}]})[0].destinationTiming,null);
 });

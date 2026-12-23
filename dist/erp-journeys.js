@@ -57,20 +57,24 @@ export function estimateInterval(from,to) {
   return Math.max(15,Math.ceil((to.routeMetres-from.routeMetres)/20/15)*15);
 }
 export function observedJourneyTiming(journey, stats) {
-  let usedObserved=false, usedManual=false;
+  let usedObserved=false, usedManual=false, broader=false;
+  const duration = stat => stat && ('estimate' in stat ? stat.estimate : stat.median);
   const offsets=[];
   for (const [index] of journey.gantries.entries()) {
     const row=stats[index];
     const previous=index ? offsets.at(-1) : 0;
-    const anchored=journey.mode==='first' ? null : row?.[journey.mode]?.median;
-    const interval=index && row?.interval?.median>0 ? previous+row.interval.median : null;
+    const anchored=journey.mode==='first' ? null : duration(row?.[journey.mode]);
+    const segment=duration(row?.interval);
+    const interval=index && segment>0 ? previous+segment : null;
     if (!index && journey.mode==='first') {
       offsets.push(0);
     } else if (Number.isFinite(anchored) && (index ? anchored>previous : anchored>=0)) {
       offsets.push(anchored);
+      broader ||= !!row[journey.mode].broader;
       usedObserved=true;
     } else if (interval!=null) {
       offsets.push(interval);
+      broader ||= !!row.interval.broader;
       usedObserved=true;
     } else {
       const seconds=index ? journey.intervals[index-1] : journey.firstSeconds;
@@ -80,7 +84,7 @@ export function observedJourneyTiming(journey, stats) {
       usedManual=true;
     }
   }
-  return {offsets,source:usedObserved ? usedManual ? 'Observed median + manual timing' : 'Observed median' : 'Manual fallback'};
+  return {offsets,source:usedObserved ? usedManual ? 'Observed median + manual timing' : 'Observed median' : 'Manual fallback',...(broader?{broader}:{})};
 }
 
 export function journeyOffsets(journey) {
