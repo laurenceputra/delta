@@ -22,6 +22,18 @@
       <div id="erpStrip" class="erp-strip" aria-label="Estimated ERP ahead" hidden><div id="erpSummary"><span id="erpLabel"></span><strong id="erpMetrics"></strong><span id="erpFarCutoff"></span></div><div id="erpDetail" hidden></div></div>
 
       <section id="drivePanel" class="drive-panel" aria-label="Driving dashboard" hidden>
+    <section id="gpsRecovery" class="gps-recovery" aria-labelledby="gpsRecoveryTitle" hidden>
+      <h2 id="gpsRecoveryTitle">Location access is off</h2>
+      <p id="gpsRecoveryMessage" role="status">Allow precise location for this site while parked, then retry.</p>
+      <details><summary>Help with location permissions</summary>
+        <p>In your browser’s site settings, allow location for Delta. Check that location services and precise location are enabled in your device settings.</p>
+      </details>
+      <div class="gps-recovery-actions">
+        <button id="retryLiveGps" class="primary-button" type="button">I’m parked — retry GPS</button>
+        <button id="gpsDemoButton" class="secondary-button" type="button">Try demo</button>
+        <button id="gpsErpButton" class="secondary-button" type="button">Browse ERP</button>
+      </div>
+    </section>
         <div class="drive-topline"><div><span id="roadHeadingLabel" class="eyebrow">CURRENT ROAD</span><div class="road-heading"><strong id="roadRef">—</strong><span id="roadDirection">Locating road</span></div></div></div>
         <div id="instrumentGrid" class="instrument-grid">
           <div class="speed-card"><div class="card-top"><span>GROUND SPEED</span><span id="speedStatus">—</span></div><div class="speed-readout"><span id="speedValue">—</span><span class="speed-unit">KM/H</span></div><div class="speed-track"><span id="speedTrackFill"></span></div><div class="card-foot"><span id="limitHeading">CURRENT LIMIT</span><div class="limit-stack"><strong id="limitValue">UNKNOWN</strong><span id="limitContext">MAP DATA UNAVAILABLE</span></div></div><div id="speedWarning" class="speed-warning" aria-hidden="true">ABOVE MAPPED LIMIT · CHECK ROAD SIGNS</div></div>
@@ -78,7 +90,25 @@
     <button type="button" id="erpDestination" class="destination" aria-controls="erpLookup"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8m-8 4h6"/></svg><span>ERP</span></button>
     <button id="settingsButton" class="destination" type="button" aria-label="Settings and information" aria-expanded="false" aria-controls="infoDrawer"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 2.8h3.4l.5 2.3a7.3 7.3 0 0 1 1.5.9l2.2-.8 1.7 2.9-1.7 1.6a7.4 7.4 0 0 1 0 1.8l1.7 1.6-1.7 2.9-2.2-.8a7.3 7.3 0 0 1-1.5.9l-.5 2.3h-3.4l-.5-2.3a7.3 7.3 0 0 1-1.5-.9l-2.2.8-1.7-2.9 1.7-1.6a7.4 7.4 0 0 1 0-1.8L4.4 8.1l1.7-2.9 2.2.8a7.3 7.3 0 0 1 1.5-.9l.5-2.3Z" transform="translate(0 1.5)"/><circle cx="12" cy="12" r="2.8"/></svg><span>Settings</span></button>
   </nav>
-  <div id="safetyGate" class="safety-gate" role="dialog" aria-modal="true" aria-labelledby="safetyTitle"><div class="safety-card"><span class="eyebrow">BEFORE YOU BEGIN</span><h2 id="safetyTitle">Park first.</h2><p>Delta supports responsible driving. It is not a tool for speeding, finding a permissible speeding margin, or avoiding enforcement. Obey posted limits and road conditions at all times. Positive delta never permits exceeding the current limit. Choose Everyday or Pace while parked. Do not interact while driving.</p><p>Delta can remember recent ERP crossing times on this device to suggest journeys. You can turn this off or clear them in Settings.</p><button id="parkedButton" class="primary-button" type="button">I’m parked — continue</button><button id="parkedErpButton" class="secondary-button" type="button">I’m parked — browse ERP</button></div></div>
+  <div id="safetyGate" class="safety-gate" role="dialog" aria-modal="true" aria-labelledby="safetyTitle">
+    <div class="safety-card">
+      <h2 id="safetyTitle" tabindex="-1">Drive with Delta</h2>
+      <p class="safety-intro">See speed, upcoming exits and ERP estimates on Singapore expressways.</p>
+      <p class="safety-parking">Set up while parked. Follow road signs and conditions.</p>
+      <dl class="safety-facts">
+        <div><dt>Precise location</dt><dd>Live Drive uses GPS while Delta is open.</dd></div>
+        <div><dt>On-device history</dt><dd>ERP crossings are kept locally for 30 days by default.</dd></div>
+
+      </dl>
+      <label class="safety-motion"><span><strong>Smooth Driving</strong><small>Optional motion feedback</small></span>
+        <input id="gateMotionToggle" type="checkbox"></label>
+      <div class="safety-actions">
+        <button id="parkedButton" class="primary-button" type="button">Start live drive</button>
+        <button id="parkedDemoButton" class="secondary-button" type="button">Try demo</button>
+        <button id="parkedErpButton" class="secondary-button" type="button">Browse ERP</button>
+      </div>
+    </div>
+  </div>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

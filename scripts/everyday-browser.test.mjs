@@ -841,7 +841,7 @@ test('ERP preserves edits and the Drive watch across moving, weak and denied GPS
     assert.equal(await page.locator('#settingsButton').evaluate(node=>node===document.activeElement),true);
     await page.locator('#driveDestination').click();
     assert.equal(await page.locator('#paceViewButton').getAttribute('aria-pressed'),'true');
-    assert.deepEqual(await page.evaluate(()=>[window.watchCount,window.clearCount]),[1,0]);
+    assert.deepEqual(await page.evaluate(()=>[window.watchCount,window.clearCount]),[1,1]);
     await page.locator('#erpDestination').click();
     assert.equal(await page.getByLabel('Journey name').inputValue(),'Unfinished journey');
     await page.locator('#settingsButton').click();
@@ -1063,7 +1063,7 @@ test('a delayed drive launch keeps ERP focus and starts at most one requested wa
         };
         return lock;
       }}});
-      navigator.geolocation.watchPosition=()=>++window.watches;
+      navigator.geolocation.watchPosition=ok=>{window.geoOk=ok;return ++window.watches;};
       navigator.geolocation.clearWatch=()=>{};
       window.DeviceMotionEvent.requestPermission=()=>{window.motionRequests++;return Promise.resolve('granted');};
     });
@@ -1090,6 +1090,9 @@ test('a delayed drive launch keeps ERP focus and starts at most one requested wa
     await page.getByLabel('Journey name').fill('Map still loading');
     await page.locator('#driveDestination').click();
     assert.deepEqual(await page.evaluate(()=>[window.watches,window.motionRequests]),[1,1]);
+    await page.evaluate(()=>window.geoOk({coords:{latitude:1.3,longitude:103.8,accuracy:30,speed:0},timestamp:Date.now()-100}));
+    assert.equal(await page.locator('#wakeButton').getAttribute('aria-pressed'),'false');
+    await page.evaluate(()=>window.geoOk({coords:{latitude:1.3,longitude:103.8,accuracy:5,speed:0},timestamp:Date.now()}));
     await page.locator('#settingsButton').click();
     await page.waitForFunction(()=>document.getElementById('wakeButton').getAttribute('aria-pressed')==='true');
     await page.locator('#wakeButton').click();
@@ -1579,5 +1582,58 @@ test('planner explains the saved CTE cutoff and partial rate after 18:00 SGT', a
     await page.getByRole('button',{name:'Compare',exact:true}).click();
     assert.match(await answer.innerText(),/Saved travel times/);
     assert.doesNotMatch(await answer.innerText(),/Estimated travel times|Temporary comparison/);
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('startup offers three focused paths and denied GPS releases the watch without waking the screen', async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    await page.addInitScript(()=>{
+      window.sensorCalls={watch:0,clear:0,motion:0,wake:0};
+      navigator.geolocation.watchPosition=(_,error)=>{
+        const id=++window.sensorCalls.watch;
+        setTimeout(()=>error({code:1,message:'Denied'}),0);return id;
+      };
+      navigator.geolocation.clearWatch=()=>window.sensorCalls.clear++;
+      window.DeviceMotionEvent.requestPermission=()=>{window.sensorCalls.motion++;return Promise.resolve('granted');};
+      Object.defineProperty(navigator,'wakeLock',{value:{request:async()=>{window.sensorCalls.wake++;return new EventTarget();}}});
+    });
+    const calls=()=>page.evaluate(()=>window.sensorCalls);
+    await page.goto(url);
+    const gate=page.locator('#safetyGate');
+    assert.equal(await gate.isVisible(),true);
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await gate.evaluate(node=>node.contains(document.activeElement)),true);
+    await page.locator('#gateMotionToggle').uncheck();
+    await page.locator('#parkedDemoButton').click();
+    await page.waitForFunction(()=>document.getElementById('modeBadge').textContent.includes('SIMULATED'));
+    assert.deepEqual(await calls(),{watch:0,clear:0,motion:0,wake:0});
+    assert.equal(await page.locator('#driveDestination').evaluate(node=>node===document.activeElement),true);
+    await page.reload();
+    assert.equal(await page.locator('#gateMotionToggle').isChecked(),false);
+    await page.locator('#gateMotionToggle').check();
+    await page.locator('#parkedErpButton').click();
+    assert.deepEqual(await calls(),{watch:0,clear:0,motion:0,wake:0});
+    await page.reload();
+    await page.locator('#parkedButton').click();
+    await page.locator('#gpsRecovery').waitFor();
+    assert.deepEqual(await calls(),{watch:1,clear:1,motion:1,wake:0});
+    await page.getByText('Help with location permissions').click();
+    assert.match(await page.locator('#gpsRecovery').innerText(),/site settings/);
+    await page.locator('#retryLiveGps').click();
+    await page.waitForFunction(()=>window.sensorCalls.clear===2);
+    assert.equal((await calls()).wake,0);
+    await page.locator('#gpsErpButton').click();
+    assert.equal(await page.locator('#erpLookup').isVisible(),true);
+    assert.equal((await calls()).watch,2);
+    await page.route('**/data/roads.json',route=>route.abort());
+    await page.reload();
+    await page.locator('#parkedButton').click();
+    assert.match(await page.locator('#signalText').innerText(),/Road data unavailable · reload to retry/);
+    assert.equal((await calls()).watch,0);
+    await page.locator('#erpDestination').click();
+    assert.equal(await page.locator('#erpLookup').isVisible(),true);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
