@@ -78,7 +78,32 @@ function releaseLiveWake(){
 }
 const parkedEnd=new ParkedEnd();
 const autoEndPreference='delta-auto-end';
-let activeDriveStartedAt=null;
+let activeDriveStartedAt=null, lastReliableVisibleAt=null, waitingAfterGap=false;
+const DRIVE_GAP_MS=30*60_000;
+
+function reconcileDriveGap(now=Date.now()) {
+  const endedAt=lastReliableVisibleAt ?? activeDriveStartedAt;
+  if (mode!=='live' || document.hidden || waitingAfterGap || endedAt==null || now-endedAt<DRIVE_GAP_MS) return;
+  lastReliableVisibleAt=null;
+  waitingAfterGap=true;
+  recentErp.end({at:endedAt,reason:'gps-gap'});
+  activeDriveStartedAt=now;
+  recentErp.start(now,ui.erpVehicle.value,'returning');
+  parkedEnd.reset();
+  showParkedNotice();
+  speedWarningState.reset();
+  clearTimeout(displayTimer);
+  displayTimer=null;
+  displayFix=null;
+  displayPaused=lastFixWeak=false;
+  freshMotionAt=lastDelta=lastKnownEntryTime=lastRenderedFix=null;
+  lastFixTime=0;
+  tracker.reset();
+  resetDashboard();
+  refreshSessionAction();
+  if (!gpsBlocked) setSignal('Waiting for GPS','warn');
+}
+
 
 function parkedWarningAccessible() {
   return !document.hidden && ui.infoDrawer.hidden && !document.querySelector('dialog[open]');
@@ -95,12 +120,9 @@ function showParkedNotice() {
     $('parkedEndAnnouncement').textContent='';
     return;
   }
-  $('parkedEndTitle').textContent=state.returning?'Still driving?':'Looks like you’ve parked';
-  $('parkedEndBody').textContent=state.returning?'GPS was unavailable for a while. End this drive if you’re parked.':
-    'Drive ends in '+state.seconds+' s.';
-  $('parkedEndNow').textContent=state.returning?'I’m parked — end drive':'End now';
-  if (newlyShown) $('parkedEndAnnouncement').textContent=state.returning?
-    'Confirm whether you’re still driving.':'Looks like you’ve parked. Drive ends in one minute unless you keep driving.';
+  $('parkedEndTitle').textContent='Looks like you’ve parked';
+  $('parkedEndBody').textContent='Drive ends in '+state.seconds+' s.';
+  if (newlyShown) $('parkedEndAnnouncement').textContent='Looks like you’ve parked. Drive ends in one minute unless you keep driving.';
 }
 
 function observeParkedEnd(state,fix,now) {
@@ -152,12 +174,13 @@ function initParkedEnd() {
   });
   document.addEventListener('visibilitychange',()=>{
     if (document.hidden) parkedEnd.interrupt();
+    else reconcileDriveGap();
     showParkedNotice();
   });
 }
 
 function clearSession() { speedWarningState.reset();
-  parkedEnd.reset();activeDriveStartedAt=null;showParkedNotice();
+  parkedEnd.reset();activeDriveStartedAt=lastReliableVisibleAt=null;waitingAfterGap=false;showParkedNotice();
   stopGpsWatch();releaseLiveWake();
   gpsBlocked=gpsFixSeen=false;
   $('gpsRecovery').hidden=true;
@@ -629,12 +652,18 @@ function render(state, fix, sourceFix = false) {
   }
 }
 function onFix(position){ if(mode!=='live'||document.visibilityState!=='visible')return; const c=position.coords;const fix={latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy,heading:c.heading,speed:c.speed,timestamp:position.timestamp};try{recordDiagnostic('fix',{fix,phase:'raw-callback'});
-  if (fix.timestamp > Date.now() + GPS_CLOCK_TOLERANCE_MS ||
+  const now=Date.now();
+  reconcileDriveGap(now);
+  if (fix.timestamp > now + GPS_CLOCK_TOLERANCE_MS ||
+      (waitingAfterGap && now-fix.timestamp>=GPS_PAUSE_MS) ||
       (tracker.lastTime != null && fix.timestamp <= tracker.lastTime)) return;
   const state=tracker.update(fix);
-  if(!gpsFixSeen && state.acceptedFix && state.gpsStatus==='fresh' &&
-      fix.accuracy>0 && fix.accuracy<=20 && Date.now()-fix.timestamp<GPS_PAUSE_MS) {
-    gpsFixSeen=true;refreshSessionAction();void smoothDriving.enable();void requestWake();
+  if (state.acceptedFix && state.gpsStatus==='fresh' && fix.accuracy>0 && fix.accuracy<=20 && now-fix.timestamp<GPS_PAUSE_MS) {
+    lastReliableVisibleAt=fix.timestamp;
+    if (!gpsFixSeen || waitingAfterGap) {
+      waitingAfterGap=false;
+      gpsFixSeen=true;refreshSessionAction();void smoothDriving.enable();void requestWake();
+    }
   }recentErp?.observe(tracker,state,fix,Date.now(),ui.erpVehicle.value);if(state?.acceptedFix)lastFixTime=Date.now();recordDiagnostic('state',{fix,match:tracker?.diagnosticSnapshot?.()??null,state:{status:state.status,reason:state.reason,gpsStatus:state.gpsStatus,roadMatchStatus:state.roadMatchStatus,timingStatus:state.timingStatus,road:state.road,visualRoad:state.visualRoad,candidateRoad:state.candidateRoad,routeContext:state.routeContext,entryTime:state.entryTime,approachTime:state.approachTime,expresswayEntryTime:state.expresswayEntryTime,entryTimingAnchorAt:state.entryTimingAnchorAt,entryTimingSource:state.entryTimingSource,latestApproachFixAt:state.latestApproachFixAt,timingBasis:state.timingBasis,deltaSeconds:state.deltaSeconds,recovery:state.recovery,reconstructionStatus:state.reconstructionStatus,incompleteJourney:state.incompleteJourney,visualSpeedKmh:state.visualSpeedKmh,visualLimitKmh:state.visualLimitKmh,visualLimitSource:state.visualLimitSource,previousDelta:state.previousDelta,localEvidenceMs:tracker?.localEvidenceMs??null}});render(state,fix,true);observeParkedEnd(state,fix,Date.now());}catch(err){recordDiagnostic('error',{message:String(err)});setSignal('Road data unavailable','warn');console.error(err);} }
 function invalidateLocation(message){parkedEnd.interrupt();showParkedNotice();recentErp?.gap();const state=tracker?.invalidate(message,true);recordDiagnostic('signal',{message,state:state?{status:state.status,road:state.road,routeContext:state.routeContext,gpsStatus:state.gpsStatus,timingStatus:state.timingStatus,recovery:state.recovery,reconstructionStatus:state.reconstructionStatus}:null});if(state)render(state,null);else resetDashboard();const status=state?statusCopy(state,state.visualRoad||state.road||state.routeContext):null;if(!ui.signalText.closest('.session-strip').classList.contains('pace-road-merged'))setSignal(status?.main||message,'warn',dashboardView==='everyday'?status?.contextText||'No road context':status?.support||'No road context');}
 function blockGps(message, help) {
@@ -680,7 +709,7 @@ function startLive(){
   activeDriveStartedAt=Date.now();
   recentErp?.start(activeDriveStartedAt,ui.erpVehicle.value);
   beginGpsWatch();
-  staleTimer=setInterval(()=>{if(mode!=='live')return;showParkedNotice();const before=tracker?.state?.previousDelta;const state=tracker?.tick(Date.now());if(before!==state?.previousDelta)render(state,lastRenderedFix);else if(erpProjectionActive)renderErp(state,lastRenderedFix,false,false);if(lastKnownEntryTime)ui.elapsedValue.textContent=fmtTime((Date.now()-lastKnownEntryTime)/1000);refreshHeldAge(state);if(lastFixTime&&Date.now()-lastFixTime>STALE_MS){lastFixTime=0;invalidateLocation('Location stale · waiting for signal');}},1000);
+  staleTimer=setInterval(()=>{if(mode!=='live')return;reconcileDriveGap();showParkedNotice();const before=tracker?.state?.previousDelta;const state=tracker?.tick(Date.now());if(before!==state?.previousDelta)render(state,lastRenderedFix);else if(erpProjectionActive)renderErp(state,lastRenderedFix,false,false);if(lastKnownEntryTime)ui.elapsedValue.textContent=fmtTime((Date.now()-lastKnownEntryTime)/1000);refreshHeldAge(state);if(lastFixTime&&Date.now()-lastFixTime>STALE_MS){lastFixTime=0;invalidateLocation('Location stale · waiting for signal');}},1000);
 }
 function roadKey(road){return road.id||`${road.ref}|${road.direction}|${road.name}`;}
 function buildDemoChains(ref){const byId=new Map(roadList().map(r=>[r.id,r]));return (roadsData.chains||[]).filter(c=>c.ref===ref).sort((a,b)=>b.lengthM-a.lengthM).slice(0,2).map(meta=>{const chain=[],seen=new Set();let road=byId.get(meta.firstRoadId);while(road&&!seen.has(road.id)&&road.chainId===meta.id){chain.push(road);seen.add(road.id);road=byId.get(road.nextRoadIds?.[0]);}chain.demoDirection=meta.travelDirection;return chain;});}
@@ -732,7 +761,7 @@ function recentSpeed() {
 function refreshSessionAction() {
   const action=$('sessionAction');
   const status=pendingDrive ? 'Starting' : mode==='demo' ? 'Demo' : gpsBlocked ? 'GPS blocked' :
-    gpsFixSeen ? 'Live' : 'Waiting for GPS';
+    gpsFixSeen && !waitingAfterGap ? 'Live' : 'Waiting for GPS';
   action.hidden=mode==='ready' && !pendingDrive;
   $('sessionActionStatus').textContent=status;
   action.dataset.status=gpsBlocked?'blocked':mode;
@@ -844,7 +873,7 @@ function selectDestination(destination) {
     else button.removeAttribute('aria-current');
   }
   if (pricing) erpLookup.show();
-  else ui.driveDestination.focus();
+  else {reconcileDriveGap();ui.driveDestination.focus();}
 }
 function refreshErpHistorySettings() {
   const settings=recentErp.settings();
@@ -1078,7 +1107,7 @@ function setupServiceWorker(){
   }).catch(()=>{}).finally(()=>{
     clearTimeout(startupDeadline);startupUpdatePending=false;refreshStartupGate();
   });
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden && mode==='live')render(tracker.state,lastRenderedFix);if(document.visibilityState==='visible')checkForAppUpdate();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden && mode==='live'){reconcileDriveGap();render(tracker.state,lastRenderedFix);}if(document.visibilityState==='visible')checkForAppUpdate();});
   window.addEventListener('online',()=>checkForAppUpdate(true));
   setInterval(()=>{if(document.visibilityState==='visible')void checkForAppUpdate();},15*60*1000);
 }

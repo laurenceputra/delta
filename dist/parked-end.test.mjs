@@ -42,7 +42,7 @@ test('weak fixes, missing fixes, displacement and Keep driving invalidate countd
   }
 });
 
-test('long interruption needs parked confirmation and movement dismisses it',()=>{
+test('a long interruption discards stationary evidence without a return prompt',()=>{
   const state=new ParkedEnd();
   drive(state);
   state.interrupt();
@@ -50,11 +50,7 @@ test('long interruption needs parked confirmation and movement dismisses it',()=
   assert.equal(state.observe(fix(returning),true),false);
   assert.equal(state.tick(returning),null);
   assert.equal(state.observe(fix(returning+3000),true),false);
-  assert.deepEqual(state.tick(returning+3000),{returning:true});
-  assert.equal(state.observe(fix(returning+6000,25),false),false);
-  assert.equal(state.tick(returning+6000),null);
-  assert.equal(state.observe(fix(returning+7000),true),false);
-  assert.equal(state.tick(returning+7000),null);
+  assert.equal(state.tick(returning+3000),null);
 });
 
 test('two high-speed samples do not arm automatic end',()=>{

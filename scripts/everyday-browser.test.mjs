@@ -1919,7 +1919,7 @@ test('keyboard back restores ERP actions and Settings keeps focus within its con
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
 
-test('parked detection follows a live drive into ERP, checks fresh fixes and cleans up once', {timeout:60_000}, async()=>{
+test('parked detection follows a live drive into ERP, checks fresh fixes and cleans up once', {timeout:90_000}, async()=>{
   const {http,url}=await preview();
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
   try {
@@ -1993,12 +1993,20 @@ test('parked detection follows a live drive into ERP, checks fresh fixes and cle
     await page.evaluate(()=>window.stopParkingSamples());
     await summary.getByRole('button',{name:'View drive'}).click();
     assert.match(await page.locator('#erpLookup').innerText(),/GPS-bracketed/);
+    await page.getByRole('button',{name:/Drive history/}).click();
     await summary.getByRole('button',{name:'Start new drive'}).click();
     assert.equal(await page.evaluate(()=>window.watchCount),2);
     assert.equal(await banner.isVisible(),false);
 
-    // Returning after a long background period only offers manual confirmation.
-    for (const distance of [10,25,40]) await sample(-1,distance,10,3000);
+    // A long background gap closes only the previous recorded portion and clears its dashboard.
+    for (const [index,distance] of [[0,161],[0,181],[0,201],[0,221],[0,241],[1,17],[2,5]])
+      await sample(index,distance,20);
+    const readHistory=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-recent')));
+    assert.equal((await readHistory()).length,2);
+    await page.locator('#erpDestination').click();
+    await page.getByRole('button',{name:'Journeys',exact:true}).click();
+    await page.getByRole('button',{name:'Create journey',exact:true}).first().click();
+    await page.getByLabel('Find gantries').fill('parking draft');
     await page.evaluate(()=>{
       let background=true;
       Object.defineProperty(document,'hidden',{configurable:true,get:()=>background});
@@ -2008,13 +2016,77 @@ test('parked detection follows a live drive into ERP, checks fresh fixes and cle
     });
     await page.clock.fastForward(31*60_000);
     assert.equal(await page.evaluate(()=>window.clearCount),1);
-    await page.evaluate(()=>{window.returnToDelta();window.startParkingSamples();});
-    await page.clock.runFor(12_000);
-    assert.match(await banner.innerText(),/Still driving\?/);
-    await page.clock.runFor(65_500);
+    await page.evaluate(()=>window.returnToDelta());
+    const resumed=await readHistory();
+    assert.equal(resumed[1].endReason,'gps-gap');
+    assert.equal(resumed[1].events.length,1);
+    assert.ok(resumed[1].endedAt>=resumed[1].events[0].time);
+    assert.equal(await page.getByLabel('Find gantries').inputValue(),'parking draft');
+    assert.equal(await banner.isVisible(),false);
+    assert.equal(await page.locator('#erpStrip').isVisible(),false);
+    assert.match(await page.locator('#sessionAction').innerText(),/Waiting for GPS/);
+    await sample(-1,10,0);
+    await sample(-1,10,0,3000);
+    assert.equal(await banner.isVisible(),false);
+    assert.equal(await page.evaluate(()=>window.watchCount),2);
     assert.equal(await page.evaluate(()=>window.clearCount),1);
-    await banner.getByRole('button',{name:'I’m parked — end drive'}).click();
-    assert.match(await summary.innerText(),/Drive ended\..*Estimated driving time [0-5]?\d s/);
-    assert.equal(await page.evaluate(()=>window.clearCount),2);
+    assert.deepEqual(await readHistory(),resumed,'returning stationary fixes must not close or duplicate history again');
+    assert.equal(await page.getByLabel('Find gantries').inputValue(),'parking draft');
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('visible GPS gaps reset the dashboard with parking and crossing history disabled',async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+    const at=Date.parse('2026-12-08T08:03:00+08:00');
+    await page.clock.install({time:at-60_000});
+    await page.addInitScript(()=>{
+      window.watchCount=window.clearCount=0;
+      navigator.geolocation.watchPosition=callback=>{window.liveSample=callback;return ++window.watchCount;};
+      navigator.geolocation.clearWatch=()=>window.clearCount++;
+    });
+    await page.goto(url);
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedButton').click();
+    await page.clock.pauseAt(at);
+    await page.locator('#settingsButton').click();
+    await page.locator('#autoEndToggle').uncheck();
+    await page.locator('#erpHistorySettings > summary').click();
+    await page.locator('#collectRecentErp').uncheck();
+    await page.locator('#closeInfoButton').click();
+    await page.clock.fastForward(30*60_000);
+    assert.match(await page.locator('#sessionAction').innerText(),/Waiting for GPS/);
+    await page.evaluate(async()=>{
+      const {sampleAt}=await import('./engine.js');
+      const {roads}=await (await fetch('./data/roads.json')).json();
+      const road=roads.find(item=>item.id==='osm-way-583979026');
+      window.sendCteFix=distance=>window.liveSample({coords:{...sampleAt(road,distance),accuracy:5,speed:80/3.6},
+        timestamp:Date.now()});
+    });
+    for(const distance of [60,82,104,126]) {
+      await page.clock.runFor(1000);
+      await page.evaluate(distance=>window.sendCteFix(distance),distance);
+    }
+    assert.equal(await page.locator('#speedValue').innerText(),'80');
+    assert.equal(await page.locator('#erpStrip').isVisible(),true);
+    await page.clock.fastForward(30*60_000);
+    assert.match(await page.locator('#sessionAction').innerText(),/Waiting for GPS/);
+    assert.equal(await page.locator('#erpStrip').isVisible(),false);
+    assert.equal(await page.locator('#speedValue').innerText(),'—');
+    await page.clock.runFor(1000);
+    await page.evaluate(()=>window.sendCteFix(148));
+    assert.equal(await page.locator('#speedValue').innerText(),'80');
+    assert.equal(await page.locator('#parkedEndNotice').isVisible(),false);
+    assert.equal(await page.evaluate(()=>window.watchCount),1);
+    assert.equal(await page.evaluate(()=>window.clearCount),0);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('delta-erp-recent')),null);
+    await page.evaluate(()=>{
+      window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    });
+    assert.equal(await page.evaluate(()=>window.watchCount),1);
+    assert.equal(await page.evaluate(()=>window.clearCount),1);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });

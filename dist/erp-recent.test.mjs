@@ -334,3 +334,79 @@ test('erasing a recorded active drive clears its origin and keeps the crossing a
   assert.equal(stored.zoneId,undefined);
   assert.equal(stored.events.length,1);
 });
+
+test('a long initial wait still permits a departure, while starting in motion or resuming cannot add one',()=>{
+  for (const setup of ['waited','already moving','resumed']) {
+    const {observer,send}=fixture();
+    observer.start(clock,'car',setup==='resumed'?'returning':'initial');
+    if (setup==='already moving') send(0,2,5,{},8);
+    send(75,0,5,{},0);send(76,0,5,{},0);send(77,10);send(78,20);
+    send(79,40);send(80,50);send(81,62);
+    const [drive]=observer.history(clock+81_000);
+    assert.equal(drive.startedAt,setup==='waited'?clock+76_500:null,setup);
+  }
+});
+
+test('the explicit GPS gap closes history once and prevents crossing anchors from bridging it',()=>{
+  const {observer,memory,send}=fixture();
+  observer.start(clock);
+  send(0,38);send(1,50);send(2,62);
+  const [prior]=observer.history(clock+2000);
+  observer.end({at:clock+2000,reason:'gps-gap'});
+  observer.end({at:clock+3000,reason:'gps-gap'});
+  observer.start(clock+1_802_000,'car','returning');
+  send(1802,63);send(1803,76);
+  let [drive]=createRecentErp([],memory).history(clock+1_803_000);
+  assert.equal(drive.id,prior.id);
+  assert.equal(drive.endedAt,clock+2000);
+  assert.equal(drive.endReason,'gps-gap');
+  assert.deepEqual(drive.events,prior.events);
+  observer.start(clock+1_810_000,'car','returning');
+  send(1810,38);send(1811,50);send(1812,62);
+  const history=observer.history(clock+1_812_000);
+  assert.equal(history.length,2);
+  assert.notEqual(history[0].id,prior.id);
+  assert.equal(history[0].startedAt,null);
+});
+
+test('a stationary return on a confirmed local road can establish a new departure',()=>{
+  const {observer,send}=fixture();
+  observer.start(clock,'car','returning');
+  const local={id:'local',kind:'local'};
+  for (let at=0;at<=3;at++) send(at,0,5,{status:'local',road:local,visualRoad:local},0);
+  send(4,10);send(5,20);send(6,38);send(7,50);send(8,62);
+  const [drive]=observer.history(clock+8000);
+  assert.equal(drive.startedAt,clock+3500);
+  assert.equal(drive.departureSource,'observed');
+});
+
+test('a weak or missing confirmation seals the departure before a later traffic stop',()=>{
+  for (const interruption of ['weak','missing','derived speed','unknown','creeping','stopped']) {
+    const {observer,send}=fixture();
+    observer.start(clock);
+    send(0,0,5,{},0);send(1,0,5,{},0);
+    if (interruption==='derived speed') send(2,10,5,{visualSpeedKmh:14},null);
+    else send(2,10);
+    if (interruption==='weak') send(3,20,25);
+    if (interruption==='unknown') send(3,20,5,{},null);
+    if (interruption==='creeping') send(3,20,5,{},.6);
+    if (interruption==='stopped') send(3,20,5,{},0);
+    send(15,15,5,{},0);send(16,15,5,{},0);
+    send(17,28);send(18,47);send(19,61);
+    const [drive]=observer.history(clock+19_000);
+    assert.equal(drive.startedAt,null,interruption);
+  }
+});
+
+test('a known moving drive or a stop on the expressway cannot later gain a departure',()=>{
+  for (const start of ['usable moving fix','expressway stop']) {
+    const {observer,send}=fixture();
+    observer.start(clock);
+    if (start==='usable moving fix') send(0,8,18,{},10);
+    else send(0,8,5,{visualRoad:{id:'same',kind:'expressway'}},0);
+    send(10,10,5,{},0);send(11,10,5,{},0);
+    send(12,22);send(13,38);send(14,50);send(15,62);
+    const [drive]=observer.history(clock+15_000);
+    assert.equal(drive.startedAt,null,start);
+  }
+});

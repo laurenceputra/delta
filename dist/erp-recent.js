@@ -11,7 +11,6 @@ const DISMISSED='delta-erp-recent-dismissed';
 const DAY=86400_000;
 const LIMIT=300;
 const SETTINGS='delta-erp-history-settings';
-const SPLIT=30*60_000;
 const GPS_GAP=2500;
 const ACCURACY=12;
 
@@ -120,6 +119,7 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     routeEvidence:drive.routeEvidence ?? {checkpoints:[]}, routeAssignment:drive.routeAssignment ?? null,
     excluded:drive.excluded===true,
     openedAt:finite(drive.openedAt)?drive.openedAt:null,
+    ...(drive.endReason==='gps-gap' && finite(drive.endedAt) ? {endedAt:drive.endedAt,endReason:drive.endReason} : {}),
     startedAt:finite(drive.startedAt)?drive.startedAt:null,
     departureSource:hasObservedDeparture(drive)?'observed':finite(drive.startedAt)?'legacy':null,
     vehicle:Object.hasOwn(VEHICLE_CLASSES,drive.vehicle)?drive.vehicle:'car',
@@ -128,7 +128,7 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
   })) : [];
   let dismissed=read(storage,DISMISSED,[]);
   if (!Array.isArray(dismissed)) dismissed=[];
-  let active=null, prior=null, lastMovementAt=null, stationary=null, departureCandidate=null;
+  let active=null, prior=null, departureMode='closed', stationary=null, departureCandidate=null;
   const pending=new Map();
 
   function save() { write(storage,KEY,drives); }
@@ -137,37 +137,53 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       now-drive.events.at(-1).time<=settings.retention*DAY).slice(-LIMIT);
     if (valid.length!==drives.length) {drives=valid;save();}
   }
+  function abandonDepartureCandidate() {
+    if (departureCandidate) departureMode='closed';
+    departureCandidate=null;
+  }
+
   function gap(interrupted=true) {
-    prior=null;pending.clear();stationary=null;departureCandidate=null;
+    abandonDepartureCandidate();
+    prior=null;pending.clear();stationary=null;
     if (interrupted && active?.routeEvidence.checkpoints.length && !active.routeEvidence.checkpointGap) {
       active.routeEvidence.checkpointGap=true;
       if (drives.includes(active)) {save();notify();}
     }
   }
-  function start(at=Date.now(),vehicle='car') {
+  function start(at=Date.now(),vehicle='car',departure='initial') {
     gap(false);
     entryAnchor=null;routeProgress={};
     active={id:crypto.randomUUID(),openedAt:at,startedAt:null,routeEvidence:{checkpoints:[]},vehicle:Object.hasOwn(VEHICLE_CLASSES,vehicle)?vehicle:'car',events:[]};
-    lastMovementAt=null;
+    departureMode=departure;
   }
   function observe(tracker,state,fix,now=Date.now(),vehicle='car') {
     if (!enabled) return;
     const time=fix.timestamp, rawSpeed=finite(fix.speed)?fix.speed*3.6:null;
-    if (!finite(time) || !state?.acceptedFix || state.gpsStatus!=='fresh' || !finite(fix.accuracy) || fix.accuracy<=0 ||
-        fix.accuracy>ACCURACY || now-time>GPS_GAP || time-now>250) {gap();return;}
-    if (!active) start(time,vehicle);
-    const moving=(rawSpeed ?? state.speedKmh ?? 0)>3;
-    if (moving && time-(lastMovementAt ?? active.openedAt)>SPLIT) start(time,vehicle);
-    if (moving) lastMovementAt=time;
-    if (time-active.openedAt<=60_000 && !active.events.length && active.startedAt==null) {
-      if (rawSpeed!=null && rawSpeed<=1) {
+    const currentFix=finite(time) && state?.acceptedFix && state.gpsStatus==='fresh' &&
+      finite(fix.accuracy) && fix.accuracy>0 && now-time<=GPS_GAP && time-now<=250;
+    const speed=rawSpeed ?? state?.visualSpeedKmh ?? state?.speedKmh;
+    if (!currentFix || fix.accuracy>ACCURACY) {
+      if (currentFix && fix.accuracy<=20 && speed>3) departureMode='closed';
+      gap();return;
+    }
+    if (!active) start(time,vehicle,'closed');
+    if (departureCandidate && time-departureCandidate.movingAt>GPS_GAP) abandonDepartureCandidate();
+    if (departureMode!=='closed' && !active.events.length) {
+      const road=state.visualRoad ?? state.road;
+      const tunnel=state.inTunnel || tracker.routeById?.get(road?.id)?.tunnel;
+      const unsafeStop=tunnel || road?.kind==='expressway' || road?.kind==='ramp';
+      const confirmedLocal=state.status==='local' && state.road?.kind==='local' && road?.kind==='local' &&
+        !state.candidateRoad && !tunnel;
+      if (rawSpeed!=null && rawSpeed<=1 && unsafeStop) departureMode='closed';
+      if (rawSpeed!=null && rawSpeed<=1 && !unsafeStop && (departureMode!=='returning' || confirmedLocal)) {
         const since=stationary && time-stationary.time<=GPS_GAP ? stationary.since : time;
         stationary={since,time,origin:settings.origins ? approximateOrigin(fix) : null};
-        departureCandidate=null;
+        abandonDepartureCandidate();
       } else if (rawSpeed>3) {
         if (departureCandidate && time>departureCandidate.movingAt && time-departureCandidate.movingAt<=GPS_GAP) {
           active.startedAt=departureCandidate.time;
           active.departureSource='observed';
+          departureMode='closed';
           const origin=departureCandidate.origin;
           if (settings.origins && origin && settings.selected!=='none') {
             active.zoneId=originZone(settings.zones,origin,settings.selected==='auto' ? null : settings.selected);
@@ -175,14 +191,15 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
                 !settings.zones.some(zone=>overlapsOriginZone(zone,origin))) active.origin=origin;
           }
           departureCandidate=null;
-        } else if (stationary && stationary.time-stationary.since>=1000 &&
+        } else if (stationary && stationary.time-stationary.since>=(departureMode==='returning'?3000:1000) &&
             time>stationary.time && time-stationary.time<=GPS_GAP) {
           departureCandidate={time:Math.round((time+stationary.time)/2),movingAt:time,origin:stationary.origin};
-        }
+        } else departureMode='closed';
         stationary=null;
       } else {
         stationary=null;
-        departureCandidate=null;
+        abandonDepartureCandidate();
+        if (rawSpeed==null && speed>3) departureMode='closed';
       }
     }
     if (recordRouteEvidence(active.routeEvidence,routeProgress,tracker,state,fix) && drives.includes(active)) {save();notify();}
@@ -262,7 +279,15 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
   return {
     start,
     gap,
-    end(){gap(false);active=null;},
+    end(boundary){
+      const completed=active;
+      gap(false);active=null;
+      if (boundary && completed && drives.includes(completed)) {
+        completed.endedAt=Math.max(boundary.at,completed.events.at(-1).time);
+        completed.endReason=boundary.reason;
+        save();notify();
+      }
+    },
     activeCrossingCount:()=>active?.events.length ?? 0,
     observe,
     prune,
