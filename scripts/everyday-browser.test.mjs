@@ -1385,12 +1385,15 @@ test('ERP planner compares correlated route history and manual schedules on a na
         {routeId:'other',routeName:'Other entrance',vehicle:'car',originZone:'home',entrance:'other',
           gantries:[51,46],mode:'departure',firstSeconds:60,intervals:[120]},
       ]}]));
-      localStorage.setItem('delta-erp-history-settings',JSON.stringify({origins:true,retention:30,
-        zones:[{id:'home',name:'Home',radius:200}]}));
+      localStorage.setItem('delta-erp-history-settings',JSON.stringify({origins:true,destinations:true,retention:30,
+        zones:[{id:'home',name:'Home',latitude:1.33,longitude:103.83,accuracy:5,radius:200},
+          {id:'office',name:'Office',latitude:1.28,longitude:103.85,accuracy:5,radius:200}]}));
       localStorage.setItem('delta-erp-recent',JSON.stringify([[90,130],[130,240],[210,260],[90,150],[150,200],[200,240]]
         .map(([first,last],index)=>{
           const time=at-4*86400_000+index*1000;
           return {id:'past-'+index,vehicle:'car',zoneId:'home',departureSource:'observed',startedAt:time,
+            arrivalAt:time+900_000,endedAt:time+940_000,endReason:'manual',
+            destination:{latitude:1.28,longitude:103.85,accuracy:5},destinationZoneId:'office',
             routeEvidence:{entrance:index<3?'upper':'other'},events:[{id:51,time:time+first*1000},{id:46,time:time+last*1000}]};
         })));
     },at);
@@ -1398,6 +1401,7 @@ test('ERP planner compares correlated route history and manual schedules on a na
     await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
     await page.locator('#parkedErpButton').click();
     const card=page.locator('.journey-summary-card');
+    assert.match(await card.locator('.journey-destination').innerText(),/arrival at Office · 18:06 SGT · 15 min from departure · 3 drives/);
     const homePrice=await card.locator('.journey-price').innerText();
     const homeSource=await card.locator('.journey-price-source').innerText();
     await page.getByRole('button',{name:'Plan',exact:true}).click();
@@ -1407,6 +1411,7 @@ test('ERP planner compares correlated route history and manual schedules on a na
     await page.getByText('Origin, vehicle and timing basis').click();
     assert.equal(await page.locator('#erpLookup').getByLabel('Starting zone').inputValue(),'home');
     const answer=page.locator('.planner-answer');
+    assert.match(await answer.innerText(),/to last ERP[\s\S]*arrival at Office/);
     assert.match(await answer.innerText(),/17:52:50 SGT/);
     assert.match(await answer.innerText(),/3 of 3 drives cheaper/);
     const cell=page.locator('.planner-cell').filter({hasText:'$4.50–$5.00'});
@@ -2201,5 +2206,42 @@ test('unfinished history stays visible, and blocked place saves retain the draft
     await page.evaluate(()=>{window.blockPlaceWrites=false;});
     await places.getByRole('button',{name:'Save place',exact:true}).click();
     assert.ok(await places.getByRole('button',{name:'Edit Unsaved place'}).isVisible());
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('saved weekday journey keeps its next SGT date after browsing Sunday gantry rates',async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    await page.clock.install({time:Date.parse('2026-12-18T17:57:00+08:00')});
+    await page.addInitScript(()=>{
+      localStorage.setItem('delta-erp-journeys',JSON.stringify([{
+        id:'weekday',name:'Weekday CTE',vehicle:'car',gantries:[51,46],mode:'first',
+        time:'17:58:55',intervals:[65],days:[1,2,3,4,5],timingSource:'manual',
+      }]));
+    });
+    await page.goto(url);
+    await page.locator('#parkedErpButton').click();
+    await page.getByRole('button',{name:'Weekday CTE'}).click();
+    assert.match(await page.locator('.journey-profile-lead').innerText(),/Fri 18 Dec, 2026/);
+    await page.clock.fastForward(3*60_000);
+    await page.getByRole('button',{name:'Plan',exact:true}).click();
+    assert.equal(await page.locator('.planner-controls input[type=date]').inputValue(),'2026-12-21');
+    await page.getByRole('button',{name:/Journey details/}).click();
+    await page.getByRole('button',{name:/ERP pricing/}).click();
+    await page.getByRole('button',{name:'Gantries',exact:true}).click();
+    await page.locator('#erpLookup input[type=date]').fill('2026-12-20');
+    await page.getByRole('button',{name:'Journeys',exact:true}).click();
+    const card=page.locator('.journey-summary-card');
+    assert.match(await card.innerText(),/Next first crossing · Mon 21 Dec, 2026/);
+    assert.equal(await card.locator('.journey-price').innerText(),'$3.50');
+    await card.getByRole('button',{name:'Plan',exact:true}).click();
+    const date=page.locator('.planner-controls input[type=date]');
+    assert.equal(await date.inputValue(),'2026-12-21');
+    await date.fill('2026-12-25');
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'Free');
+    await page.getByRole('button',{name:'Now',exact:true}).click();
+    assert.equal(await date.inputValue(),'2026-12-18');
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });

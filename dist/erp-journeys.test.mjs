@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ERP_SNAPSHOT } from './erp-snapshot.js';
 import { describeGantries, estimateInterval, journeyAlternatives, journeyOffsets, observedJourneyTiming, quoteJourney,
-  routeJourney, sgtParts, sgtTime } from './erp-journeys.js';
+  routeJourney, journeySchedule, rankJourneys, sgtParts, sgtTime } from './erp-journeys.js';
 
 const data=JSON.parse(readFileSync(new URL('./data/roads.json',import.meta.url)));
 const catalog=describeGantries(ERP_SNAPSHOT.gantries,data);
@@ -40,4 +40,28 @@ test('automatic offsets can mix per-input manual and learned timing without chan
   assert.deepEqual(journeyOffsets(saved),[60,180]);
   assert.deepEqual(observedJourneyTiming(saved,[{departure:{median:70}},{departure:{median:135},interval:{median:45}}]),
     {offsets:[70,135],source:'Observed median'});
+});
+
+test('SGT journey recurrence rolls over without inheriting the gantry lookup date',()=>{
+  const weekdays=[1,2,3,4,5];
+  assert.deepEqual(journeySchedule('17:55',weekdays,sgtTime('2026-12-18','17:56')),
+    {date:'2026-12-21',time:'17:55:00',scheduled:true});
+  assert.equal(journeySchedule('00:01',[1],sgtTime('2026-12-20','23:59')).date,'2026-12-21');
+  const holiday=journeySchedule('17:55',weekdays,sgtTime('2026-12-24','20:00'));
+  assert.equal(holiday.date,'2026-12-25');
+  assert.equal(quoteJourney(ERP_SNAPSHOT,catalog,{gantries:[46],vehicle:'car'},sgtTime(holiday.date,holiday.time),[0]).total,0);
+  assert.equal(journeySchedule('17:55',[],sgtTime('2026-12-18','20:00')).date,'2026-12-18');
+});
+
+test('journey relevance orders saved context without changing any profile',()=>{
+  const journeys=[
+    {name:'Other place',originZone:'work',vehicle:'car',time:'09:00',days:[1]},
+    {name:'Home motorcycle',originZone:'home',vehicle:'motorcycle',time:'09:00',days:[1]},
+    {name:'Home Tuesday',timingOrigin:'home',vehicle:'car',time:'08:00',days:[2]},
+    {name:'Home Monday',originZone:'home',vehicle:'car',time:'10:00',days:[1]},
+  ];
+  const original=structuredClone(journeys);
+  const ranked=rankJourneys(journeys,{origin:'home',vehicle:'car',now:sgtTime('2026-12-20','23:00')});
+  assert.deepEqual(ranked.map(item=>item.journey.name),['Home Monday','Home Tuesday','Home motorcycle','Other place']);
+  assert.deepEqual(journeys,original);
 });

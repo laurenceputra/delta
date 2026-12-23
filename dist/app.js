@@ -274,6 +274,7 @@ function initForecastSettings() {
   });
   ui.erpVehicle.addEventListener('change', () => {
     saveDevicePreference('delta-erp-vehicle',ui.erpVehicle.value);
+    erpLookup?.refreshRecent();
     update();
   });
   update();
@@ -985,7 +986,7 @@ function initDestinations() {
       erpLookup?.refreshRecent();refreshEndedDestination();
     });
   recentErp.prune();
-  erpLookup=createErpLookup(ui.erpLookup,() => roadsData,recentErp,() => combinedData ?? roadsData);
+  erpLookup=createErpLookup(ui.erpLookup,() => roadsData,recentErp,() => combinedData ?? roadsData, () => ui.erpVehicle.value);
   initErpHistorySettings();
   ui.collectRecentErp.checked=recentErp.enabled();
   ui.collectRecentErp.addEventListener('change',()=>{

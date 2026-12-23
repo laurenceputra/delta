@@ -14,6 +14,28 @@ export function sgtTime(date, time) {
   const timestamp = Date.parse(date + 'T' + (time.length===5?time+':00':time) + '+08:00');
   return sgtParts(timestamp).date===date && sgtParts(timestamp).time.startsWith(time) ? timestamp : NaN;
 }
+export function journeySchedule(time, days, now) {
+  const {date}=sgtParts(now);
+  const today=sgtTime(date,time);
+  if (!Number.isFinite(today) || !days?.length) return {date,time,scheduled:false};
+  for (let offset=0;offset<=7;offset++) {
+    const at=today+offset*1440*MINUTE;
+    if (at>=now && days.includes(new Date(at+SGT_OFFSET).getUTCDay()))
+      return {...sgtParts(at),scheduled:true};
+  }
+  return {date,time,scheduled:false};
+}
+
+export function rankJourneys(journeys,{now,origin,vehicle}) {
+  return journeys.map(journey=>{
+    const schedule=journeySchedule(journey.time,journey.days,now);
+    const at=sgtTime(schedule.date,schedule.time);
+    return {journey,schedule,placeMatch:Boolean(origin && (journey.originZone || journey.timingOrigin)===origin),
+      vehicleMatch:journey.vehicle===vehicle,upcoming:at>=now?at:Infinity};
+  }).sort((a,b)=>Number(b.placeMatch)-Number(a.placeMatch) ||
+    Number(b.vehicleMatch)-Number(a.vehicleMatch) || a.upcoming-b.upcoming);
+}
+
 export function describeGantries(gantries, data) {
   const roads = new Map((data?.roads ?? []).map(road => [road.id,road]));
   const chains = new Map((data?.chains ?? []).map(chain => [chain.id,chain]));
