@@ -2,7 +2,7 @@ import { editRouteGantry, observedDriveTimeline } from './erp-timeline.js';
 import { createSavedPlaces } from './erp-places.js';
 import { rateAt, VEHICLE_CLASSES } from './erp.js';
 import { planErp, plannerOrigins, plannerPriceStatus, PLANNER_MINUTES, validScenarioOffset } from './erp-planner.js';
-import { canAssignJourneyRoute, conflictingJourneyIds, journeyRoutes, protectJourneyLearning, resolveJourneyRoute, routeCandidates } from './erp-routes.js';
+import { canAssignJourneyRoute, conflictingJourneyIds, journeyRoutes, protectJourneyLearning, resolveJourneyRoute, routeCandidates, finishedDrive, driveCompletion } from './erp-routes.js';
 import { ERP_SNAPSHOT } from './erp-snapshot.js';
 import { describeGantries, estimateInterval, journeyAlternatives, journeyOffsets, loadJourneys, observedJourneyTiming, quoteJourney,
   routeJourney, sgtParts, sgtTime, storeJourneys } from './erp-journeys.js';
@@ -266,13 +266,30 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     root.append(list);
     updateResults();
   }
+  function changeSavedGantry(id) {
+    const next=new Set(saved);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    try {localStorage.setItem('delta-erp-saved',JSON.stringify([...next]));}
+    catch {showStorageFailure('Could not save gantry changes on this device.');return false;}
+    saved=next;
+    return true;
+  }
+
+  function showStorageFailure(message) {
+    let status=root.querySelector('.lookup-storage-status');
+    if (!status) {
+      status=el('p',null,'lookup-storage-status journey-timing-help');
+      status.setAttribute('role','status');
+      root.querySelector('h1').after(status);
+    }
+    status.textContent=message;
+  }
+
   function drawDetail() {
     const heading=el('div',null,'lookup-subheading');
     heading.append(el('p',selected.subtitle));
     const save=button('',() => {
-      if (saved.has(selected.id)) saved.delete(selected.id); else saved.add(selected.id);
-      try { localStorage.setItem('delta-erp-saved',JSON.stringify([...saved])); } catch {}
-      updateSave();
+      if (changeSavedGantry(selected.id)) updateSave();
     },'lookup-star');
     const updateSave=() => {
       save.textContent=saved.has(selected.id)?'★ Saved':'☆ Save';
@@ -409,8 +426,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
   }
   function saveStar(gantry) {
     const star=button('',()=>{
-      if (saved.has(gantry.id)) saved.delete(gantry.id); else saved.add(gantry.id);
-      try { localStorage.setItem('delta-erp-saved',JSON.stringify([...saved])); } catch {}
+      if (!changeSavedGantry(gantry.id)) return;
       if (screen==='list') {
         const wasFocused=document.activeElement===star;
         refresh();
@@ -497,11 +513,12 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
 
   function drawLearning(route,evidence) {
     const details=el('details',null,'journey-learning');
-    const {matched,eligible,originFiltered,split,stats,sinceReset}=evidence;
+    const {matched,partial,eligible,originFiltered,split,stats,sinceReset}=evidence;
     details.append(el('summary','Learning progress · '+matched+' matched '+(matched===1?'drive':'drives')+(sinceReset?' since reset':'')));
     if (route.timingSource==='manual')
       details.append(el('p','This route uses saved times. You can choose Learn from drives in its timing settings.'));
     details.append(el('p','Each travel time needs three usable observations. A matched drive may be missing a timing point.'));
+    if (partial) details.append(el('p','Incomplete drives can contribute only verified intervals between gantries on this route.'));
     if (split) details.append(el('p',eligible ?
       'Drives from different starting places or times are kept separate.' :
       'No single group can be used. Choose a starting place if drives from different places matched.'));
@@ -579,7 +596,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const saving=price.typical ? plan.firstCheaper && {time:plan.firstCheaper.time,cents:plan.firstCheaper.savings.median} :
       plan?.manualCheaper && {time:plan.manualCheaper.time,cents:plan.manualCheaper.saving};
     const seconds=price.typical ? plan.gantryTimes.at(-1)?.median : plan?.offsets.at(-1);
-    const count=recentErp.history().filter(drive=>resolveJourneyRoute(journeys,drive).journey?.id===journey.id).length;
+    const count=recentErp.planningHistory().filter(drive=>resolveJourneyRoute(journeys,drive).journey?.id===journey.id).length;
     return {primary,price,saving,count,seconds};
   }
 
@@ -718,6 +735,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
         alternatives:journey.alternatives?.map(route=>({...structuredClone(route),routeId:crypto.randomUUID(),timingSource:'manual'}))};
       const next=[...journeys,copy];
       if (storeJourneys(next)) {journeys=next;detailId=id;open('profile');}
+      else status.textContent='Could not duplicate this journey on this device.';
     },'lookup-action'),button('Reset learned timings',()=>{
       if(window.confirm('Reset learned timing for this journey? Manual timings and drive history will be kept.'))
         update({learnedAfter:Date.now()});
@@ -725,6 +743,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       if (!window.confirm('Delete this journey and its routes? Drive history will be kept.')) return;
       const next=journeys.filter(item=>item.id!==journey.id);
       if(storeJourneys(next)) {journeys=next;open('list');}
+      else status.textContent='Could not delete this journey on this device.';
     },'lookup-action journey-delete'));
     root.append(more);
   }
@@ -807,7 +826,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
         if (draft.originZone && !settings.zones.some(zone=>zone.id===draft.originZone)) zones.push([draft.originZone,'Deleted starting zone']);
         const entrances=entranceOptions();
         if (draft.entrance && !entrances.some(([id])=>id===draft.entrance)) entrances.push([draft.entrance,'Unavailable entrance']);
-        const latest=recentErp.history().filter(drive=>drive.routeEvidence?.checkpoints?.length || drive.routeEvidence?.entrance);
+        const latest=recentErp.planningHistory().filter(drive=>drive.routeEvidence?.checkpoints?.length || drive.routeEvidence?.entrance);
         controls.append(
           field('Starting zone',selectControl(zones,draft.originZone ?? '',value=>{draft.originZone=value;})),
           field('Confirmed entrance',selectControl([['','Any entrance'],...entrances],draft.entrance ?? '',value=>{draft.entrance=value;})),
@@ -993,7 +1012,8 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       if (!draft.id && journeys.some(item=>item.name.toLowerCase()===draft.name.toLowerCase() &&
         item.vehicle===draft.vehicle && item.gantries.join(',')===draft.gantries.join(',') &&
         item.time===draft.time && (item.originZone ?? '')===(draft.originZone ?? '') &&
-        (item.entrance ?? '')===(draft.entrance ?? ''))) {
+        (item.entrance ?? '')===(draft.entrance ?? '') &&
+        (item.checkpoints ?? []).join(',')===(draft.checkpoints ?? []).join(','))) {
         message.textContent='This journey is already saved. Give it a different name to save a separate plan.';
         return;
       }
@@ -1325,7 +1345,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     root.append(el('h2',journey.name),button('Add alternative route',()=>addAlternativeRoute(journey),'lookup-action'));
     for (const route of journeyRoutes(journey)) {
       const card=el('article',null,'journey-card');
-      const count=recentErp.history().filter(drive=>resolveJourneyRoute(journeys,drive).route?.routeId===route.routeId).length;
+      const count=recentErp.planningHistory().filter(drive=>resolveJourneyRoute(journeys,drive).route?.routeId===route.routeId).length;
       card.append(el('strong',route.routeName),el('small',count+' matched '+(count===1?'drive':'drives')),
         el('small',route.gantries.map(id=>findJourneyGantry(id).location).join(' → ')),
         button('View '+route.routeName+' timeline',()=>{activeTimelineId=route.routeId;open('timeline');},'lookup-action','timeline:'+route.routeId),
@@ -1349,7 +1369,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     sheet.setAttribute('aria-labelledby',heading.id);
     const error=el('p',null,'checkpoint-error');error.setAttribute('role','status');
     sheet.append(heading,...contents,error,button(action,()=>{
-      if (!onSave(error)) return;
+      if (!onSave(error)) {if (!error.textContent) error.textContent='Could not save changes on this device.';return;}
       sheet.close();sheet.remove();
     },'primary-button'),button('Cancel',()=>sheet.close(),'secondary-button'));
     sheet.addEventListener('close',()=>sheet.remove());
@@ -1461,6 +1481,10 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
   }
 
   function driveLearning(drive) {
+    const completion=driveCompletion(drive);
+    if (!finishedDrive(drive)) return {result:{},title:completion==='open'?'Drive in progress':'Incomplete drive',
+      help:completion==='partial'?'Recorded crossing times can help a matching saved route. No complete journey was observed.':
+      'Recorded crossings remain visible. This drive does not contribute to learned journey times.'};
     const result=resolveJourneyRoute(journeys,drive);
     if (drive.excluded) return {result,title:'Excluded from route timing',
       help:'If this drive should count, use Correct route assignment to restore automatic matching or choose its route.'};
@@ -1513,7 +1537,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       card.append(button('View drive',()=>{
         activeDriveId=drive.id;open('drive-detail');
       },'lookup-action','drive:'+drive.id));
-      if (!drive.excluded && !learning.result.route)
+      if (finishedDrive(drive) && !drive.excluded && !learning.result.route)
         card.append(button('Create journey from drive',()=>startFromDrive(drive),'lookup-action','create:'+drive.id));
       root.append(card);
     }
@@ -1560,10 +1584,10 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
         root.append(el('small','Drive ended · '+stamp(data.endedAt)));
     }
     root.append(timeline);
-    if (!drive.excluded && !learning.result.route)
+    if (finishedDrive(drive) && !drive.excluded && !learning.result.route)
       root.append(button('Create journey from drive',()=>startFromDrive(drive),'lookup-action','create:'+drive.id));
     const actions=el('div',null,'lookup-actions drive-detail-actions');
-    actions.append(button('Correct route assignment',()=>{
+    if (finishedDrive(drive)) actions.append(button('Correct route assignment',()=>{
       const selected=drive.excluded?'exclude':drive.routeAssignment ?
         JSON.stringify([drive.routeAssignment.journeyId,drive.routeAssignment.routeId]) : 'auto';
       const options=[['auto','Automatic match'],['exclude','Exclude from route timing'],...journeys.flatMap(journey=>
@@ -1579,8 +1603,11 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
         const [journeyId,routeId]=value==='auto'||value==='exclude' ? [] : JSON.parse(value);
         return recentErp.assignRoute(drive.id,journeyId ? {journeyId,routeId} : null,value==='exclude');
       },'Save assignment');
-    },'lookup-action'),button('Delete drive',()=>{
-      if(window.confirm('Delete this observed drive?')) {recentErp.deleteDrive(drive.id);open('history');}
+    },'lookup-action'));
+    actions.append(button('Delete drive',()=>{
+      if (!window.confirm('Delete this observed drive?')) return;
+      if (recentErp.deleteDrive(drive.id)) open('history');
+      else showStorageFailure('Could not delete this drive on this device.');
     },'lookup-action journey-delete'));
     root.append(actions);
   }
@@ -1621,7 +1648,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       const actions=el('div',null,'lookup-actions');
       actions.append(button('Create journey',()=>startEditor(null,suggestion.ids,{...suggestion.timing,timingOrigin:suggestion.zoneId ?? '',originZone:suggestion.zoneId ?? '',
           entrance:evidence?.entrance ?? '',checkpoints:evidence?.checkpoints ?? [],name:title.slice(0,64)},null,true),'lookup-action'),
-        button('Dismiss',()=>recentErp.dismiss(suggestion.key),'lookup-action'));
+        button('Dismiss',()=>{if(!recentErp.dismiss(suggestion.key))showStorageFailure('Could not save this dismissal.');},'lookup-action'));
       card.append(actions);
       home.append(card);
     }

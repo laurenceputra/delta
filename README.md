@@ -81,7 +81,7 @@ The bundled Singapore tariff snapshot covers reviewed gantries and dates from **
 
 ### Find rates and save journeys
 
-Choose **Browse ERP** on the parked screen, then open **Gantries** or choose **Look up gantry rates** if you have no saved journeys. You can search by road or gantry and check the tariff by date, time and vehicle without location permission. When a live drive records a gantry crossing, use **Save a recent journey** on Journeys or create one from a drive in **History**.
+Choose **Browse ERP** on the parked screen, then open **Gantries** or choose **Look up gantry rates** if you have no saved journeys. You can search by road or gantry and check the tariff by date, time and vehicle without location permission. After ending a live drive with a recorded gantry crossing, use **Save a recent journey** on Journeys or create one from a drive in **History**.
 
 In journey review, choose whether your Singapore time is when you leave or when you cross the first gantry. You can save a route with missing travel times. Add those times later or let Delta learn them when it has three reliable matching drives with the relevant timing. A price requires enough travel-time information to estimate the crossings.
 
@@ -89,7 +89,7 @@ Open **Learning progress** in journey details or the route timeline to see which
 
 Starting-location collection is optional. In **Settings → Journeys & privacy**, pause collection without erasing saved places or earlier starts. **Remove local ERP data** offers separate, confirmed actions for starting areas and crossing history. Drive records expire after 30 days by default, or 90 days if selected. If you remove a place, its journey still keeps its timings and can be linked to another place.
 
-A recorded ERP drive can show the first fix of its final confirmed local stop as its arrival. **Journey duration** runs from observed departure to observed arrival. Time to the last ERP gantry is listed separately. A GPS gap supplies a last-fix time rather than an arrival. **Store approximate ending locations** is off by default and can be enabled independently in **Settings → Journeys & privacy**. Turning it off erases saved ending locations while keeping drive timing and ERP crossings.
+A recorded ERP drive can show the first fix of its final confirmed local stop as its arrival. **Journey duration** runs from observed departure to observed arrival. Time to the last ERP gantry is listed separately. A GPS gap supplies a last-fix time rather than an arrival. In-progress and interrupted drives remain visible in History without creating suggestions or complete-drive estimates. **Store approximate ending locations** is off by default and can be enabled independently in **Settings → Journeys & privacy**. Turning it off erases saved ending locations while keeping drive timing and ERP crossings.
 
 ### Plan ERP costs
 

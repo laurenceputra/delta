@@ -22,7 +22,17 @@ const GPS_CLOCK_TOLERANCE_MS = 250;
 let displayFix = null, displayTimer = null, displayPaused = false, lastFixWeak = false;
 const colorScheme=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(choice){const resolved=choice==='system'?(colorScheme.matches?'dark':'light'):choice;document.documentElement.dataset.theme=resolved;document.querySelector('meta[name="theme-color"]')?.setAttribute('content',resolved==='light'?'#e8efe5':'#101411');ui.themeSelect.value=choice;}
-function initTheme(){let choice='system';try{choice=localStorage.getItem('delta-theme')||'system';}catch{}if(!['system','light','dark'].includes(choice))choice='system';applyTheme(choice);ui.themeSelect.addEventListener('change',()=>{try{localStorage.setItem('delta-theme',ui.themeSelect.value);}catch{}applyTheme(ui.themeSelect.value);});colorScheme.addEventListener('change',()=>{if(ui.themeSelect.value==='system')applyTheme('system');});}
+function saveDevicePreference(key,value) {
+  try {localStorage.setItem(key,value);return true;}
+  catch {
+    const status=$('deviceStorageStatus');
+    status.textContent='This preference applies for this visit. It could not be saved on this device.';
+    status.hidden=false;
+    return false;
+  }
+}
+
+function initTheme(){let choice='system';try{choice=localStorage.getItem('delta-theme')||'system';}catch{}if(!['system','light','dark'].includes(choice))choice='system';applyTheme(choice);ui.themeSelect.addEventListener('change',()=>{saveDevicePreference('delta-theme',ui.themeSelect.value);applyTheme(ui.themeSelect.value);});colorScheme.addEventListener('change',()=>{if(ui.themeSelect.value==='system')applyTheme('system');});}
 let parkedConfirmed=false, dataReady=false, pendingDrive=null, roadLoadFailed=false;
 let freshMotionAt=null, wakeGeneration=0;
 let diagnostics=null;
@@ -48,7 +58,7 @@ function setDashboardView(view,persist=true){
   document.documentElement.dataset.dashboardView=dashboardView;
   ui.everydayViewButton.setAttribute('aria-pressed',String(dashboardView==='everyday'));
   ui.paceViewButton.setAttribute('aria-pressed',String(dashboardView==='pace'));
-  if(persist)try{localStorage.setItem('delta-dashboard-view',dashboardView);}catch{}
+  if(persist)saveDevicePreference('delta-dashboard-view',dashboardView);
   if(persist&&tracker?.state&&mode!=='ready')render(tracker.state,lastRenderedFix);
 }
 function initDashboardView(){
@@ -164,7 +174,7 @@ function initParkedEnd() {
   const toggle=$('autoEndToggle');
   try {toggle.checked=localStorage.getItem(autoEndPreference)!=='false';} catch {}
   toggle.addEventListener('change',()=>{
-    try {localStorage.setItem(autoEndPreference,String(toggle.checked));} catch {}
+    saveDevicePreference(autoEndPreference,String(toggle.checked));
     parkedEnd.reset();
     showParkedNotice();
   });
@@ -259,11 +269,11 @@ function initForecastSettings() {
     if(mode!=='ready') render(tracker?.state,lastRenderedFix);
   };
   for (const [input,key] of toggles) input.addEventListener('change', () => {
-    try { localStorage.setItem(key,input.checked?'on':'off'); } catch {}
+    saveDevicePreference(key,input.checked?'on':'off');
     update();
   });
   ui.erpVehicle.addEventListener('change', () => {
-    try { localStorage.setItem('delta-erp-vehicle',ui.erpVehicle.value); } catch {}
+    saveDevicePreference('delta-erp-vehicle',ui.erpVehicle.value);
     update();
   });
   update();
@@ -797,7 +807,8 @@ function endParkedDrive(assisted=null) {
   const notice=$('sessionEnded');
   notice.textContent=(endedMode==='demo'?'Demo ended.':endedMode==='ready'?'Drive start cancelled.':
     assisted==='automatic'?'Drive ended automatically.':'Drive ended.')+
-    (count || assisted?' '+count+' ERP '+(count===1?'crossing':'crossings')+' recorded this drive.':'');
+    (count || assisted?' '+count+' ERP '+(count===1?'crossing':'crossings')+
+      (count && !recentErp.historyStored()?' detected. Crossings could not be saved on this device.':' recorded this drive.'):'');
   if (timeline?.journeySeconds!=null) notice.append(' Journey duration '+formatJourneyDuration(timeline.journeySeconds)+'.');
   if (recorded) {
     if (recorded.destination) {
@@ -924,12 +935,17 @@ function initErpHistorySettings() {
       refreshErpHistorySettings();
       return;
     }
-    recentErp.configure({retention:days});
+    if (!recentErp.configure({retention:days}))
+      ui.recentErpStatus.textContent='Could not save this retention setting on this device.';
+    refreshErpHistorySettings();
   });
   enabled.addEventListener('change',()=>{
-    recentErp.configure({origins:enabled.checked});
-    ui.recentErpStatus.textContent=enabled.checked?'Starting location collection is on.':
+    const stored=recentErp.configure({origins:enabled.checked});
+    if (!stored) ui.recentErpStatus.textContent=enabled.checked?'Could not enable starting location collection.':
+      'Starting location collection is off for this visit. The preference could not be saved.';
+    else ui.recentErpStatus.textContent=enabled.checked?'Starting location collection is on.':
       'Collection paused. Saved places and past starting areas are kept.';
+    refreshErpHistorySettings();
   });
   $('erpDestinationsEnabled').addEventListener('change',event=>{
     if (!event.target.checked && recentErp.history().some(drive=>drive.destination) &&
@@ -938,19 +954,24 @@ function initErpHistorySettings() {
       return;
     }
     if (!event.target.checked) arrivalEvidence.eraseLocations();
-    recentErp.configure({destinations:event.target.checked});
+    const enable=event.target.checked;
+    if (!recentErp.configure({destinations:enable}))
+      ui.recentErpStatus.textContent=enable?'Could not enable ending location collection.':
+        'Ending location collection is off for this visit. Stored locations or settings could not be removed.';
+    refreshErpHistorySettings();
   });
   $('eraseErpDestinations').addEventListener('click',()=>{
     if (!window.confirm('Erase recorded ending locations? Drive times and ERP crossings will stay.')) return;
     arrivalEvidence.eraseLocations();
-    recentErp.eraseDestinations();
-    ui.recentErpStatus.textContent='Ending locations erased.';
+    ui.recentErpStatus.textContent=recentErp.eraseDestinations()?'Ending locations erased.':
+      'Could not erase ending locations from device storage.';
   });
   $('eraseErpOrigins').addEventListener('click',()=>{
     if (!window.confirm('Erase saved places and recorded starting areas on this device? ERP crossings and saved journey times will stay. Affected journeys will need a new starting place.')) return;
-    recentErp.eraseOrigins();
+    const stored=recentErp.eraseOrigins();
     erpLookup.afterErasingPlaces();
-    ui.recentErpStatus.textContent='Starting locations erased. Open an affected journey to choose another starting place.';
+    ui.recentErpStatus.textContent=stored?'Starting locations erased. Open an affected journey to choose another starting place.':
+      'Could not erase saved places or starting locations from device storage.';
   });
   $('manageSavedPlaces').addEventListener('click',()=>{
     selectDestination('erp');
@@ -959,16 +980,24 @@ function initErpHistorySettings() {
 }
 function initDestinations() {
   recentErp=createRecentErp(ERP_SNAPSHOT.reviewStatus==='approved'?ERP_SNAPSHOT.gantries:[],
-    localStorage,()=>{erpLookup?.refreshRecent();refreshEndedDestination();});
+    localStorage,()=>{
+      $('erpHistoryWarning').hidden=recentErp.historyStored();
+      erpLookup?.refreshRecent();refreshEndedDestination();
+    });
   recentErp.prune();
   erpLookup=createErpLookup(ui.erpLookup,() => roadsData,recentErp,() => combinedData ?? roadsData);
   initErpHistorySettings();
   ui.collectRecentErp.checked=recentErp.enabled();
-  ui.collectRecentErp.addEventListener('change',() => recentErp.setEnabled(ui.collectRecentErp.checked));
+  ui.collectRecentErp.addEventListener('change',()=>{
+    if (!recentErp.setEnabled(ui.collectRecentErp.checked))
+      ui.recentErpStatus.textContent=ui.collectRecentErp.checked?'Could not enable crossing history.':
+        'Crossing history is off for this visit. The preference could not be saved.';
+    ui.collectRecentErp.checked=recentErp.enabled();
+  });
   ui.clearRecentErp.addEventListener('click',() => {
     if (!window.confirm('Clear recent ERP crossings and their recorded starting and ending areas on this device? Saved places and journey travel times will stay.')) return;
-    recentErp.clear();
-    ui.recentErpStatus.textContent='Recent ERP crossings cleared.';
+    ui.recentErpStatus.textContent=recentErp.clear()?'Recent ERP crossings cleared.':
+      'Could not clear all recent ERP data from device storage.';
   });
   ui.manageErpJourneys.addEventListener('click',() => {
     selectDestination('erp');

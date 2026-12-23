@@ -2158,3 +2158,48 @@ test('observed journey end survives reload and destination erasure updates the e
     assert.doesNotMatch(await detail.innerText(),/Approximate ending area/);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
+
+test('unfinished history stays visible, and blocked place saves retain the draft',async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+    const at=Date.parse('2026-12-17T17:45:00+08:00');
+    await page.clock.install({time:at});
+    await page.addInitScript(at=>{
+      localStorage.setItem('delta-erp-recent',JSON.stringify([{id:'unfinished',vehicle:'car',completion:'open',
+        events:[{id:51,time:at-60_000}]}]));
+      localStorage.setItem('delta-erp-history-settings',JSON.stringify({origins:true}));
+      const set=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(key,value){
+        if (window.blockPlaceWrites && key==='delta-erp-history-settings') throw new Error('Storage blocked');
+        return set.call(this,key,value);
+      };
+    },at);
+    await page.goto(url);
+    await page.locator('#parkedErpButton').click();
+    assert.equal(await page.getByText('Save a recent journey',{exact:true}).count(),0);
+    await page.getByRole('button',{name:'History',exact:true}).click();
+    const drive=page.locator('.drive-summary');
+    assert.match(await drive.innerText(),/Incomplete drive/);
+    assert.equal(await page.getByRole('button',{name:'Create journey from drive'}).count(),0);
+    await drive.getByRole('button',{name:'View drive'}).click();
+    assert.match(await page.locator('#erpLookup').innerText(),/does not contribute to learned journey times/);
+    await page.getByRole('button',{name:/Drive history/}).click();
+    await page.getByRole('button',{name:'Journeys',exact:true}).click();
+    await page.getByRole('button',{name:'Saved places',exact:true}).click();
+    const places=page.locator('#savedPlaces');
+    await places.getByRole('button',{name:'Add saved place'}).click();
+    await places.getByLabel('Place name').fill('Unsaved place');
+    await page.evaluate(()=>{navigator.geolocation.getCurrentPosition=ok=>ok({
+      coords:{latitude:1.30123,longitude:103.80123,accuracy:8}
+    });window.blockPlaceWrites=true;});
+    await places.getByRole('button',{name:'Use current GPS'}).click();
+    await places.getByRole('button',{name:'Save place',exact:true}).click();
+    assert.match(await places.innerText(),/This place could not be saved/);
+    assert.equal(await places.getByLabel('Place name').inputValue(),'Unsaved place');
+    await page.evaluate(()=>{window.blockPlaceWrites=false;});
+    await places.getByRole('button',{name:'Save place',exact:true}).click();
+    assert.ok(await places.getByRole('button',{name:'Edit Unsaved place'}).isVisible());
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});

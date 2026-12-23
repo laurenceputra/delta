@@ -1,4 +1,11 @@
 // Route definitions use stable map IDs and ordered road references.
+export function driveCompletion(drive) {
+  if (drive.completion!=null) return drive.completion;
+  if (drive.endReason==='gps-gap') return 'partial';
+  if (['page-exit','mode-change'].includes(drive.endReason)) return 'incomplete';
+  return null;
+}
+export const finishedDrive = drive => [null,'finished'].includes(driveCompletion(drive));
 export function journeyRoutes(journey) {
   return [
     { ...journey, routeId:journey.routeId ?? journey.id+':primary', routeName:journey.routeName ?? 'Primary route',

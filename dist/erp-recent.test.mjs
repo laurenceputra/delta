@@ -33,12 +33,17 @@ test('a tracked gantry is persisted immediately from a bracketing pair across br
   const [drive]=JSON.parse(memory.getItem(KEY));
   assert.equal(typeof drive.id,'string');
   const {id,...payload}=drive;
-  assert.deepEqual(payload,{openedAt:clock,startedAt:null,vehicle:'motorcycle',routeEvidence:{checkpoints:[]},events:[{id:7,time:clock+1800}]});
+  assert.deepEqual(payload,{openedAt:clock,startedAt:null,vehicle:'motorcycle',completion:'open',routeEvidence:{checkpoints:[]},events:[{id:7,time:clock+1800}]});
+  assert.deepEqual(observer.suggestions([],clock+5000),[]);
+  const interrupted=createRecentErp([],memory);
+  assert.equal(interrupted.history(clock+5000)[0].completion,'incomplete');
+  assert.deepEqual(interrupted.suggestions([],clock+5000),[]);
+  observer.end({at:clock+5000,reason:'manual'});
   const [suggestion]=observer.suggestions([],clock+5000);
   assert.equal(suggestion.timing.mode,'first');
   assert.equal(suggestion.timing.vehicle,'motorcycle');
   assert.equal(suggestion.timing.time,'17:00:01');
-  assert.deepEqual(observer.suggestions([{gantries:[7]}],clock+5000),[]);
+  assert.deepEqual(observer.suggestions([{vehicle:'motorcycle',gantries:[7]}],clock+5000),[]);
   observer.dismiss(suggestion.key);
   assert.deepEqual(observer.suggestions([],clock+5000),[]);
   observer.clear();
@@ -108,6 +113,7 @@ test('a sustained observed departure survives reload independently of the observ
   const anchor=clock+4000;
   for (const [at,along] of [[4,30],[5,42],[6,54],[7,66]]) send(at,along,5,
     {sessionId:'s',mainlineEntryTime:anchor,entrySource:'mapped-entry-fix'});
+  observer.end({at:clock+7000,reason:'manual'});
   const reloaded=createRecentErp([],memory);
   const [drive]=reloaded.history(clock+7000);
   assert.equal(drive.startedAt,clock+1500);
@@ -185,6 +191,7 @@ test('legacy departure estimates remain visible but cannot train automatic depar
 test('route corrections survive reload and move one observation without copying it',()=>{
   const {observer,memory,send}=fixture();
   send(0,38);send(1,50);send(2,62);
+  observer.end({at:clock+3000,reason:'manual'});
   const [drive]=observer.history(clock+3000);
   const journey={id:'journey',gantries:[7],alternatives:[{routeId:'other',gantries:[7],entrance:'different|ramp'}]};
   assert.equal(observer.assignRoute(drive.id,{journeyId:'journey',routeId:'other'}),true);
@@ -445,4 +452,64 @@ test('ending locations are separately opt-in, rounded, conservatively named and 
   observer.start(clock+51_000);
   observer.end({at:clock+60_000,reason:'manual',arrivalAt:clock+51_000,point});
   assert.equal(observer.history(clock+60_000).length,3,'drives with no crossings stay outside ERP history');
+});
+
+
+test('open and interrupted records stay out of samples and legacy boundaries only train supported intervals',()=>{
+  const memory=storage();
+  const route={id:'cte',vehicle:'car',gantries:[7,8]};
+  const row=(index,fields={})=>{
+    const time=clock+index*60_000;
+    return {id:'history-'+index,vehicle:'car',startedAt:time-30_000,departureSource:'observed',
+      events:[{id:7,time,entry:{time:time-10_000,source:'confirmed-mainline'}},{id:8,time:time+60_000}],...fields};
+  };
+  memory.setItem(KEY,JSON.stringify([row(0),row(1),row(2,{completion:'open'})]));
+  const observer=createRecentErp([],memory);
+  assert.equal(observer.history(clock+500_000)[0].completion,'incomplete');
+  assert.equal(observer.planningHistory(clock+500_000).length,2);
+  assert.equal(observer.timings([7,8],'car',null,clock+500_000)[1].interval.median,null);
+  memory.setItem(KEY,JSON.stringify([
+    row(0,{endReason:'gps-gap'}),row(1,{endReason:'gps-gap'}),row(2,{endReason:'gps-gap'}),
+    row(3,{endReason:'page-exit'}),row(4,{endReason:'mode-change'}),
+  ]));
+  const partial=createRecentErp([],memory);
+  assert.deepEqual(partial.suggestions([],clock+500_000),[]);
+  assert.deepEqual(partial.planningHistory(clock+500_000),[]);
+  const evidence=partial.timingEvidence([7,8],'car',null,clock+500_000,{journeys:[route],routeId:'cte:primary'});
+  assert.equal(evidence.stats[0].departure,null);
+  assert.equal(evidence.stats[0].entry,null);
+  assert.equal(evidence.stats[1].interval.median,60);
+});
+
+test('suggestion coverage considers alternative route, vehicle, and named starting place',()=>{
+  const drive={id:'ctp',vehicle:'car',events:[{id:51,time:clock},{id:46,time:clock+1000}],
+    routeEvidence:{checkpoints:['CTE N']}};
+  const generic={id:'saved',vehicle:'car',gantries:[51,46]};
+  assert.deepEqual(recentSuggestions([drive],[generic]),[]);
+  const alternative={routeId:'variant',vehicle:'car',gantries:[51,46],entrance:'known',originZone:'home'};
+  const profile={...generic,alternatives:[alternative]};
+  const variant={...drive,zoneId:'home',routeEvidence:{entrance:'known',checkpoints:['CTE N']}};
+  assert.deepEqual(recentSuggestions([variant],[profile]),[]);
+  assert.equal(recentSuggestions([{...variant,vehicle:'motorcycle'}],[profile]).length,1);
+  assert.equal(recentSuggestions([{...variant,zoneId:'office'}],[profile]).length,1);
+  assert.equal(recentSuggestions([{...variant,routeEvidence:{entrance:'another'}}],[profile]).length,1);
+});
+
+test('device storage denial preserves an existing place and honors history opt-out in memory',()=>{
+  const memory=storage();
+  let denied=false;
+  const blocked={...memory,setItem:(key,value)=>{
+    if (denied) throw new Error('storage denied');
+    memory.setItem(key,value);
+  }};
+  const observer=createRecentErp([],blocked);
+  observer.configure({origins:true});
+  assert.equal(observer.saveZone({name:'Home',radius:200,fix:{latitude:1.31,longitude:103.8,accuracy:5}}),true);
+  const [place]=observer.settings().zones;
+  denied=true;
+  assert.equal(observer.saveZone({id:place.id,name:'Changed',radius:200}),false);
+  assert.equal(observer.deleteZone(place.id),false);
+  assert.deepEqual(observer.settings().zones,[place]);
+  assert.equal(observer.setEnabled(false),false);
+  assert.equal(observer.enabled(),false);
 });

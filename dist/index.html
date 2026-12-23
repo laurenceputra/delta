@@ -25,6 +25,8 @@
       <div class="session-ended-actions"><button type="button" class="lookup-action" id="parkedEndKeep">Keep driving</button><button type="button" class="lookup-action" id="parkedEndNow">End now</button></div>
     </section>
     <span id="parkedEndAnnouncement" class="visually-hidden" role="status"></span>
+    <p id="deviceStorageStatus" class="session-ended" role="status" hidden></p>
+    <p id="erpHistoryWarning" class="session-ended" role="status" hidden>Recent ERP changes could not be saved on this device.</p>
     <main id="driveView">
       <div class="view-switch" role="group" aria-label="Dashboard view"><button id="everydayViewButton" type="button" aria-pressed="true">Everyday</button><button id="paceViewButton" type="button" aria-pressed="false">Pace</button></div>
       <div class="session-strip"><span id="modeBadge" class="mode-badge">READY</span><span id="statusIcon" class="status-icon" aria-hidden="true" hidden><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5"/><circle cx="12" cy="18" r=".7" fill="currentColor" stroke="none"/></svg></span><span id="diagnosticsIndicator" class="diagnostics-indicator" role="status" hidden>REC</span><span class="status-copy" role="status" aria-live="polite"><strong id="signalText">Loading Singapore road names…</strong><span class="status-detail"><small id="signalSupport"></small><span id="unevenMotion" role="status"></span></span></span><span id="signalDot" class="signal-dot" aria-hidden="true"></span></div>

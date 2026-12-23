@@ -67,14 +67,17 @@ export function createSavedPlaces(root, recent, getRoads) {
     if (!settings.origins) {
       root.append(element('p','Starting location collection is off. Saved places are kept.'),
         action(settings.originsConfigured?'Resume starting location collection':'Allow approximate starting locations',
-          ()=>{recent.configure({origins:true});draw();root.querySelector('#placeLearningChoice')?.focus();}));
+          ()=>{if(!recent.configure({origins:true}))listNotice='Could not save this preference.';draw();root.querySelector('#placeLearningChoice')?.focus();}));
     } else {
       const choice=element('select');
       choice.id='placeLearningChoice';
       for (const [value,label] of [['none','No origin zone'],['auto','Automatic starting areas'],...settings.zones.map(zone=>[zone.id,zone.name])])
         choice.append(new Option(label,value));
       choice.value=settings.selected;
-      choice.addEventListener('change',()=>recent.configure({selected:choice.value}));
+      choice.addEventListener('change',()=>{
+        listNotice=recent.configure({selected:choice.value})?'':'Could not save this starting area.';
+        draw();root.querySelector('#placeLearningChoice')?.focus();
+      });
       root.append(labelled('Starting area for future drives',choice),action('Add saved place',()=>begin()));
     }
     for (const zone of settings.zones) {
@@ -263,7 +266,8 @@ export function createSavedPlaces(root, recent, getRoads) {
     if (place.id) {
       const remove=action('Delete saved place',()=>{
         if(!window.confirm('Delete this saved place and remove its links from past drives? Saved journeys and travel times remain. You can choose another starting place for an affected journey.')) return;
-        recent.deleteZone(place.id);listNotice='Saved place deleted.';cancel();draw();root.scrollTop=0;
+        if (!recent.deleteZone(place.id)) {status.textContent='Could not delete this place on this device.';return;}
+        listNotice='Saved place deleted.';cancel();draw();root.scrollTop=0;
       });
       remove.classList.add('place-delete');form.append(remove);
     }
