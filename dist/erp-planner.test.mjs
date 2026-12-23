@@ -114,3 +114,14 @@ test('unique confirmed entry can support timing without a saved origin',()=>{
   assert.ok(primary.firstCheaper);
   assert.ok(primary.largestSaving.savings.median>=primary.firstCheaper.savings.median);
 });
+
+test('CTE saved first-crossing estimate distinguishes a cheaper cutoff and a partly unknown slot',()=>{
+  const route={id:'cte-first',vehicle:'car',gantries:[51,46],mode:'first',intervals:[65]};
+  const [plan]=request({journey:route,journeys:[route],mode:'first',origin:'',drives:[],start:at('17:58:41')});
+  assert.equal(plan.manual.total,400);
+  assert.equal(plan.manualCheaper.time,at('17:58:55'));
+  assert.equal(plan.manualCheaper.total,350);
+  const later=plan.manualOptions.find(option=>option.time===at('18:03:41'));
+  assert.equal(later.total,null);
+  assert.deepEqual(later.crossings.map(crossing=>crossing.cents),[null,300]);
+});

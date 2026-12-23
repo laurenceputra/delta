@@ -54,8 +54,19 @@ function comparableCohort(snapshot,samples,start) {
 }
 
 function totalsAt(snapshot,catalog,route,samples,time) {
-  const totals=samples.map(sample=>quoteJourney(snapshot,catalog,route,time,sample.offsets).total);
-  return {totals,verified:totals.filter(Number.isFinite).length,price:stats(totals.filter(Number.isFinite))};
+  const quotes=samples.map(sample=>quoteJourney(snapshot,catalog,route,time,sample.offsets));
+  const totals=quotes.map(quote=>quote.total);
+  const incomplete=quotes.find(quote=>quote.total==null && quote.crossings.length);
+  return {totals,verified:totals.filter(Number.isFinite).length,price:stats(totals.filter(Number.isFinite)),
+    incompleteCrossings:incomplete?.crossings ?? []};
+}
+
+export function plannerPriceStatus(snapshot, crossings, referenceTime, timingStatus='ready') {
+  const times=crossings.length ? crossings.map(crossing=>crossing.time) : [referenceTime];
+  if (times.some(time=>{const {date}=sgtParts(time);return date<snapshot.from || date>snapshot.through;}))
+    return 'outside';
+  if (timingStatus!=='ready') return timingStatus;
+  return crossings.length && crossings.every(crossing=>crossing.cents!=null) ? 'ready' : 'unconfirmed';
 }
 
 function plannerProfiles(journey, journeys, vehicle) {
@@ -141,7 +152,7 @@ export function planErp({snapshot,catalog,journey,journeys,drives,vehicle,origin
     const manual=offsets.length ? quoteJourney(snapshot,catalog,quote,start,offsets) : null;
     const manualOptions=manual ? NEARBY.map(minutes=>{
       const time=start+minutes*MINUTE;
-      return {time,total:quoteJourney(snapshot,catalog,quote,time,offsets).total};
+      return {time,...quoteJourney(snapshot,catalog,quote,time,offsets)};
     }) : [];
     let manualCheaper=null;
     if (manual?.total!=null) {
@@ -152,7 +163,7 @@ export function planErp({snapshot,catalog,journey,journeys,drives,vehicle,origin
         if (total!=null && total<manual.total) {manualCheaper={time,total,saving:manual.total-total};break;}
       }
     }
-    return {route,comparableOrigin,cohort:cohort.label,cohortKey:cohort.key,count:cohort.samples.length,
+    return {route,comparableOrigin,timingStatus:canPrice ? offsets.length ? 'ready' : 'timing' : 'incompatible',cohort:cohort.label,cohortKey:cohort.key,count:cohort.samples.length,
       gantryTimes:route.gantries.map((id,index)=>({id,...stats(cohort.samples.map(sample=>sample.offsets[index]))})),
       ...observed,manual,manualOptions,manualCheaper,offsets};
 

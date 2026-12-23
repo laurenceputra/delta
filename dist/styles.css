@@ -890,3 +890,6 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 }
 .planner-crossing{padding:10px 0;border-bottom:1px solid var(--destination-rule)}
 @media(min-width:375px){.planner-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.planner-rate-parts{display:grid;gap:6px;margin:8px 0 12px}
+.planner-rate-parts > div{display:grid;gap:2px;padding:6px 0;border-bottom:1px solid var(--destination-rule)}
+.planner-table td .planner-cell-source{margin-top:2px;font-size:.75rem}

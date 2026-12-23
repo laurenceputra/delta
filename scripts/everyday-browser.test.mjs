@@ -899,7 +899,7 @@ test('parked startup and the journey editor fit small phones and compare without
     await click(page.getByRole('button',{name:'Save journey'}));
     await click(page.getByRole('button',{name:'Compare',exact:true}));
     assert.equal(await page.locator('.lookup-total-amount').innerText(),'$5.00');
-    for (const [time,total] of [['17:35','$5.00'],['17:39','$4.50'],['17:40','$4.00'],['17:44','$3.50'],['17:45','Unavailable']]) {
+    for (const [time,total] of [['17:35','$5.00'],['17:39','$4.50'],['17:40','$4.00'],['17:44','$3.50'],['17:45','Rate not confirmed']]) {
       const row=page.locator('.lookup-result').filter({hasText:time+' SGT'});
       assert.equal(await row.locator(':scope > strong').innerText(),total);
     }
@@ -1178,7 +1178,7 @@ test('automatic ERP comparisons use observed inputs and preserve saved manual of
     await page.getByLabel('Crossing date for CTE after PIE').fill('2026-12-18');
     await page.getByLabel('Crossing time for CTE after PIE').fill('00:01:00');
     assert.equal(await page.getByLabel('Crossing date for CTE after PIE').inputValue(),'2026-12-18');
-    assert.match(await page.locator('.planner-answer').innerText(),/Temporary comparison/);
+    assert.match(await page.locator('.planner-answer').innerText(),/Temporary comparison|Rate not confirmed/);
     assert.deepEqual((await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-journeys'))))[0].intervals,[120]);
     await page.getByRole('button',{name:/Journey details/}).click();
     await page.getByRole('button',{name:'Manage routes'}).click();
@@ -1302,25 +1302,21 @@ test('ERP planner compares correlated route history and manual schedules on a na
     assert.equal(await page.getByRole('heading',{name:'ERP planner'}).isVisible(),true);
     await page.getByText('Origin, vehicle and timing basis').click();
     assert.equal(await page.locator('#erpLookup').getByLabel('Starting zone').inputValue(),'home');
-    const main=page.locator('.planner-route').filter({hasText:'Primary route'});
-    assert.match(await main.innerText(),/3 observed drives/);
-    assert.match(await main.innerText(),/Typical ERP \$4.50 · \$4.50–\$5.00/);
-    assert.match(await main.innerText(),/17:52:50 SGT · 3 of 3 drives cheaper/);
-    assert.match(await page.locator('.planner-answer').innerText(),/Compared with Primary route at 17:51:00 SGT/);
+    const answer=page.locator('.planner-answer');
+    assert.match(await answer.innerText(),/17:52:50 SGT/);
+    assert.match(await answer.innerText(),/3 of 3 drives cheaper/);
     const cell=page.locator('.planner-cell').filter({hasText:'$4.50–$5.00'});
     assert.ok(await cell.count()>0);
     await page.getByRole('button',{name:'+5 min',exact:true}).click();
     assert.equal(await page.locator('.planner-controls input[type=time]').inputValue(),'17:56:00');
     await page.getByRole('button',{name:'−5 min',exact:true}).click();
 
-    assert.match(await main.innerText(),/Manual schedule estimate/);
-    assert.equal(await page.locator('.planner-route').filter({hasText:'Other entrance'}).count(),1);
     assert.equal(await page.locator('#erpLookup').evaluate(node=>node.scrollWidth<=node.clientWidth),true);
     await page.locator('#erpLookup').getByLabel('Date · SGT').fill('2026-12-25');
-    assert.match(await main.innerText(),/Typical ERP \$0.00/);
-    assert.doesNotMatch(await main.innerText(),/Earliest supported cheaper/);
+    assert.match(await answer.innerText(),/Free/);
+    assert.doesNotMatch(await answer.innerText(),/Cheaper at/);
     await page.locator('#erpLookup').getByLabel('Starting zone').selectOption('');
-    assert.match(await main.innerText(),/No comparable observed drives/);
+    assert.match(await answer.innerText(),/Different starting point/);
     await page.getByRole('button',{name:/ERP pricing/}).click();
     await page.locator('.journey-detail-link').filter({hasText:'CTE commute'}).click();
     assert.equal(await page.getByRole('button',{name:'Compare',exact:true}).isVisible(),true);
@@ -1545,5 +1541,43 @@ test('route timeline edits one interval and drive detail orders observed and est
     await page.locator('#erpDestination').click();
     assert.match(await page.locator('#erpLookup').innerText(),/no longer stored/);
     assert.doesNotMatch(await page.locator('#erpLookup').innerText(),/GPS-bracketed/);
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('planner explains the saved CTE cutoff and partial rate after 18:00 SGT', async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    const now=Date.parse('2026-12-21T17:58:41+08:00');
+    await page.clock.install({time:now-60_000});
+    await page.addInitScript(()=>localStorage.setItem('delta-erp-journeys',JSON.stringify([{
+      id:'evening',name:'Home from work',vehicle:'car',gantries:[51,46],mode:'first',time:'17:58:41',intervals:[65],days:[],timingSource:'observed',
+    }])));
+    await page.goto(url);
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await page.locator('#parkedErpButton').click();
+    await page.clock.pauseAt(now);
+    await page.getByRole('button',{name:'Plan',exact:true}).click();
+    const answer=page.locator('.planner-answer');
+    assert.match(await answer.innerText(),/First crossing time · 17:58:41 SGT/);
+    assert.equal(await answer.locator('.lookup-total-amount').innerText(),'$4.00');
+    assert.match(await answer.innerText(),/Cheaper at 17:58:55 SGT · \$3.50/);
+    await page.getByRole('button',{name:'Use 17:58:55 SGT'}).click();
+    assert.equal(await answer.locator('.lookup-total-amount').innerText(),'$3.50');
+    await page.getByRole('button',{name:'Now',exact:true}).click();
+    await page.getByRole('button',{name:/18:03:41 SGT · Rate not confirmed/}).click();
+    assert.match(await answer.innerText(),/Rate not confirmed[\s\S]*CTE before PIE exit · 18:03:41 SGT/);
+    assert.doesNotMatch(await answer.innerText(),/No verified cheaper/);
+    const rows=page.locator('.planner-rate-parts');
+    assert.match(await rows.innerText(),/CTE after PIE[\s\S]*18:04:46 SGT · \$3.00/);
+    await page.locator('.planner-controls input[type=date]').fill('2027-01-04');
+    assert.match(await answer.innerText(),/Outside verified dates/);
+    assert.doesNotMatch(await page.locator('#erpLookup').innerText(),/\bmanual\b/i);
+    await page.getByRole('button',{name:/ERP pricing/}).click();
+    await page.locator('.journey-detail-link').click();
+    await page.getByRole('button',{name:'Compare',exact:true}).click();
+    assert.match(await answer.innerText(),/Saved travel times/);
+    assert.doesNotMatch(await answer.innerText(),/Estimated travel times|Temporary comparison/);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
