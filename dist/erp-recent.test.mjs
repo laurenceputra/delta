@@ -513,3 +513,35 @@ test('device storage denial preserves an existing place and honors history opt-o
   assert.equal(observer.setEnabled(false),false);
   assert.equal(observer.enabled(),false);
 });
+
+test('route validation replays only completed origin, vehicle and route matches without writing history',()=>{
+  const memory=storage();
+  const route={id:'home-cte',vehicle:'car',gantries:[7,8],mode:'departure',originZone:'home',timingOrigin:'home'};
+  const dates=['2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-14'];
+  const rows=dates.map((date,index)=>{
+    const anchor=sgtTime(date,'17:30');
+    return {id:'replay-'+index,vehicle:'car',zoneId:'home',departureSource:'observed',startedAt:anchor,
+      endedAt:anchor+300_000,endReason:'manual',completion:'finished',
+      events:[{id:7,time:anchor+90_000},{id:8,time:anchor+180_000}]};
+  });
+  memory.setItem(KEY,JSON.stringify([...rows,
+    {...rows[0],id:'partial',completion:'partial'},
+    {...rows[1],id:'excluded',excluded:true},
+    {...rows[2],id:'elsewhere',zoneId:'office'},
+    {...rows[3],id:'other-vehicle',vehicle:'motorcycle'},
+    {...rows[4],id:'malformed',endedAt:rows[4].startedAt+120_000}]));
+  const observer=createRecentErp([],memory);
+  const stored=memory.getItem(KEY);
+  const context={journeys:[route],routeId:'home-cte:primary',mode:'departure',
+    timingOptions:{targetAt:clock,validation:true}};
+  const stats=observer.timingEvidence([7,8],'car','home',clock,context);
+  assert.equal(stats.validation?.count,3);
+  assert.equal(stats.validation?.typicalError,0);
+  assert.equal(memory.getItem(KEY),stored);
+  const reset=rows[2].startedAt+45_000;
+  assert.equal(observer.timingEvidence([7,8],'car','home',clock,
+    {...context,learnedAfter:reset,journeys:[{...route,learnedAfter:reset}]}).validation,null);
+  const ambiguous=observer.timingEvidence([7,8],'car','home',clock,
+    {...context,journeys:[route,{...route,id:'same-route'}]});
+  assert.ok(!ambiguous.validation);
+});

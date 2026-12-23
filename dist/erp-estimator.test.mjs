@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateDriveTimings, weightedValue } from './erp-estimator.js';
+import { estimateDriveTimings, prepareDriveTimings, validateDriveTimings, weightedValue } from './erp-estimator.js';
 import { sgtTime } from './erp-journeys.js';
 
 const at=(time,date='2026-12-22')=>sgtTime(date,time);
@@ -57,4 +57,64 @@ test('holiday group is preferred and sparse cross-group evidence must be near th
   assert.equal(result.sameDay,false);
   assert.ok(result.weights[0]>result.weights[2]);
   assert.equal(estimate(data,'21:00','2026-12-25',holiday).weights,null);
+});
+
+test('nearby half-hour anchors separate repeatable traffic patterns without a discontinuity',()=>{
+  const readings=[720,780,840,780].map((seconds,index)=>drive(index,'07:30',seconds))
+    .concat([1440,1500,1500,1560].map((seconds,index)=>drive(index+4,'08:30',seconds)));
+  const get=prepareDriveTimings(readings,{asOf});
+  const early=get(at('07:30')).estimates[0];
+  const middle=get(at('08:00')).estimates[0];
+  const late=get(at('08:30')).estimates[0];
+  assert.ok(Math.abs(early-780)<=60,{early});
+  assert.ok(Math.abs(late-1500)<=60,{late});
+  assert.ok(middle>early && middle<late);
+  let previous=early;
+  for (let minute=1;minute<=60;minute++) {
+    const value=get(at('07:30')+minute*60_000).estimates[0];
+    assert.ok(Math.abs(value-previous)<80,`${minute}: ${previous} -> ${value}`);
+    previous=value;
+  }
+});
+
+test('flat timings are stable over midnight and discard a lone delay without losing its range',()=>{
+  const readings=[drive(0,'23:50',720),drive(1,'23:55',720),drive(2,'00:00',720),drive(3,'00:05',720),
+    drive(4,'00:05',4800),drive(5,'00:10',720)];
+  const get=prepareDriveTimings(readings,{asOf});
+  for (let minute=-15;minute<=15;minute++) {
+    const result=get(at('00:00')+minute*60_000);
+    assert.ok(result.estimates[0]-720<30);
+    assert.equal(Math.max(...result.samples.map(sample=>sample.offsetsSeconds[0])),4800);
+  }
+});
+
+test('bounded chronological validation improves on the median for recurring peak traffic',()=>{
+  const day=86_400_000;
+  const readings=Array.from({length:90},(_,index)=>{
+    const time=at('07:30')-(90-index)*day;
+    const date=new Date(time+8*3600_000);
+    const weekend=[0,6].includes(date.getUTCDay());
+    const late=!weekend && index%2===1;
+    const anchorAt=time+(late?3600_000:0);
+    const seconds=(late?1500:780)+(index%5-2)*12;
+    return {driveId:String(index),anchorAt,completedAt:anchorAt+seconds*1000,offsetsSeconds:[seconds]};
+  });
+  const result=validateDriveTimings(readings,{asOf,retentionDays:90});
+  assert.equal(result.count,20);
+  assert.ok(result.meanError<result.baselineMeanError*.55,JSON.stringify(result));
+  assert.ok(result.typicalError<90,JSON.stringify(result));
+});
+
+test('held-out timing cannot train from future, overlapping or duplicate drives',()=>{
+  const prior=[drive(1,'07:30',120,'2026-12-16'),drive(2,'07:30',120,'2026-12-17'),
+    drive(3,'07:30',120,'2026-12-18')];
+  const delayed=drive(4,'07:30',3600,'2026-12-21');
+  const held=drive(5,'07:35',120,'2026-12-21');
+  const future=drive(6,'07:30',600,'2026-12-23');
+  const result=validateDriveTimings([...prior,prior[2],delayed,held,future],
+    {asOf:held.completedAt});
+  assert.equal(result.count,1);
+  assert.equal(result.meanError,0);
+  assert.equal(result.typicalError,null);
+  assert.equal(validateDriveTimings([...prior,held],{learnedAfter:prior[1].anchorAt}).count,0);
 });

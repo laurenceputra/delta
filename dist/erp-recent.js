@@ -1,4 +1,4 @@
-import { estimateDriveTimings } from './erp-estimator.js';
+import { estimateDriveTimings, validateDriveTimings } from './erp-estimator.js';
 import { journeySignature, sgtParts } from './erp-journeys.js';
 import { roadLengthM } from './engine.js';
 import { VEHICLE_CLASSES } from './erp.js';
@@ -81,6 +81,22 @@ export function observedTimings(drives, ids, timingOptions=null) {
   }));
 }
 
+function validateRouteTimings(drives,options) {
+  if (drives.some(drive=>drive.origin && !drive.zoneId)) return null;
+  const mode=options.mode;
+  const readings=drives.filter(drive=>finishedDrive(drive) && (mode!=='departure' || drive.zoneId && !drive.originRemoved))
+    .flatMap(drive=>{
+      const first=drive.events[0], last=drive.events.at(-1);
+      const anchorAt=mode==='departure' ? hasObservedDeparture(drive) ? drive.startedAt : null :
+        mode==='entry' ? first.entry?.source==='confirmed-mainline' ? first.entry.time : null : first.time;
+      if (!finite(anchorAt) || first.time<anchorAt || last.time<=anchorAt) return [];
+      return [{driveId:drive.id,anchorAt,completedAt:drive.endedAt ?? last.time,
+        offsetsSeconds:drive.events.map(event=>(event.time-anchorAt)/1000)}];
+    });
+  const result=validateDriveTimings(readings,options);
+  return result.typicalError!=null ? result : null;
+}
+
 export function recentSuggestions(drives, journeys, dismissed=[], zones=[], includeAssigned=false, timingOptions=null) {
   const saved=journeys.map(journey=>({...journey,vehicle:journey.vehicle ?? 'car'}));
   const groups=new Map();
@@ -121,6 +137,7 @@ export function recentSuggestions(drives, journeys, dismissed=[], zones=[], incl
     const durations=starts.map(sample=>Math.round((sample.events[0].time-sample.startedAt)/1000));
     const base=reliable ? (starts[0]?.startedAt ?? samples[0].events[0].time) : samples[0].events[0].time;
     return { key:group.key,ids:group.ids,band:group.band,zoneId:samples[0].zoneId,routeEvidence:group.routeEvidence,originLabel:group.originLabel,stats:observedTimings(samples,group.ids,timingOptions),count:samples.length,latest:samples[0].events[0].time,
+      ...(timingOptions?.validation ? {validationDrives:samples} : {}),
       recurring:samples.length>=3, timing:{
         vehicle:samples[0].vehicle ?? 'car',
         mode:reliable?'departure':'first',
@@ -411,7 +428,9 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
           (mode!=='first' && supports(row[mode])) || supports(row.interval) :
           [row.departure,row.entry,row.interval].some(supports)));
         const cohort=qualified.length===1 ? qualified[0] : cohorts.length===1 ? cohorts[0] : null;
-        return {stats:cohort?.stats ?? [],eligible:cohort?.count ?? 0,split:cohorts.length>1};
+        return {stats:cohort?.stats ?? [],eligible:cohort?.count ?? 0,split:cohorts.length>1,
+          ...(cohort?.validationDrives && {validation:validateRouteTimings(cohort.validationDrives,
+            {...options,learnedAfter:routeContext.learnedAfter})})};
       };
       return {...forTarget(timingOptions),matched:matching.filter(finishedDrive).length,
         partial:matching.filter(drive=>driveCompletion(drive)==='partial').length,

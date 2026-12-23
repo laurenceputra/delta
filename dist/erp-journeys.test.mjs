@@ -36,10 +36,10 @@ test('directed mainlines sort by traversal rather than cardinal road heading or 
 test('automatic offsets can mix per-input manual and learned timing without changing manual settings',()=>{
   const saved={...journey,firstSeconds:60,intervals:[120]};
   const stats=[{}, {interval:{median:45,count:3}}];
-  assert.deepEqual(observedJourneyTiming(saved,stats),{offsets:[60,105],source:'Observed median + manual timing'});
+  assert.deepEqual(observedJourneyTiming(saved,stats),{offsets:[60,105],source:'Weighted and saved timing'});
   assert.deepEqual(journeyOffsets(saved),[60,180]);
   assert.deepEqual(observedJourneyTiming(saved,[{departure:{median:70}},{departure:{median:135},interval:{median:45}}]),
-    {offsets:[70,135],source:'Observed median'});
+    {offsets:[70,135],source:'Weighted timing'});
 });
 
 test('SGT journey recurrence rolls over without inheriting the gantry lookup date',()=>{

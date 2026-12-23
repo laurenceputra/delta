@@ -113,7 +113,7 @@ export function observedJourneyTiming(journey, stats) {
       usedManual=true;
     }
   }
-  return {offsets,source:usedObserved ? usedManual ? 'Observed median + manual timing' : 'Observed median' : 'Manual fallback',...(broader?{broader}:{})};
+  return {offsets,source:usedObserved ? usedManual ? 'Weighted and saved timing' : 'Weighted timing' : 'Manual fallback',...(broader?{broader}:{})};
 }
 
 export function journeyOffsets(journey) {

@@ -1632,7 +1632,9 @@ test('Saved Places names an approximate departure and saves an adjustable local 
     await page.locator('#parkedErpButton').click();
     await page.locator('.journey-detail-link').filter({hasText:'Morning CTE'}).click();
     assert.match(await page.locator('#erpLookup').innerText(),/Starting place removed/);
-    assert.equal(await page.getByLabel('Starting place').inputValue(),originalId);
+    const relink=page.getByLabel('Starting place');
+    assert.equal(await relink.isVisible(),true);
+    assert.equal(await relink.inputValue(),originalId);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
 
@@ -1659,7 +1661,7 @@ test('compact journey home supports recurring review, detail changes and protect
     const positions=await page.locator('.journey-tabs button').evaluateAll(items=>items.map(item=>item.getBoundingClientRect().top));
     assert.equal(new Set(positions).size,1);
     const suggestion=page.locator('.journey-card').filter({hasText:'Recurring'});
-    await suggestion.getByRole('button',{name:'Create journey',exact:true}).click();
+    await suggestion.getByRole('button',{name:'Review journey',exact:true}).click();
     assert.equal(await page.getByRole('heading',{name:'Review journey',exact:true}).isVisible(),true);
     assert.equal(await page.getByLabel('Comparison timing').inputValue(),'observed');
     await page.getByLabel('Time is based on').selectOption('first');
@@ -1668,7 +1670,7 @@ test('compact journey home supports recurring review, detail changes and protect
     assert.ok(await page.getByRole('button',{name:/Departure time · 17:49/}).isVisible());
     await page.getByRole('button',{name:'Cancel',exact:true}).click();
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-journeys'))?.length ?? 0),0);
-    await suggestion.getByRole('button',{name:'Create journey',exact:true}).click();
+    await suggestion.getByRole('button',{name:'Review journey',exact:true}).click();
     await page.getByLabel('Journey name').fill('ClementiAvenueToOrchardRoadViaTheLongWayAround');
     await page.getByRole('button',{name:'Save journey',exact:true}).click();
     assert.equal(await page.getByRole('heading',{name:/ClementiAvenueToOrchardRoadViaTheLongWayAround/}).isVisible(),true);
@@ -2032,7 +2034,10 @@ test('parked detection follows a live drive into ERP, checks fresh fixes and cle
     assert.equal((await readHistory()).length,2);
     await page.locator('#erpDestination').click();
     await page.getByRole('button',{name:'Journeys',exact:true}).click();
-    await page.getByRole('button',{name:'Create journey',exact:true}).first().click();
+    assert.ok(await page.getByRole('button',{name:'Review journey',exact:true}).first().isVisible());
+    const createJourney=page.getByRole('button',{name:'Create journey',exact:true});
+    assert.equal(await createJourney.count(),1);
+    await createJourney.click();
     await page.getByLabel('Find gantries').fill('parking draft');
     await page.evaluate(()=>{
       let background=true;
@@ -2267,5 +2272,36 @@ test('saved weekday journey keeps its next SGT date after browsing Sunday gantry
     assert.equal(await page.locator('.lookup-total-amount').innerText(),'Free');
     await page.getByRole('button',{name:'Now',exact:true}).click();
     assert.equal(await date.inputValue(),'2026-12-18');
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('collapsed Learning progress reports a local held-out timing check without storing it',async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    await page.clock.install({time:Date.parse('2026-12-21T17:30:00+08:00')});
+    await page.addInitScript(()=>{
+      localStorage.setItem('delta-erp-journeys',JSON.stringify([{
+        id:'replay',name:'Office CTE',vehicle:'car',gantries:[46],mode:'departure',time:'17:30:00',
+        days:[],originZone:'home',timingOrigin:'home',timingSource:'observed',firstSeconds:180,intervals:[],
+      }]));
+      localStorage.setItem('delta-erp-history-settings',JSON.stringify({origins:true,retention:30,
+        zones:[{id:'home',name:'Home',latitude:1.33,longitude:103.82,accuracy:5,radius:200}]}));
+      const dates=['2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-14'];
+      localStorage.setItem('delta-erp-recent',JSON.stringify(dates.map((date,index)=>{
+        const startedAt=Date.parse(date+'T17:30:00+08:00');
+        return {id:'replay-'+index,vehicle:'car',zoneId:'home',departureSource:'observed',startedAt,
+          endedAt:startedAt+300_000,endReason:'manual',events:[{id:46,time:startedAt+180_000}]};
+      })));
+    });
+    await page.goto(url);
+    await page.locator('#parkedErpButton').click();
+    const history=await page.evaluate(()=>localStorage.getItem('delta-erp-recent'));
+    await page.getByRole('button',{name:'Office CTE'}).click();
+    assert.equal(await page.locator('.journey-validation').count(),0);
+    await page.getByText(/Learning progress · 6 matched drives/).click();
+    assert.match(await page.locator('.journey-validation').innerText(),/3 completed drives · typically under 1 min off from departure to last ERP/);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('delta-erp-recent')),history);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });

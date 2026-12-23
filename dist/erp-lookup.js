@@ -465,10 +465,10 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     row.append(detail,saveStar(gantry));
     return row;
   }
-  function routeTimingEvidence(journey, profiles=journeys, targetAt=sgtTime(journeySchedule(journey.time,journey.days,Date.now()).date,journey.time), nearby=[]) {
+  function routeTimingEvidence(journey, profiles=journeys, targetAt=sgtTime(journeySchedule(journey.time,journey.days,Date.now()).date,journey.time), nearby=[],validation=false) {
     const saved=profiles.find(item=>item.id===journey.id);
     const context=saved && journey.routeId ? {journeys:profiles,routeId:journey.routeId,mode:journey.mode,learnedAfter:saved.learnedAfter,
-      timingOptions:{targetAt,nearby,holidays:ERP_SNAPSHOT.holidays}} : null;
+      timingOptions:{targetAt,nearby,validation,holidays:ERP_SNAPSHOT.holidays}} : null;
     return recentErp.timingEvidence(journey.gantries,journey.vehicle,journey.timingOrigin,Date.now(),context);
   }
 
@@ -506,17 +506,19 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     return Number.isFinite(seconds) ? estimatedMinutes(seconds)+' to last ERP' : 'Travel time needed';
   }
 
+  const weightedTiming=timing=>timing.source==='Weighted timing' || timing.source==='Weighted and saved timing';
+
   function timingSourceLabel(route,timing) {
     if (!needsTravelTime(route)) return 'Price uses the first crossing time directly.';
     if (!timing.offsets.length) return 'Travel time needed';
     const source={
-      'Observed median':'Typical travel times from drives',
-      'Observed median + manual timing':'Typical and saved travel times',
+      'Weighted timing':'Typical travel times from drives',
+      'Weighted and saved timing':'Typical and saved travel times',
     }[timing.source] ?? 'Saved travel times';
     return timing.broader ? source+' · broader days' : source;
   }
 
-  function drawLearning(route,evidence) {
+  function drawLearning(route,evidence,validate=null) {
     const details=el('details',null,'journey-learning');
     const {matched,partial,eligible,originFiltered,split,stats,sinceReset}=evidence;
     details.append(el('summary','Learning progress · '+matched+' matched '+(matched===1?'drive':'drives')+(sinceReset?' since reset':'')));
@@ -531,7 +533,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const list=el('ul',null,'journey-learning-list');
     const basis=route.mode==='entry'?'confirmed mainline entry':'observed departure';
     const sampleLine=(label,reading)=>{
-      const count=reading?.count ?? 0;
+      const count=reading?.usable ?? reading?.count ?? 0;
       const progress=count<3 ? count+' of 3 usable drives' : count+' usable drives · ready';
       return el('small',label+' · '+progress);
     };
@@ -544,10 +546,19 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       list.append(item);
     });
     details.append(list);
-    if (route.mode==='departure' && (stats[0]?.departure?.count ?? 0)<3)
+    if (route.mode==='departure' && (stats[0]?.departure?.usable ?? stats[0]?.departure?.count ?? 0)<3)
       details.append(el('p','Start Live before leaving so departure can be observed. A first crossing time only needs observations between gantries.'));
-    if (route.mode==='entry' && (stats[0]?.entry?.count ?? 0)<3)
+    if (route.mode==='entry' && (stats[0]?.entry?.usable ?? stats[0]?.entry?.count ?? 0)<3)
       details.append(el('p','A mapped entrance estimate does not count as an observed mainline entry.'));
+    if (validate && route.timingSource!=='manual') details.addEventListener('toggle',()=>{
+      if (!details.open) return;
+      const result=validate();
+      if (!result) return;
+      const anchor=route.mode==='departure'?'departure':route.mode==='entry'?'mainline entry':'first crossing';
+      const typical=result.typicalError<30 ? 'under 1 min' : estimatedMinutes(result.typicalError);
+      details.append(el('p','Past timing check · '+result.count+' completed drives · typically '+typical+
+        ' off from '+anchor+' to last ERP.','journey-validation'));
+    },{once:true});
     return details;
   }
 
@@ -593,11 +604,11 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       const evidence=routeTimingEvidence(route,journeys,start,nearby);
       if (evidence.matched || evidence.partial) routesWithPartialEvidence.add(route.routeId);
       const reading=observedJourneyTiming(route,evidence.stats);
-      if (reading.offsets.length && reading.source.startsWith('Observed median')) learned.set(route.routeId,reading);
+      if (reading.offsets.length && weightedTiming(reading)) learned.set(route.routeId,reading);
       const readings=new Map();
       for (const [time,stats] of evidence.nearby ?? []) {
         const result=observedJourneyTiming(route,stats);
-        if (result.offsets.length && result.source.startsWith('Observed median')) readings.set(time,result);
+        if (result.offsets.length && weightedTiming(result)) readings.set(time,result);
       }
       if (readings.size) nearbyLearned.set(route.routeId,readings);
     }
@@ -735,9 +746,15 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       .filter(Boolean).join(' · ')),button('Plan',()=>openPlanner(journey,primary),'lookup-action journey-plan-action','plan:'+journey.id));
     root.append(lead,buttons);
     if (recentErp.enabled() && !journey.learningDisabled && needsTravelTime(primary))
-      root.append(drawLearning(primary,routeTimingEvidence(primary)));
+      root.append(drawLearning(primary,routeTimingEvidence(primary),
+        ()=>routeTimingEvidence(primary,journeys,undefined,[],true).validation));
+    const zones=recentErp.settings().zones;
+    const origins=[['','No starting place'],...zones.map(zone=>[zone.id,zone.name])];
+    const startingPlace=journey.originZone || journey.timingOrigin || '';
+    const needsRelink=!!startingPlace && !origins.some(([id])=>id===startingPlace);
+    if (needsRelink) origins.push([startingPlace,'Starting place removed']);
     const preferences=el('details',null,'journey-profile-settings');
-    preferences.open=expandedJourneySettings.has(journey.id);
+    preferences.open=needsRelink || expandedJourneySettings.has(journey.id);
     preferences.addEventListener('toggle',()=>{
       if (preferences.open) expandedJourneySettings.add(journey.id);
       else expandedJourneySettings.delete(journey.id);
@@ -759,11 +776,6 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       }
       else errorTarget.textContent='This device could not save the journey.';
     };
-    const zones=recentErp.settings().zones;
-    const origins=[['','No starting place'],...zones.map(zone=>[zone.id,zone.name])];
-    const startingPlace=journey.originZone || journey.timingOrigin || '';
-    const needsRelink=!!startingPlace && !origins.some(([id])=>id===startingPlace);
-    if (needsRelink) origins.push([startingPlace,'Starting place removed']);
     const time=input('time',journey.time,value=>{if(value) update({time:value});});
     time.step=1;
     const placeControl=selectControl(origins,startingPlace,originZone=>update({originZone,timingOrigin:originZone}));
@@ -1495,7 +1507,8 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const routeName=el('p',route.routeName+' · '+journeyBasis(choices));
     root.append(routeName,el('p',timingSourceLabel(route,timing)),
       button('Plan',()=>openPlanner(journey,route),'lookup-action journey-plan-action','plan:'+route.routeId));
-    if (recentErp.enabled() && !journey.learningDisabled && needsTravelTime(route)) root.append(drawLearning(route,evidence));
+    if (recentErp.enabled() && !journey.learningDisabled && needsTravelTime(route)) root.append(drawLearning(route,evidence,
+      ()=>routeTimingEvidence(route,journeys,start,[],true).validation));
     const timeline=el('ol',null,'route-timeline');
     const step=(title,details,edit)=>{
       const row=el('li',null,'route-checkpoint');
@@ -1745,7 +1758,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       const summary=(timing.mode==='departure'?'Leave ':'First crossing ')+briefTime(timing.time)+' SGT';
       card.append(el('small',summary));
       const actions=el('div',null,'lookup-actions');
-      actions.append(button('Create journey',()=>startEditor(null,suggestion.ids,{...suggestion.timing,timingOrigin:suggestion.zoneId ?? '',originZone:suggestion.zoneId ?? '',
+      actions.append(button('Review journey',()=>startEditor(null,suggestion.ids,{...suggestion.timing,timingOrigin:suggestion.zoneId ?? '',originZone:suggestion.zoneId ?? '',
           entrance:evidence?.entrance ?? '',checkpoints:evidence?.checkpoints ?? [],name:title.slice(0,64)},null,true),'lookup-action'),
         button('Dismiss',()=>{if(!recentErp.dismiss(suggestion.key))showStorageFailure('Could not save this dismissal.');},'lookup-action'));
       card.append(actions);
