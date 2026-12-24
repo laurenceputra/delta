@@ -424,3 +424,21 @@ test('a real CTE southbound quote survives the rounded matched endpoint', () => 
   tracker.pathEntryAt = () => 170.61;
   assert.equal(forecast(matched,20.4),null,'successor offsets cannot use matched-endpoint tolerance');
 });
+
+test('a historical projection with an unknown arrival rate keeps only the current schedule',()=>{
+  const day='2026-12-21';
+  const now=sgt('17:53:00',day);
+  const quote={gantry:{rateKey:'51'},observedAt:now,etaSeconds:1800,
+    history:{only:true,confidence:'high'},
+    nextChange:{time:sgt('17:55:00',day),before:100,after:50},
+    arrivalWindow:{earliest:sgt('18:16:00',day),latest:sgt('18:29:00',day)}};
+  const unknown=projectErp(snapshot,quote,now,'car');
+  assert.equal(unknown.price,null);
+  assert.equal(unknown.scheduledCents,100);
+  assert.equal(unknown.nextChange,undefined);
+  assert.equal(unknown.etaSeconds,1800);
+  const afterCutoff=projectErp(snapshot,{...quote,etaSeconds:240,
+    arrivalWindow:{earliest:sgt('17:56:30',day),latest:sgt('17:57:30',day)}},now,'car');
+  assert.deepEqual(afterCutoff.price,{min:50,max:50,changes:[]});
+  assert.equal(afterCutoff.nextChange,undefined);
+});

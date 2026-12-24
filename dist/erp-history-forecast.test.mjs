@@ -100,12 +100,14 @@ test('missing origins stay ambiguous and verified checkpoints plus a prior cross
   assert.equal(run({journeys:[route],evidence:{active:later,drives:linked}}).history.source,'gantry');
 });
 
-test('historical-only entry preview suppresses expired or verified free-only pricing',()=>{
+test('historical-only entry preview hides free-only pricing and retains ETA when rates expire',()=>{
   const early={...active,entryAt:null,routeEvidence:{checkpoints:[]}};
   const weekend=Date.parse('2026-12-26T17:53:00+08:00');
   for (const at of [weekend,Date.parse('2027-01-01T17:53:00+08:00')]) {
     const shifted={...early,startedAt:at-90_000,openedAt:at-100_000};
-    assert.equal(run({now:at,preEntry:true,quote:null,evidence:{active:shifted,drives}}),null);
+    const quote=run({now:at,preEntry:true,quote:null,evidence:{active:shifted,drives}});
+    if (at===weekend) assert.equal(quote,null);
+    else {assert.equal(quote.price,null);assert.equal(quote.etaSeconds,124);}
   }
 });
 
@@ -117,4 +119,35 @@ test('live timing uses the selected retention without changing the GPS-only fall
   });
   assert.equal(run({evidence:{active,drives:older,retentionDays:30}}),live);
   assert.equal(run({evidence:{active,drives:older,retentionDays:90}}).history.count,3);
+});
+
+test('a recorded departure anchors a long conditional forecast through a GPS pause',()=>{
+  const origin={latitude:1.3,longitude:103.8,accuracy:10};
+  const starting={...active,entryAt:null,zoneId:null,origin,routeEvidence:{checkpoints:[]}};
+  const learned=drives.map((drive,index)=>({...drive,zoneId:null,origin,
+    events:[{...drive.events[0],time:drive.startedAt+(2100+index*30)*1000}]}));
+  const request={preEntry:true,quote:null,journeys:[{...primary,originZone:''}],evidence:{active:starting,drives:learned}};
+  const early=run(request);
+  assert.equal(early.history.source,'departure');
+  assert.ok(early.etaSeconds>1800);
+  assert.ok(run({...request,now:now+60_000}).etaSeconds<early.etaSeconds-55);
+  assert.equal(projectErp(snapshot,early,now+60_000,'car').etaSeconds,early.etaSeconds-60);
+  assert.equal(run({...request,evidence:{...request.evidence,active:{...starting,startedAt:null}}}),null);
+  assert.equal(run({...request,evidence:{...request.evidence,drives:[...learned.slice(0,2),
+    {...learned[2],origin:{...origin,latitude:1.35}}]}}),null);
+});
+
+test('multiple approaches may agree on a next gantry, with divergence resolved by a real entry',()=>{
+  const secondEntrance=road.id+'|other';
+  const first={...primary,id:'split',routeId:'main'};
+  const second={...primary,routeId:'secondary',entrance:secondEntrance};
+  const lessons=drives.concat(drives.map(drive=>({...drive,id:'other-'+drive.id,
+    routeEvidence:{...drive.routeEvidence,entrance:secondEntrance}})));
+  const early={...active,entryAt:null,routeEvidence:{checkpoints:[]}};
+  const evidence={active:early,drives:lessons};
+  const split={...first,alternatives:[second]};
+  assert.equal(run({preEntry:true,quote:null,journeys:[split],evidence}).history.count,6);
+  const competing={...first,alternatives:[{...second,gantries:[51]}]};
+  assert.equal(run({preEntry:true,quote:null,journeys:[competing],evidence}),null);
+  assert.equal(run({journeys:[competing],evidence:{active,drives:lessons}}).history.source,'entry');
 });

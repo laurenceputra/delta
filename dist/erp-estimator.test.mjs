@@ -46,17 +46,22 @@ test('recency, midnight, deduplication, and expiration are independent of the pr
   assert.equal(estimate(samples.slice(0,2),'00:02').weights,null);
 });
 
-test('holiday group is preferred and sparse cross-group evidence must be near the target',()=>{
+test('nearby other-day drives precede a broad reference from different times',()=>{
   const data=[drive(1,'09:00',100,'2026-12-19'),drive(2,'09:00',100,'2026-12-20'),drive(3,'09:00',100),
     drive(4,'16:00',200),drive(5,'16:00',200)];
   const monday=estimate(data,'09:00','2026-12-28');
-  assert.equal(monday.sameDay,true);
-  assert.deepEqual(monday.samples.map(sample=>sample.driveId),['3','4','5']);
+  assert.equal(monday.scope,'mixed');
+  assert.deepEqual(monday.samples.map(sample=>sample.driveId),['1','2','3']);
+  assert.ok(monday.weights[2]>monday.weights[0]);
   const holiday={holidays:['2026-12-25']};
   const result=estimate(data,'09:00','2026-12-25',holiday);
   assert.equal(result.sameDay,false);
   assert.ok(result.weights[0]>result.weights[2]);
-  assert.equal(estimate(data,'21:00','2026-12-25',holiday).weights,null);
+  const broad=estimate(data,'21:00','2026-12-25',holiday);
+  assert.equal(broad.scope,'broad');
+  assert.equal(broad.confidence,'low');
+  assert.equal(broad.samples.length,5);
+  assert.ok(Number.isFinite(broad.estimates[0]));
 });
 
 test('nearby half-hour anchors separate repeatable traffic patterns without a discontinuity',()=>{

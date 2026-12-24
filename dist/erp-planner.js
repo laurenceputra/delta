@@ -83,7 +83,7 @@ export function plannerOrigins(journey, journeys, drives, vehicle) {
   const groups=[], seen=new Set();
   const profiles=plannerProfiles(journey,journeys,vehicle);
   for (const drive of drives) {
-    if (!finishedDrive(drive) || drive.events.at(-1)?.time<(journey.learnedAfter ?? 0) || !drive.id || seen.has(drive.id) || drive.excluded || drive.vehicle!==vehicle || !drive.origin || drive.zoneId ||
+    if (!finishedDrive(drive) || drive.events.at(-1)?.time<(journey.learnedAfter ?? 0) || !drive.id || seen.has(drive.id) || drive.excluded || drive.vehicle!==vehicle || drive.originRemoved || !drive.origin || drive.zoneId ||
         resolveJourneyRoute(profiles,drive).journey?.id!==journey.id) continue;
     seen.add(drive.id);
     const possible=groups.filter(group=>group.drives.every(prior=>sameApproximateOrigin(prior.origin,drive.origin)));
@@ -91,6 +91,59 @@ export function plannerOrigins(journey, journeys, drives, vehicle) {
     else if (!possible.length) groups.push({id:'approx:'+drive.id,drives:[drive]});
   }
   return groups.filter(group=>group.drives.length>=MIN_SAMPLES);
+}
+
+export function leaveNowSelection({journey,journeys,drives,vehicle,place,zones,now,retentionDays,holidays,chosenOrigin}) {
+  const routes=journeyRoutes(journey);
+  const valid=drives.filter(drive=>{
+    const ended=drive.endedAt ?? drive.events.at(-1)?.time;
+    return finishedDrive(drive) && Number.isFinite(ended) && ended<=now && now-ended<=retentionDays*1440*MINUTE &&
+      drive.events.at(-1)?.time>=(journey.learnedAfter ?? 0) && !drive.excluded &&
+      !drive.originRemoved && drive.vehicle===vehicle;
+  });
+  const profiles=plannerProfiles(journey,journeys,vehicle);
+  const saved=new Set(routes.map(route=>route.originZone || route.timingOrigin).filter(Boolean));
+  let origin=chosenOrigin ?? (place || (saved.size===1 ? [...saved][0] : ''));
+  const regions=origin.startsWith('approx:') || chosenOrigin==null && !origin && saved.size===0 ?
+    plannerOrigins(journey,journeys,valid,vehicle)
+    .filter(group=>group.drives.filter(drive=>offsetsForDrive(drive,'departure')).length>=MIN_SAMPLES) : [];
+  const named=new Set(chosenOrigin==null && !origin && saved.size===0 ? valid.filter(drive=>drive.zoneId &&
+    zones.some(zone=>zone.id===drive.zoneId) && offsetsForDrive(drive,'departure') &&
+    resolveJourneyRoute(profiles,drive).journey?.id===journey.id).map(drive=>drive.zoneId) : []);
+  if (named.size===1 && !regions.length) [origin]=named;
+  const region=origin.startsWith('approx:') ? regions.find(region=>region.id===origin) :
+    chosenOrigin==null && named.size===0 && regions.length===1 ? regions[0] : null;
+  if (region) origin=region.id;
+  const readings=[];
+  const seen=new Set();
+  for (const drive of valid) {
+    const matchesOrigin=origin.startsWith('approx:') ? region?.drives.includes(drive) : origin && drive.zoneId===origin;
+    const timing=matchesOrigin && offsetsForDrive(drive,'departure');
+    if (!timing || seen.has(drive.id) || !drive.id) continue;
+    seen.add(drive.id);
+    const result=resolveJourneyRoute(profiles,drive);
+    if (result.journey?.id===journey.id) readings.push({...timing,offsetsSeconds:[1],routeId:result.route?.routeId});
+  }
+  const compatible=routes.filter(route=>{
+    const requirement=route.originZone || route.timingOrigin;
+    return !requirement || requirement===origin && zones.some(zone=>zone.id===requirement);
+  });
+  const cohort=estimateDriveTimings(readings,{targetAt:now,asOf:now,retentionDays,holidays});
+  const observed=new Map();
+  const weight=new Map();
+  for (const [index,{routeId}] of cohort.samples.entries()) {
+    observed.set(routeId,(observed.get(routeId) ?? 0)+1);
+    weight.set(routeId,(weight.get(routeId) ?? 0)+(cohort.weights?.[index] ?? 0));
+  }
+  const total=cohort.samples.length;
+  const likely=cohort.scope!=='broad' && compatible.find(({routeId})=>{
+    const count=observed.get(routeId) ?? 0;
+    return count>=3 && count*3>=total*2 && weight.get(routeId)>=.6;
+  });
+  const only=compatible.length===1 ? compatible[0] : null;
+  const needsOrigin=chosenOrigin==null && !origin && (saved.size>1 || named.size+regions.length>1);
+  return {mode:'departure',origin,vehicle,needsOrigin,routeId:(only ?? likely)?.routeId ?? null,
+    predicted:!only && likely ? {count:observed.get(likely.routeId),total} : null};
 }
 
 function* laterMinutes(start) {
@@ -104,15 +157,15 @@ function compared(snapshot,catalog,route,start,samples,options,weightedAt,cohort
   const {weights}=cohort;
   const priceSample=drivePrice(snapshot,catalog,route);
   const baseline={...totalsAt(snapshot,catalog,route,cohort.samples,start,weights,priceSample,true),count:cohort.samples.length,
-    sameDay:cohort.sameDay};
-  const eligible=allowRecommendations && cohort.sameDay && weights && baseline.price?.estimate>0;
+    sameDay:cohort.sameDay,scope:cohort.scope,confidence:cohort.confidence};
+  const eligible=allowRecommendations && cohort.confidence!=='low' && cohort.sameDay && weights && baseline.price?.estimate>0;
   const baseById=new Map(cohort.samples.map((sample,index)=>[sample.driveId,
     {total:baseline.totals[index],weight:weights?.[index]}]));
   const evaluation=(time,includeDetails=false)=>{
     const weighted=weightedAt(time);
     const result={time,...totalsAt(snapshot,catalog,route,weighted.samples,time,weighted.weights,priceSample,includeDetails),
       count:weighted.samples.length,sameDay:weighted.sameDay,lastErpSeconds:weighted.estimates.at(-1)};
-    if (!eligible || !weighted.sameDay || sgtParts(time).date!==sgtParts(start).date ||
+    if (!eligible || weighted.confidence==='low' || !weighted.sameDay || sgtParts(time).date!==sgtParts(start).date ||
         result.price?.estimate==null || result.count!==baseById.size ||
         !weighted.samples.every(sample=>baseById.has(sample.driveId))) return result;
     let cheaper=0, baseWeight=0, optionWeight=0;
@@ -187,8 +240,9 @@ export function planErp({snapshot,catalog,journey,journeys,drives,vehicle,origin
     const quote={...route,vehicle};
     const sameFirst=mode!=='first' || route.gantries[0]===anchor.gantries[0];
     const sameEntry=mode!=='entry' || Boolean(route.entrance && route.entrance===anchor.entrance);
-    const comparableOrigin=sameFirst && sameEntry && (origin ? !route.originZone || route.originZone===origin :
-      (mode==='first' || mode==='entry' && sameEntry) && !route.originZone);
+    const requiredOrigin=route.originZone || (mode==='departure' ? route.timingOrigin : '');
+    const comparableOrigin=sameFirst && sameEntry && (origin ? !requiredOrigin || requiredOrigin===origin :
+      (mode==='first' || mode==='entry' && sameEntry) && !requiredOrigin);
     const samples=comparableOrigin ? byRoute.get(route.routeId) ?? [] : [];
     const options={targetAt:start,asOf,holidays:snapshot.holidays,retentionDays};
     const weightedAt=prepareDriveTimings(samples,options);
@@ -197,9 +251,9 @@ export function planErp({snapshot,catalog,journey,journeys,drives,vehicle,origin
     const learned=learnedOffsets.has(route.routeId);
     const recorded=route.timingSource!=='manual' && !temporary && (mode!=='first' || route.gantries.length>1);
     const observed=compared(snapshot,catalog,quote,start,samples,options,weightedAt,cohort,recorded);
-    const canPrice=(mode==='first' || route.mode===mode) && sameFirst &&
-      (mode!=='entry' || route.routeId===anchor.routeId || sameEntry) && (!route.originZone || route.originZone===origin);
-    const savedOffsets=canPrice ? journeyOffsets({...quote,mode}) : [];
+    const canPrice=(temporary || mode==='first' || route.mode===mode) && sameFirst &&
+      (mode!=='entry' || route.routeId===anchor.routeId || sameEntry) && (!requiredOrigin || requiredOrigin===origin);
+    const savedOffsets=canPrice && (mode==='first' || route.mode===mode) ? journeyOffsets({...quote,mode}) : [];
     const offsets=canPrice ? temporaryOffsets.get(route.routeId) ?? learnedOffsets.get(route.routeId) ?? savedOffsets : [];
     const manual=offsets.length ? quoteJourney(snapshot,catalog,quote,start,offsets) : null;
     const manualOptions=canPrice ? NEARBY.map(minutes=>{
@@ -219,10 +273,16 @@ export function planErp({snapshot,catalog,journey,journeys,drives,vehicle,origin
         }
       }
     }
-    return {route,comparableOrigin,timingStatus:canPrice ? offsets.length ? 'ready' : 'timing' : 'incompatible',cohort:cohort.sameDay?cohort.day+' · weighted by time and recency':
-        'Broader days · limited evidence for '+cohort.day,cohortKey:cohort.sameDay?cohort.day:null,count:cohort.samples.length,
-      gantryTimes:route.gantries.map((id,index)=>({id,...stats(cohort.samples.map(sample=>sample.offsetsSeconds[index])),
-        estimate:cohort.estimates[index]})),
+    return {route,comparableOrigin,timingStatus:canPrice ? offsets.length ? 'ready' : 'timing' : 'incompatible',cohort:cohort.scope==='broad'?'Broad timing reference · drives at different times':
+        cohort.sameDay?cohort.day+' · weighted by time and recency':'Broader days · limited evidence for '+cohort.day,cohortKey:cohort.sameDay?cohort.day:null,count:cohort.samples.length,
+      gantryTimes:route.gantries.map((id,index)=>{
+        const offsets=cohort.samples.map(sample=>sample.offsetsSeconds[index]);
+        const key=catalog.find(gantry=>gantry.id===id)?.rateKey;
+        const prices=offsets.map(seconds=>rateAt(snapshot,key,vehicle,start+seconds*1000));
+        return {id,...stats(offsets),estimate:cohort.estimates[index],
+          price:prices.every(Number.isFinite) ? stats(prices) : null,
+          verified:prices.filter(Number.isFinite).length};
+      }),
       destinationTiming:destinationTiming(samples,options),
       ...observed,manual,manualOptions,manualCheaper,searchedSchedule,offsets};
 

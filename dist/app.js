@@ -357,10 +357,22 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
   const historyRevision=recentErp?.forecastRevision();
   const historyCurrent=reading=>reading?.historyRevision===historyRevision && reading?.profiles===profiles &&
     reading?.historyVehicle===vehicle;
-  if (conditionalErp && (!historyCurrent(conditionalErp) || sgtParts(Date.now()).date>ERP_SNAPSHOT.through)) conditionalErp=null;
+  if (conditionalErp && !historyCurrent(conditionalErp)) conditionalErp=null;
+  if (conditionalErp && displayPaused) conditionalErp.recovery=0;
+  if (conditionalErp?.recovery!=null && sourceFix && !displayPaused) {
+    const sameRoute = !freshMainline && !confirmedRamp || conditionalErp.approachIds.includes(road?.id) ||
+      confirmedRamp && conditionalErp.approachIds.includes(tracker.rampTransition.toRoadId);
+    if (newDisplayFix && !sameRoute) conditionalErp=null;
+    else {
+      const precise=newDisplayFix && !state?.candidateRoad && fix.accuracy<=18;
+      conditionalErp.recovery=precise ? conditionalErp.recovery+1 : 0;
+      if (conditionalErp.recovery>=2) conditionalErp.recovery=null;
+    }
+  }
+  const recoveringDeparture=conditionalErp?.recovery!=null;
   if (lastConfirmedErp?.quote.history && !historyCurrent(lastConfirmedErp))
     lastConfirmedErp.quote=lastConfirmedErp.baseline;
-  const canForecast = enabled && fresh && !tooSlow && fix && tracker && !recovering && (freshMainline || confirmedRamp);
+  const canForecast = enabled && fresh && !tooSlow && fix && tracker && !recovering && !recoveringDeparture && (freshMainline || confirmedRamp);
   const baseline = canForecast ? forecastErp({snapshot:ERP_SNAPSHOT, tracker, state, accuracyM:fix.accuracy, now:fix.timestamp,
     speedKmh:state.speedKmh, smoothedSpeedKmh:erpSpeed?.kmh, vehicle,
     onUncertainCrossing:() => { crossing = sameMainline; },
@@ -375,11 +387,15 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
   const forecast=historicalRequest && baseline ? historicalErp({...historicalRequest,quote:baseline}) :
     sameSource ? lastConfirmedErp.quote : baseline;
   if (newDisplayFix) {
-    if (tooSlow || !fresh || state?.candidateRoad || freshMainline || confirmedRamp || forecast || crossing || divergent ||
-        historicalRequest?.evidence?.active.routeEvidence.conflict) conditionalErp=null;
-    else if (historicalRequest && state?.status==='local' && road?.kind==='local') {
-      const quote=historicalErp({...historicalRequest,quote:null,preEntry:true});
-      conditionalErp=quote ? {quote,historyRevision,profiles,historyVehicle:vehicle} : null;
+    if (speed<=3 || crossing || divergent || historicalRequest?.evidence?.active.routeEvidence.conflict)
+      conditionalErp=null;
+    else if (!recoveringDeparture) {
+      if (!fresh || state?.candidateRoad || freshMainline || confirmedRamp || forecast) conditionalErp=null;
+      else if (historicalRequest && state?.status==='local' && road?.kind==='local') {
+        const quote=historicalErp({...historicalRequest,quote:null,preEntry:true});
+        conditionalErp=quote ? {quote,historyRevision,profiles,historyVehicle:vehicle,
+          approachIds:quote.approachIds ?? quote.path.map(({road})=>road.id)} : null;
+      }
     }
   }
   let passed = false;
@@ -431,11 +447,12 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
   }
   const {price,nextChange,close,etaSeconds,exitFirst,guidance} = quote;
   const money = cents => !close && cents>0 && cents%100===0 ? '$'+cents/100 : erpDollars(cents);
-  const cost = price ? price.min===price.max ? money(price.min) :
-    money(price.min)+'–'+money(price.max) : quote.scheduledCents != null ?
-      'Now '+money(quote.scheduledCents) : 'Rate not verified';
+  const centsLabel=cents=>cents===0?'Free':money(cents);
+  const cost = price ? price.min===price.max ? centsLabel(price.min) :
+    centsLabel(price.min)+'–'+centsLabel(price.max) : quote.scheduledCents != null ?
+      (projected && !quote.history ? 'Now ' : 'Scheduled now ')+centsLabel(quote.scheduledCents) : 'Rate not verified';
   const eta = (projected || beforeEntrance) && !etaSeconds ? 'ETA uncertain' :
-    pace || projected || beforeEntrance ? fmtTime(Math.ceil(etaSeconds)) :
+    pace || projected || beforeEntrance && (displayPaused || recoveringDeparture) ? fmtTime(Math.ceil(etaSeconds)) :
     close ? fmtTime(Math.ceil(etaSeconds)) : '~'+Math.ceil(etaSeconds/60)+'m';
   const time = nextChange ? erpTime.format(nextChange.time) : '';
   const skipped = price ? quote.skippedGantries.length : 0;
@@ -457,19 +474,20 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
     upwardChange ? `Rises ${time} SGT` : '';
   ui.erpFarCutoff.textContent = !projected&&!beforeEntrance&&!pace&&!close&&time&&!cutoffDetail&&guidance?.kind!=='slower'?time+' SGT':'';
   const details = [];
-  const historySource=quote.history && 'History · '+quote.history.count+' drives'+(quote.history.broader?' · broader days':'');
+  const historySource=quote.history && 'History · '+quote.history.count+' drives'+(quote.history.scope==='broad' ?
+    ' · broad timing reference' : quote.history.broader?' · broader days':'');
   if (projected || beforeEntrance) {
     ui.erpDetail.hidden = false;
-    const detail = beforeEntrance ? [historySource] :
+    const detail = beforeEntrance ? [...(displayPaused || recoveringDeparture ? ['Projected · GPS paused'] : []),historySource] :
       ['Projected · GPS paused' + (conditional ? ' · if you stay on '+quote.ref : '')];
     if (projected && historySource) detail.push(historySource);
-    if (quote.scheduledCents != null && !nextChange) detail.push('Current schedule');
-    if (nextChange) {
+    if (price && nextChange && nextChange.time>Date.now() && quote.arrivalWindow.earliest<nextChange.time) {
       const remaining = fmtTime(Math.ceil((nextChange.time-Date.now())/1000));
-      detail.push(lowerRate ? `${erpDollars(nextChange.after)} at ${time} SGT (${remaining}) · Save up to ${erpDollars(nextChange.before-nextChange.after)}` :
+      const saving=quote.history?.confidence==='low' ? '' : ' · Save up to '+erpDollars(nextChange.before-nextChange.after);
+      detail.push(lowerRate ? `${erpDollars(nextChange.after)} at ${time} SGT (${remaining})${saving}` :
         `Rises ${time} SGT (${remaining})`);
-    }
-    else if (!price && quote.scheduledCents == null) detail.push('Schedule unavailable');
+    } else if (!price) detail.push(quote.scheduledCents==null ? 'Schedule unavailable' :
+      projected && !quote.history ? 'Current schedule' : 'Rate unavailable for your ETA');
     ui.erpDetail.textContent = detail.join(' · ');
     return;
   }
@@ -477,7 +495,7 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
   if (!pace && !quote.joining && !cutoffDetail && exitFirst && (!peek || peek.kind==='before') && (close || skipped)) details.push(name);
   if (quote.joining) details.push('Entry projection');
   if (historySource) details.push(historySource);
-  if (lowerRate && (upcomingDrop || price.min !== price.max || guidance?.kind==='slower'))
+  if (lowerRate && quote.history?.confidence!=='low' && (upcomingDrop || price.min !== price.max || guidance?.kind==='slower'))
     details.push(erpDollars(nextChange.before-nextChange.after)+' potential savings');
   if (!price) details.push('Rate unavailable for your ETA');
   else if (cutoffDetail) {

@@ -560,7 +560,8 @@ for (const width of [320,412]) test(`a silent CTE gap projects ERP after the fiv
     await page.clock.runFor(8*60_000);
     const overdue = await view();
     assert.equal(overdue.erpLabel,recovered.erpLabel.split(' · ')[0]);
-    assert.match(overdue.erpMetrics,/Now \$[\d.]+ · ETA uncertain/);
+    assert.match(overdue.erpMetrics,/^Now \$[\d.]+ · ETA uncertain$/);
+    assert.match(overdue.erpDetail,/Current schedule/);
     assert.match(overdue.erpDetail,/Projected · GPS paused/);
     assert.equal(overdue.instrumentY,live.instrumentY);
     assert.equal(await page.evaluate(() => localStorage.getItem('delta-erp-recent')),null);
@@ -2303,5 +2304,109 @@ test('collapsed Learning progress reports a local held-out timing check without 
     await page.getByText(/Learning progress · 6 matched drives/).click();
     assert.match(await page.locator('.journey-validation').innerText(),/3 completed drives · typically under 1 min off from departure to last ERP/);
     assert.equal(await page.evaluate(()=>localStorage.getItem('delta-erp-recent')),history);
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('parked Leave now rolls the Singapore departure and preserves explicit scenarios',async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    const at=Date.parse('2026-12-21T17:51:32+08:00');
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.clock.install({time:at-60_000});
+    await page.addInitScript(at=>{
+      window.sensorCalls=0;
+      navigator.geolocation.watchPosition=()=>{window.sensorCalls++;return 1;};
+      navigator.geolocation.getCurrentPosition=()=>{window.sensorCalls++;};
+      window.DeviceMotionEvent.requestPermission=()=>{window.sensorCalls++;return Promise.resolve('granted');};
+      localStorage.setItem('delta-erp-history-settings',JSON.stringify({origins:true,retention:30,
+        zones:[{id:'home',name:'Home',latitude:1.33,longitude:103.83,accuracy:5,radius:200}]}));
+      localStorage.setItem('delta-erp-journeys',JSON.stringify([{id:'cte-now',name:'Evening CTE',
+        vehicle:'car',gantries:[51,46],mode:'first',time:'17:30:00',days:[],intervals:[65],timingSource:'observed'}]));
+      localStorage.setItem('delta-erp-recent',JSON.stringify([3,4,5,6,7,10].map((age,index)=>{
+        const time=at-age*86400_000;
+        return {id:'past-'+index,vehicle:'car',zoneId:'home',departureSource:'observed',startedAt:time,
+          endedAt:time+240_000,endReason:'manual',events:[{id:51,time:time+(90+index)*1000},
+            {id:46,time:time+(130+index)*1000}]};
+      })));
+    },at);
+    await page.goto(url);
+    await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+    await page.clock.pauseAt(at);
+    await page.locator('#parkedErpButton').click();
+    const card=page.locator('.journey-now');
+    assert.match(await card.innerText(),/17:51 SGT departure[\s\S]*Home/);
+    await card.getByRole('button',{name:'Leave now',exact:true}).click();
+    const answer=page.locator('.planner-answer');
+    const time=page.locator('.planner-controls input[type=time]');
+    assert.equal(await time.inputValue(),'17:51:32');
+    assert.match(await answer.innerText(),/Leave now[\s\S]*6 drives/);
+    const crossings=page.locator('.planner-projected-crossings li');
+    assert.equal(await crossings.count(),2);
+    assert.match(await crossings.first().innerText(),/17:53 SGT/);
+    const breakdown=page.locator('.planner-breakdown > summary');
+    await breakdown.click();
+    await page.clock.fastForward(65_000);
+    assert.equal(await time.inputValue(),'17:52:37');
+    assert.equal(await breakdown.evaluate(node=>node===document.activeElement && node.parentElement.open),true);
+    await page.getByRole('button',{name:'Edit crossing times',exact:true}).click();
+    const crossingTime=page.locator('.planner-crossings input[type=time]').first();
+    await crossingTime.fill('17:56:00');
+    assert.equal(await crossingTime.inputValue(),'17:54:09');
+    assert.match(await crossingTime.evaluate(input=>input.validationMessage),/Keep crossing times in journey order/);
+    await crossingTime.fill('17:54:30');
+    assert.match(await answer.innerText(),/Temporary crossing times/);
+    assert.match(await crossings.first().innerText(),/17:54:30 SGT/);
+    await page.clock.fastForward(65_000);
+    assert.equal(await time.inputValue(),'17:52:37');
+    await page.getByRole('button',{name:'Saved schedule',exact:true}).click();
+    assert.equal(await time.inputValue(),'17:30:00');
+    assert.match(await answer.innerText(),/First crossing time/);
+    assert.doesNotMatch(await answer.innerText(),/Temporary crossing times/);
+    await page.getByRole('button',{name:'Leave now',exact:true}).click();
+    await page.locator('.planner-controls input[type=date]').fill('2027-01-04');
+    assert.match(await answer.innerText(),/Outside verified dates/);
+    assert.equal(await crossings.count(),2);
+    assert.equal(await page.evaluate(()=>window.sensorCalls),0);
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('Leave now asks for a starting area when one saved route has drives from two places',async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    const now=Date.parse('2026-12-21T17:51:30+08:00');
+    await page.clock.install({time:now});
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.addInitScript(now=>{
+      localStorage.setItem('delta-erp-history-settings',JSON.stringify({origins:true,selected:'auto',retention:30,
+        zones:[{id:'home',name:'Home',latitude:1.33,longitude:103.83,accuracy:5,radius:200},
+          {id:'office',name:'Office',latitude:1.28,longitude:103.85,accuracy:5,radius:200}]}));
+      localStorage.setItem('delta-erp-journeys',JSON.stringify([{id:'both',name:'Evening CTE',vehicle:'car',
+        gantries:[51],mode:'departure',time:'17:40:00',days:[],firstSeconds:120,intervals:[],timingSource:'observed'}]));
+      localStorage.setItem('delta-erp-recent',JSON.stringify(['home','office'].flatMap(zoneId=>
+        [3,4,5].map(age=>{
+          const time=now-age*86400_000;
+          return {id:zoneId+'-'+age,vehicle:'car',zoneId,departureSource:'observed',startedAt:time,
+            endedAt:time+240_000,endReason:'manual',events:[{id:51,time:time+(zoneId==='home'?90:180)*1000}]};
+        }))));
+    },now);
+    await page.goto(url);
+    await page.locator('#parkedErpButton').click();
+    const card=page.locator('.journey-now');
+    assert.match(await card.innerText(),/Choose a starting area/);
+    assert.equal(await card.locator('.journey-now-price').count(),0);
+    await card.getByRole('button',{name:'Leave now',exact:true}).click();
+    assert.match(await page.locator('.planner-results').innerText(),/Choose a starting area/);
+    await page.getByLabel('Starting zone').selectOption('home');
+    const answer=await page.locator('.planner-answer').innerText();
+    assert.match(answer,/3 drives[\s\S]*Home/);
+    assert.doesNotMatch(answer,/6 drives/);
+    assert.deepEqual(errors,[]);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });

@@ -35,9 +35,9 @@ export function rateAt(snapshot, key, vehicle, time) {
   return Number.isInteger(cell?.[2]) && cell[2] >= 0 ? Math.round(cell[2] * factor) : null;
 }
 
-function inspectWindow(snapshot, key, vehicle, earliest, latest) {
+function inspectWindow(snapshot, key, vehicle, earliest, latest, maxWindowMs=HORIZON_SECONDS*1000) {
   if (!Number.isFinite(earliest) || !Number.isFinite(latest) || latest < earliest ||
-      latest - earliest > HORIZON_SECONDS * 1000) return null;
+      latest - earliest > maxWindowMs) return null;
   const values = [rateAt(snapshot, key, vehicle, earliest)];
   const changes = [];
   for (let time = (Math.floor(earliest / MINUTE) + 1) * MINUTE; time <= latest; time += MINUTE) {
@@ -53,14 +53,14 @@ function inspectWindow(snapshot, key, vehicle, earliest, latest) {
   return { hasVerifiedRate, price, changes };
 }
 
-export function quoteWindow(snapshot, key, vehicle, earliest, latest) {
-  return inspectWindow(snapshot, key, vehicle, earliest, latest)?.price ?? null;
+export function quoteWindow(snapshot, key, vehicle, earliest, latest, maxWindowMs) {
+  return inspectWindow(snapshot, key, vehicle, earliest, latest, maxWindowMs)?.price ?? null;
 }
 
 export function repriceErp(snapshot, quote, now, vehicle) {
   const {earliest,latest}=quote.arrivalWindow;
   const key=quote.gantry.rateKey;
-  const price=quoteWindow(snapshot,key,vehicle,earliest,latest);
+  const price=quoteWindow(snapshot,key,vehicle,earliest,latest,quote.history?.only ? 7200_000 : undefined);
   const center=now+quote.etaSeconds*1000;
   const near=price && inspectWindow(snapshot,key,vehicle,Math.max(now,center-120_000),center+120_000);
   const nextChange=price?.changes[0] ?? near?.changes.filter(change=>change.time>now &&
@@ -74,14 +74,13 @@ export function projectErp(snapshot, quote, now, vehicle) {
   // Inflate the source-time window as speed and progress become less certain.
   const earliest = quote.arrivalWindow.earliest - elapsed * .5;
   const latest = quote.arrivalWindow.latest + elapsed * .5;
-  const window = earliest > now && quoteWindow(snapshot, quote.gantry.rateKey, vehicle, earliest, latest);
+  const window = earliest > now ? quoteWindow(snapshot, quote.gantry.rateKey, vehicle, earliest, latest,
+    quote.history?.only ? 7200_000 : undefined) : null;
   const scheduledCents = window ? null : rateAt(snapshot, quote.gantry.rateKey, vehicle, now);
-  const schedule = scheduledCents == null ? null : inspectWindow(snapshot, quote.gantry.rateKey, vehicle,
-    now, now + Math.min(HORIZON_SECONDS * 1000, Math.max(120_000, latest - now)));
-  let nextChange = (window?.changes ?? schedule?.changes)?.find(change =>
+  let nextChange = window?.changes.find(change =>
     change.time > now && change.before != null && change.after != null);
   const cachedCutoff = quote.nextChange?.time;
-  if (!nextChange && (window || scheduledCents != null) && cachedCutoff > now) {
+  if (!nextChange && window && cachedCutoff > Math.max(now,earliest)) {
     const before = rateAt(snapshot, quote.gantry.rateKey, vehicle, cachedCutoff - 1);
     const after = rateAt(snapshot, quote.gantry.rateKey, vehicle, cachedCutoff);
     if (before != null && after != null && before !== after) nextChange = {time:cachedCutoff, before, after};
@@ -112,7 +111,7 @@ function joiningApproach(tracker, ramp, transition) {
 }
 
 // Follow a unique directed mainline, optionally from a confirmed joining link.
-function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertainCrossing = false) {
+function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertainCrossing = false, horizonM=HORIZON_M) {
   const ramp = tracker.lastRampFix;
   let joining;
   if (state?.acceptedFix && state.gpsStatus === 'fresh' && !state.candidateRoad &&
@@ -124,7 +123,7 @@ function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertain
     for (const gantry of candidates) {
       const distanceM = gantry.atM-ramp.match.alongM;
       if (Math.abs(distanceM) <= accuracyM) return null;
-      if (distanceM > accuracyM && distanceM <= HORIZON_M)
+      if (distanceM > accuracyM && distanceM <= horizonM)
         yield { gantry, distanceM, exitFirst:false, path:[], ref:gantry.ref };
     }
     joining = joiningApproach(tracker, ramp, tracker.rampTransition);
@@ -145,7 +144,7 @@ function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertain
   let entry = matchedEntry, base = joining?.distance ?? 0;
   const seen = new Set(), path = [];
   let firstExit = Infinity;
-  while (ref && road?.ref === ref && tracker.isMainline(road) && !seen.has(road.id) && base <= HORIZON_M) {
+  while (ref && road?.ref === ref && tracker.isMainline(road) && !seen.has(road.id) && base <= horizonM) {
     const length = road.lengthM || roadLengthM(road);
     if (!Number.isFinite(entry) || entry < 0 || entry > length) return null;
     path.push({ road, entry, end: length });
@@ -168,7 +167,7 @@ function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertain
         continue;
       }
       if (distanceM < 0) continue;
-      if (distanceM > HORIZON_M || candidates.some(g => g !== gantry && g.atM === gantry.atM)) return null;
+      if (distanceM > horizonM || candidates.some(g => g !== gantry && g.atM === gantry.atM)) return null;
       yield { gantry, distanceM, exitFirst: firstExit < distanceM,
         path:[...path.slice(0,-1), {...path.at(-1),end:gantry.atM}], ref, joining:joining?.links, rampRemainingM:joining?.distance };
     }
@@ -183,8 +182,8 @@ function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertain
   return null;
 }
 
-export function nextGantry(tracker, state, gantries, accuracyM, now) {
-  return gantriesAhead(tracker, state, gantries, accuracyM, now).next().value ?? null;
+export function nextGantry(tracker, state, gantries, accuracyM, now, horizonM) {
+  return gantriesAhead(tracker, state, gantries, accuracyM, now,false,horizonM).next().value ?? null;
 }
 
 // Deliberately conservative with mapped speed zones: all approach segments need

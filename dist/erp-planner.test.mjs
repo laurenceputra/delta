@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planErp, plannerOrigins, validScenarioOffset } from './erp-planner.js';
+import { leaveNowSelection, planErp, plannerOrigins, validScenarioOffset } from './erp-planner.js';
 import { sgtTime } from './erp-journeys.js';
 import { ERP_SNAPSHOT as snapshot } from './erp-snapshot.js';
 
@@ -169,4 +169,30 @@ test('partial learned travel times do not produce recommendations and temporary 
   const [temporary]=request({...args,temporaryOffsets:new Map([['cte-first:primary',[0,65]]])});
   assert.equal(temporary.manualCheaper?.total,350);
   assert.equal(temporary.searchedSchedule,true);
+});
+
+test('leave now can infer a unique named start and only predicts a strong route majority',()=>{
+  const other=drives.map((item,index)=>({...item,id:'other-'+index,routeEvidence:{entrance:'other'}}));
+  const generic={...journey,originZone:'',alternatives:journey.alternatives.map(route=>({...route,originZone:''}))};
+  const select=(history,place='')=>leaveNowSelection({journey:generic,journeys:[generic],drives:history,
+    vehicle:'car',place,zones:[{id:'home'},{id:'office'}],now:at('17:51'),retentionDays:30});
+  assert.equal(select(drives).origin,'home');
+  assert.equal(select(drives).routeId,'cte:primary');
+  assert.equal(select([...drives,...other]).routeId,null);
+  assert.equal(select([...drives,{...other[0],zoneId:'office'}]).origin,'');
+  assert.equal(select([...drives,...other],'office').routeId,null);
+  assert.equal(select([...drives.slice(0,2),drives[0],{...other[0],excluded:true}]).routeId,null);
+});
+
+test('unknown tariffs keep per-gantry timing, while broad timing suppresses recommendations',()=>{
+  const [unknown]=request({start:at('17:59')});
+  assert.equal(unknown.baseline.price?.estimate ?? null,null);
+  assert.ok(unknown.gantryTimes.every(timing=>Number.isFinite(timing.estimate)));
+  assert.ok(unknown.gantryTimes.some(timing=>timing.price===null));
+  const far=drives.map(drive=>({...drive,startedAt:drive.startedAt-6*3600_000,
+    events:drive.events.map(event=>({...event,time:event.time-6*3600_000}))}));
+  const [broad]=request({drives:far});
+  assert.equal(broad.baseline.scope,'broad');
+  assert.equal(broad.baseline.confidence,'low');
+  assert.equal(broad.firstCheaper,null);
 });

@@ -829,8 +829,8 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 }
 .journey-detail-link strong{font-size:1.14rem;line-height:1.18}
 .journey-chevron{font-size:1.5rem;line-height:1;flex:none}
-.journey-price{font-size:1.15rem;max-width:9rem;text-align:end}
-.journey-price[data-known]{white-space:nowrap}
+:is(.journey-price,.journey-now-price){font-size:1.15rem;max-width:9rem;text-align:end}
+:is(.journey-price,.journey-now-price)[data-known]{white-space:nowrap}
 .journey-summary-card .journey-metrics{display:grid;gap:5px;min-width:0}
 .journey-plan-action{background:#416c37;color:#fff;border-color:#416c37}
 .journey-summary-card .journey-plan-action{min-width:86px;margin-top:1px}
@@ -1085,3 +1085,16 @@ body:has(.parked-end:not([hidden])) #driveView{overflow-y:auto}
   :root[data-dashboard-view="pace"] .speed-card #speedStatus{white-space:nowrap}
   body:has(.parked-end:not([hidden])) .exits-card:has(.empty-exits){display:none}
 }
+
+.journey-now{display:grid;gap:5px;min-width:0;padding-block:7px;border-block:1px solid var(--destination-rule)}
+.journey-now > .journey-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.journey-now small{line-height:1.35}
+.journey-summary-card:has(.journey-now) > .journey-plan-action{background:transparent;color:inherit;border-color:var(--destination-rule)}
+.planner-scenarios{display:flex;flex-wrap:wrap;gap:6px;margin-block:8px}
+.planner-scenarios [aria-pressed="true"]{text-decoration:underline;text-underline-offset:.2em}
+.planner-projected-crossings{list-style:none;display:grid;gap:0;margin:0;padding:0}
+.planner-projected-crossings li{display:grid;gap:3px;padding:8px 0;border-bottom:1px solid var(--destination-rule)}
+.planner-later{display:grid;gap:4px;padding:8px 0}
+.planner-later p{margin:0;font-weight:650}
+.planner-later .lookup-action{justify-self:start}
+.journey-saved-price > .journey-price{font-size:inherit;text-align:start}

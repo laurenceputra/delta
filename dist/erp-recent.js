@@ -394,15 +394,15 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     historyStored:()=>historyStored,
     activeRouteEvidence(now=Date.now()){
       if (!active) return null;
-      const {routeEvidence,events,zoneId,vehicle}=active;
-      return structuredClone({routeEvidence,events,zoneId,vehicle,
+      const {routeEvidence,events,zoneId,origin,vehicle}=active;
+      return structuredClone({routeEvidence,events,zoneId,origin,vehicle,
         pendingEntrance:now-routeProgress.pendingEntrance?.at<=PENDING_ENTRANCE_MS ? routeProgress.pendingEntrance.id : null});
     },
     forecastRevision:()=>forecastRevision,
     forecastEvidence(now=Date.now()){
       if (!enabled || !active) return null;
       prune(now);
-      return {active:{...this.activeRouteEvidence(now),id:active.id,openedAt:active.openedAt,startedAt:active.startedAt,
+      return {active:{...this.activeRouteEvidence(now),id:active.id,openedAt:active.openedAt,startedAt:active.departureSource==='observed' ? active.startedAt : null,
         entryAt:entryAnchor?.source==='confirmed-mainline' ? entryAnchor.time : null},
         drives:drives.filter(finishedDrive),retentionDays:settings.retention};
     },

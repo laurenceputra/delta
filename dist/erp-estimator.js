@@ -103,14 +103,17 @@ export function prepareDriveTimings(readings,{asOf,holidays=[],retentionDays=30}
       return {samples:[],weights:null,day:null,sameDay:false,estimates:[]};
     const day=erpDayType(targetAt,holidays);
     const comparable=cohorts.get(day) ?? [];
-    const sameDay=comparable.length>=MIN_DRIVES;
     const targetMinute=sgtMinute(targetAt);
     const minutesFromTarget=sample=>minuteDistance(minuteOf.get(sample),targetMinute);
-    const samples=sameDay?comparable:eligible.filter(sample=>
-      dayTypes.get(sample)===day || minutesFromTarget(sample)<=120);
-    if (samples.length<MIN_DRIVES) return {samples,weights:null,day,sameDay,estimates:[]};
+    const near=comparable.filter(sample=>minutesFromTarget(sample)<=HALF_HOUR);
+    const nearby=comparable.filter(sample=>minutesFromTarget(sample)<=120);
+    const mixed=eligible.filter(sample=>minutesFromTarget(sample)<=120);
+    const [scope,samples]=[[near.length>=MIN_DRIVES?'near':'nearby',nearby],['mixed',mixed],['broad',eligible]]
+      .find(([,group])=>group.length>=MIN_DRIVES) ?? ['insufficient',eligible];
+    const sameDay=samples.every(sample=>dayTypes.get(sample)===day);
+    if (samples.length<MIN_DRIVES) return {samples,weights:null,day,sameDay,scope,estimates:[]};
 
-    const {columns,factorsAt}=prepareRobustSamples(samples,comparable);
+    const {columns,factorsAt}=prepareRobustSamples(samples,samples);
     const left=Math.floor(targetMinute/HALF_HOUR)*HALF_HOUR;
     const blend=(targetMinute-left)/HALF_HOUR;
     const lower=factorsAt(left), upper=factorsAt((left+HALF_HOUR)%CLOCK_MINUTES);
@@ -123,8 +126,11 @@ export function prepareDriveTimings(readings,{asOf,holidays=[],retentionDays=30}
     const capped=raw.map(value=>Math.min(value,sum-value));
     const normalizer=capped.reduce((total,value)=>total+value,0);
     const weights=capped.map(value=>value/normalizer);
-    return {samples,weights,day,sameDay,
-      estimates:columns.map(values=>Math.round(values.reduce((total,value,index)=>total+value*weights[index],0)))};
+    const estimates=columns.map(values=>Math.round(values.reduce((total,value,index)=>total+value*weights[index],0)));
+    const consistent=columns.every((values,index)=>Math.max(...values)-Math.min(...values)<=Math.max(150,estimates[index]*.35));
+    const confidence=(scope==='near' || scope==='nearby') && consistent ?
+      scope==='near' && near.length>=5 ? 'high' : 'moderate' : 'low';
+    return {samples,weights,day,sameDay,scope,confidence,estimates};
   };
 }
 
