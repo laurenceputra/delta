@@ -19,6 +19,18 @@ test('historical timeline keeps estimate source, segment distances in time and v
   assert.equal(unavailable.total,null);
 });
 
+test('recorded crossing times preserve November prices and apply the January revision',()=>{
+  const at=(day,time)=>Date.parse(day+'T'+time+'+08:00');
+  const drive=(day,time)=>observedDriveTimeline({vehicle:'car',events:[
+    {id:51,time:at(day,time)},{id:46,time:at(day,'18:01:00')},
+  ]},ERP_SNAPSHOT.gantries,ERP_SNAPSHOT);
+  assert.equal(drive('2026-12-21','17:55:00').total,350);
+  assert.equal(drive('2027-01-04','17:55:00').total,500);
+  const unknown=drive('2027-01-04','17:30:00');
+  assert.equal(unknown.total,null);
+  assert.deepEqual(unknown.crossings.map(crossing=>crossing.charge),[null,400]);
+});
+
 test('editing a checkpoint preserves unrelated intervals and requires new adjacent timing when the gantry changes',()=>{
   const route={mode:'departure',gantries:[51,46,36],firstSeconds:60,intervals:[120,150]};
   assert.equal(editRouteGantry(route,1,51,90),null);

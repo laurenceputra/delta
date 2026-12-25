@@ -14,12 +14,19 @@ test('CTE lookup margins shift at either individual crossing, and unknown cannot
   const lookup=time=>quoteJourney(ERP_SNAPSHOT,catalog,journey,at(time));
   assert.deepEqual(['17:35','17:39','17:40','17:44','17:45'].map(time=>lookup(time).total),[500,450,400,350,null]);
   assert.deepEqual(lookup('17:35').crossings.map(c=>sgtParts(c.time).time),['17:50:00','17:51:00']);
-  assert.equal(quoteJourney(ERP_SNAPSHOT,catalog,journey,sgtTime('2027-01-01','17:35')).total,null);
+  assert.equal(quoteJourney(ERP_SNAPSHOT,catalog,journey,sgtTime('2028-01-03','17:35')).total,null);
   const options=journeyAlternatives(ERP_SNAPSHOT,catalog,journey,at('17:35'));
   assert.deepEqual(options.filter(o=>o.time>=at('17:35') && o.time<=at('17:45')).map(o=>[o.time,o.total,o.saving]),
     [[at('17:35'),500,0],[at('17:39'),450,50],[at('17:40'),400,100],
       [at('17:44'),350,150],[at('17:45'),null,null]]);
   assert.deepEqual(journeyOffsets({...journey,mode:'first',intervals:[63]}),[0,63]);
+});
+test('overnight journey estimates use each crossing’s own Singapore date',()=>{
+  const quote=quoteJourney(ERP_SNAPSHOT,catalog,{...journey,gantries:[51,32]},
+    sgtTime('2027-01-03','23:55'),[60,8*3600+45*60]);
+  assert.deepEqual(quote.crossings.map(({time,cents})=>[sgtParts(time).date,cents]),
+    [['2027-01-03',0],['2027-01-04',500]]);
+  assert.equal(quote.total,500);
 });
 test('directed mainlines sort by traversal rather than cardinal road heading or gantry ID',()=>{
   assert.equal(gantry(51).travelDirection,'N');

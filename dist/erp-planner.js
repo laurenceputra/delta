@@ -1,4 +1,4 @@
-import { rateAt } from './erp.js';
+import { hasErpCoverage, rateAt } from './erp.js';
 import { estimateDriveTimings, prepareDriveTimings, weightedValue } from './erp-estimator.js';
 import { journeyOffsets, quoteJourney, sgtParts } from './erp-journeys.js';
 import { sameApproximateOrigin, sameNearbyPoint } from './erp-origins.js';
@@ -68,7 +68,7 @@ function totalsAt(snapshot,catalog,route,samples,time,weights,priceSample,includ
 
 export function plannerPriceStatus(snapshot, crossings, referenceTime, timingStatus='ready') {
   const times=crossings.length ? crossings.map(crossing=>crossing.time) : [referenceTime];
-  if (times.some(time=>{const {date}=sgtParts(time);return date<snapshot.from || date>snapshot.through;}))
+  if (times.some(time=>!hasErpCoverage(snapshot,time)))
     return 'outside';
   if (timingStatus!=='ready') return timingStatus;
   return crossings.length && crossings.every(crossing=>crossing.cents!=null) ? 'ready' : 'unconfirmed';

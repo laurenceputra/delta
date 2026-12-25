@@ -1,7 +1,7 @@
 import { originZone } from './erp-origins.js';
 import { editRouteGantry, observedDriveTimeline } from './erp-timeline.js';
 import { createPlaceRoads, createSavedPlaces } from './erp-places.js';
-import { rateAt, VEHICLE_CLASSES } from './erp.js';
+import { ERP_REVIEW_MESSAGE, erpNeedsReview, rateAt, VEHICLE_CLASSES } from './erp.js';
 import { departureOptions, leaveNowSelection, planErp, plannerOrigins, plannerPriceStatus, PLANNER_MINUTES, validScenarioOffset } from './erp-planner.js';
 import { canAssignJourneyRoute, conflictingJourneyIds, journeyRoutes, protectJourneyLearning, resolveJourneyRoute, routeCandidates, finishedDrive, driveCompletion } from './erp-routes.js';
 import { ERP_SNAPSHOT } from './erp-snapshot.js';
@@ -337,6 +337,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const next=verifiedTransition(selected,vehicle,time,band,selection.date,bands);
     quoteCard.replaceChildren(el('strong',amount(price),'lookup-price'));
     if (band && price != null) quoteCard.append(el('span',clock(band.from)+'–'+clock(band.to)+' SGT'));
+    if (erpNeedsReview(ERP_SNAPSHOT,time)) quoteCard.append(el('small',ERP_REVIEW_MESSAGE));
     if (price == null) quoteCard.append(el('span','No verified rate for this crossing time.'));
     if (next) quoteCard.append(el('p',amount(next.cents)+' from '+
       (next.date===selection.date?'':dateLabel(next.date)+' · ')+next.time+' SGT'));
@@ -401,6 +402,8 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     summary.append(el('strong','Estimated total'),el('strong',amount(available && quotes.length ? total : null),'lookup-total-amount'));
     const focusLabel=document.activeElement?.getAttribute('aria-label');
     compareBody.replaceChildren(rows,summary);
+    if (quotes.some(({timestamp})=>erpNeedsReview(ERP_SNAPSHOT,timestamp)))
+      compareBody.append(el('small',ERP_REVIEW_MESSAGE));
     const alternatives=otherCrossingTimes(quotes);
     if (alternatives.childElementCount) {
       compareBody.append(el('h2','Other crossing times'),alternatives);
@@ -589,7 +592,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
 
   const plannerRate=cents=>cents===0?'Free':amount(cents);
   const minuteAt=at=>Math.round(at/MINUTE)*MINUTE;
-  const priceReasons={outside:'Outside verified dates',unconfirmed:'Rate not confirmed',
+  const priceReasons={outside:'Outside bundled dates',unconfirmed:'Rate not confirmed',
     timing:'Travel time needed',incompatible:'Different starting point'};
 
   function plannerSelection(journey,route,schedule=journeySchedule(route.time || journey.time,route.days ?? journey.days,Date.now())) {
@@ -676,7 +679,10 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const total=typical ? observed.price?.estimate : schedule?.total;
     const crossings=typical ? observed.incompleteCrossings : schedule?.crossings ?? [];
     const status=plannerPriceStatus(ERP_SNAPSHOT,crossings,start,typical || crossings.length?'ready':plan.timingStatus);
+    const lastSeconds=typical ? plan.gantryTimes.at(-1)?.max : null;
+    const lastCrossing=typical ? start+(lastSeconds ?? 0)*1000 : schedule?.crossings.at(-1)?.time ?? start;
     return {temporary,direct,typical,total,crossings,status,learned,
+      needsRateReview:total!=null && erpNeedsReview(ERP_SNAPSHOT,lastCrossing),
       text:total==null?priceReasons[status]:plannerRate(total),
       source:temporary?'Temporary crossing times':direct?'Rate at first crossing':
         typical?'Typical travel times':learned ?? 'Saved travel times'};
@@ -775,6 +781,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const saving=(current.typical || route.timingSource==='manual') && departureOptions(plan,current.typical).at(-1);
     if (saving) block.append(el('small','Est. '+amount(saving.savings?.estimate ?? saving.saving)+
       ' less at '+briefTime(sgtParts(saving.time).time)+' SGT'));
+    if (current.needsRateReview) block.append(el('small',ERP_REVIEW_MESSAGE));
     if (place) block.append(el('small',place));
     if (learning) block.append(learning);
     return block;
@@ -836,6 +843,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
         const scheduleRow=el('div',null,'journey-title-row');
         scheduleRow.append(plan,amountLabel);
         scheduleBlock.append(scheduleRow,el('small',journeyBasis(choices),'journey-when'));
+        if (price.needsRateReview) scheduleBlock.append(el('small',ERP_REVIEW_MESSAGE));
         card.append(scheduleBlock);
         home.append(card);
         if (!index) home.append(actions);
@@ -865,6 +873,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       button('Manage routes',()=>{routeJourneyId=journey.id;open('routes');},'lookup-action','manage-routes'),
       button('Journey history',()=>{historyJourneyId=journey.id;open('history');},'lookup-action','journey-history'));
     lead.append(el('strong',price.text),el('small',journeyBasis(choices),'journey-when'));
+    if (price.needsRateReview) lead.append(el('small',ERP_REVIEW_MESSAGE));
     if (price.total!=null && !price.direct) lead.append(el('small',price.source,'journey-price-source'));
     if (destination) lead.append(el('small',destination,'journey-destination'));
     const routes=journeyRoutes(journey);
@@ -1472,6 +1481,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       const headline=el('section',null,'planner-answer');
       headline.append(el('small',journeyDateLabel(planning)),el('small',(planning.rolling?'Leave now':baseTimeLabel(planning.mode))+' · '+when(start)),
         el('strong',current.text,'lookup-total-amount'));
+      if(current.needsRateReview) headline.append(el('small',ERP_REVIEW_MESSAGE));
       if(plans.length>1) headline.append(el('h3',active.route.routeName));
       if(planning.rolling && planning.predicted) headline.append(el('small','Likely route · '+planning.predicted.count+' of '+
         planning.predicted.total+' matching departures'));
@@ -1624,6 +1634,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
           item.setAttribute('aria-label',plan.route.routeName+' at '+when(at)+' · '+content+(source?' · '+source:''));
           item.setAttribute('aria-pressed',String(minutes===0 && plan===active));
           cell.append(item);
+          if (price.needsRateReview && !current.needsRateReview) cell.append(el('small',ERP_REVIEW_MESSAGE));
           if (price.typical && observed?.cheaper!=null && minutes!==0) cell.append(el('small',observed.cheaper+'/'+observed.count+' cheaper'));
           row.append(cell);
         }
@@ -1662,7 +1673,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       if(!directCrossing && !temporary && active.route.timingSource!=='manual' && active.count>=3 && active.baseline.verified>0 && active.baseline.verified<active.count)
         breakdown.append(el('p',active.baseline.verified+' of '+active.count+' observed totals confirmed.'));
       if(!hasTotal) {
-        if(current.status==='outside') breakdown.append(el('p','Verified rates cover '+dateLabel(ERP_SNAPSHOT.from)+' '+ERP_SNAPSHOT.from.slice(0,4)+
+        if(current.status==='outside') breakdown.append(el('p','Bundled ERP dates run from '+dateLabel(ERP_SNAPSHOT.from)+' '+ERP_SNAPSHOT.from.slice(0,4)+
           ' through '+dateLabel(ERP_SNAPSHOT.through)+' '+ERP_SNAPSHOT.through.slice(0,4)+'.'));
         else if(current.status==='timing') breakdown.append(el('p','Set the travel times in the route timeline to estimate a price.'));
         else if(current.status==='incompatible') breakdown.append(el('p','Choose the starting place and timing point saved for this route.'));
@@ -1950,6 +1961,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
       card.append(el('strong',title),el('small',dateLabel(anchor.date)+' · '+
         (data.observedDeparture?'Departed ':'First ERP ')+briefTime(anchor.time)+' SGT'),
         el('small',data.total==null?'Estimated ERP unavailable':'Estimated ERP · '+plannerRate(data.total)));
+      if (data.total!=null && erpNeedsReview(ERP_SNAPSHOT,data.last)) card.append(el('small',ERP_REVIEW_MESSAGE));
       if (place || ending.title) card.append(el('small',[place,ending.title].filter(Boolean).join(place && ending.title?' → ':'')));
       if (finish) card.append(el('small',finish));
       if (!finishedDrive(drive) || drive.excluded) card.append(el('small',learning.title));
@@ -1971,6 +1983,7 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     const place=recordedPlaceLabel(drive.origin,drive.zoneId);
     root.append(el('p',dateLabel(first.date)+' · '+VEHICLES[drive.vehicle]),el('p',learning.title),
       el('p',data.total==null?'Historical charge unavailable':'Estimated historical charge · '+amount(data.total)));
+    if (data.total!=null && erpNeedsReview(ERP_SNAPSHOT,data.last)) root.append(el('small',ERP_REVIEW_MESSAGE));
     if(data.durationSeconds!=null) root.append(el('small',compactDuration(data.durationSeconds)+
       (data.observedDeparture?' from departure to last ERP':' between first and last ERP')));
     if (learning.help) root.append(el('p',learning.help,'journey-timing-help'));

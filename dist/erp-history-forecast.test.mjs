@@ -103,11 +103,20 @@ test('missing origins stay ambiguous and verified checkpoints plus a prior cross
 test('historical-only entry preview hides free-only pricing and retains ETA when rates expire',()=>{
   const early={...active,entryAt:null,routeEvidence:{checkpoints:[]}};
   const weekend=Date.parse('2026-12-26T17:53:00+08:00');
-  for (const at of [weekend,Date.parse('2027-01-01T17:53:00+08:00')]) {
+  const holiday=Date.parse('2027-01-01T17:53:00+08:00');
+  const january=Date.parse('2027-01-04T17:53:00+08:00');
+  const expired=Date.parse('2028-01-03T17:53:00+08:00');
+  for (const at of [weekend,holiday,january,expired]) {
     const shifted={...early,startedAt:at-90_000,openedAt:at-100_000};
-    const quote=run({now:at,preEntry:true,quote:null,evidence:{active:shifted,drives}});
-    if (at===weekend) assert.equal(quote,null);
-    else {assert.equal(quote.price,null);assert.equal(quote.etaSeconds,124);}
+    const shift=at-now;
+    const recent=drives.map(drive=>({...drive,startedAt:drive.startedAt+shift,events:drive.events.map(event=>
+      ({...event,time:event.time+shift,entry:{...event.entry,time:event.entry.time+shift}}))}));
+    const quote=run({now:at,preEntry:true,quote:null,evidence:{active:shifted,drives:recent}});
+    if (at===weekend || at===holiday) assert.equal(quote,null);
+    else {
+      assert.equal(quote.price?.min ?? null,at===expired ? null : 400);
+      assert.ok(quote.etaSeconds>=120 && quote.etaSeconds<=124);
+    }
   }
 });
 

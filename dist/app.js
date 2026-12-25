@@ -5,7 +5,7 @@ import { Tracker, sampleAt, roadLengthM } from './engine.js';
 import { DiagnosticsRecorder } from './diagnostics.js';
 import { formatDelta, speedTone, deltaTone, SpeedWarning } from './readings.js';
 import { SmoothDrivingController } from './motion-controller.js';
-import { forecastErp, GPS_HOLD_MS, projectErp, VEHICLE_CLASSES } from './erp.js';
+import { ERP_REVIEW_MESSAGE, erpNeedsReview, forecastErp, GPS_HOLD_MS, projectErp, VEHICLE_CLASSES } from './erp.js';
 import { sgtParts } from './erp-journeys.js';
 import { historicalErp } from './erp-history-forecast.js';
 import { createRecentErp } from './erp-recent.js';
@@ -447,6 +447,8 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
     return;
   }
   const {price,nextChange,close,etaSeconds,exitFirst,guidance} = quote;
+  const needsRateReview = (price || quote.scheduledCents!=null) && erpNeedsReview(ERP_SNAPSHOT,
+    price ? quote.arrivalWindow.latest : presentationAt);
   const money = cents => !close && cents>0 && cents%100===0 ? '$'+cents/100 : erpDollars(cents);
   const centsLabel=cents=>cents===0?'Free':money(cents);
   const cost = price ? price.min===price.max ? centsLabel(price.min) :
@@ -488,6 +490,7 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
         `Rises ${time} SGT`);
     } else if (!price) detail.push(quote.scheduledCents==null ? 'Schedule unavailable' :
       projected && !quote.history ? 'Current schedule' : 'Rate unavailable for your ETA');
+    if (needsRateReview) detail.push(ERP_REVIEW_MESSAGE);
     ui.erpDetail.textContent = detail.join(' · ');
     return;
   }
@@ -523,6 +526,7 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
       peek.gantry.location+' · '+amount+' · '+when);
   } else if (skipped) details.push('Earlier rates unverified');
   if (close && !details.length) details.push(mode==='demo'?'Simulated · archived rate':'Current-speed estimate');
+  if (needsRateReview) details.push(ERP_REVIEW_MESSAGE);
   ui.erpDetail.hidden = details.length===0;
   ui.erpDetail.textContent = details.join(pace?'\n':' · ');
   erpPanelLayouts[dashboardView] = {height:ui.erpStrip.getBoundingClientRect().height, hadPeek:!!quote.peek};
@@ -844,6 +848,7 @@ function endParkedDrive(assisted=null) {
     if (timelines.every(drive=>drive.total!=null)) {
       const cents=timelines.reduce((sum,drive)=>sum+drive.total,0);
       notice.append(' Estimated ERP '+(cents ? erpDollars(cents) : 'Free')+'.');
+      if (timelines.some(drive=>erpNeedsReview(ERP_SNAPSHOT,drive.last))) notice.append(' '+ERP_REVIEW_MESSAGE+'.');
     } else notice.append(' Estimated ERP unavailable.');
   }
   if (endedMode==='live') {

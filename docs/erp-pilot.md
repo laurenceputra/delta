@@ -1,5 +1,9 @@
 # CTE ERP pilot
 
+Delta now quotes reviewed expressway gantries using the tariff effective at each Singapore crossing time. See [January 2027 rates](#january-2027-rates) for the current tariff and calendar. The pilot sections before **Live release after LTA map verification** describe the original demo branch.
+
+## Original demo
+
 Local branch only. Live quoting is disabled at the source gate, including on a real CTE drive with good GPS and a valid schedule. The existing demo uses an archived Singapore clock for CTE so reviewers can see a real price transition without location access. Open Settings, choose Change mode, Explore demo, then choose CTE in Settings. At 80 km/h it starts about 3 km upstream, first shows one line, then switches to two lines once ETA reaches two minutes. No parked itinerary or planning flow is added.
 
 ## Source access and checks
@@ -66,3 +70,11 @@ Scope is the expressway group of the dated rate table. Cordon gantries labelled 
 ## Pace cutoff guidance
 
 Everyday and Pace show an estimated time buffer when the full arrival window is before a verified price rise. The buffer measures the time from the latest estimated arrival to the cutoff and can appear more than two minutes before the gantry. If the arrival window straddles a rise, Everyday shows the price range and Pace shows the ordered prices, with the SGT cutoff in both views. The rise displays no acceleration prompt. For a cheaper rate that starts later, both views show its start time when the entire arrival window is earlier. Pace can still show an optional slower average when existing eligibility rules are met. The calculation requires fresh GPS, verified tariff coverage, and a single reliable mapped approach limit. It requires an average of at least 60 km/h, strictly below the current speed, and a ten-second buffer into the verified cheaper window. The generic slower-lane cue applies only below 70 km/h and identifies no specific lane or vehicle. A GPS pause suppresses ETA, cutoff buffer, and guidance. The calculation uses no traffic feed.
+
+## January 2027 rates
+
+LTA restored its September schedule from 4 January 2027, with half-hour increases at PIE Woodsville (32/45) and northbound CTE before PIE (51). Delta uses the published five-minute September bands everywhere else. The new base amounts apply to the central 20 minutes at each changed location. The announcement does not resolve 08:30–08:35 and 08:55–09:00 at 32/45, or 17:00–17:05 and 17:25–17:35 at 51. Those crossing times remain unverified. The original 23 November through 31 December rates still apply to crossings on those dates. [LTA announcement](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/11/news-releases/revised-erp-rates-from-23-nov-26.html)
+
+Download the September PCU table and run `python3 scripts/audit-erp-rates.py --september september.pdf` with Poppler. The auditor pins the PDF hash and returns all 19 expressway columns in cents. Blank cells remain unverified. [September PCU table](https://onemotoring.lta.gov.sg/content/dam/onemotoring/Driving/ERP/ERP_rates_tables/2026.09.03-20260626-1PCU_ERP_Rates_Report.20260623170433.pdf)
+
+The calendar uses Singapore public holidays and OneMotoring's detailed operating hours. Both the operating-hours section and the ERP rate finder specify the 13:00 cutoff on Hari Raya Puasa eve, while the general overview lists Hari Raya Haji eve. Hari Raya Haji eve is a Sunday in 2027. The date to check current rates again is 1 March 2027. [MOM public holidays](https://www.mom.gov.sg/employment-practices/public-holidays) · [OneMotoring operating hours](https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/ERP/ERP.html#_Operating_Hours) · [ERP rate finder](https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/traffic_information/traffic-smart.html)

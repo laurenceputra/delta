@@ -55,11 +55,19 @@ test('weekend zero rates and unverified proposed schedules never imply savings',
   assert.deepEqual(holiday.baseline.totals,[0,0,0]);
   assert.equal(holiday.firstCheaper,null);
   assert.match(holiday.cohort,/limited evidence/);
-  for (const start of [at('17:59'),at('23:59'),at('17:51','2027-01-04')]) {
+  for (const start of [at('17:59'),at('23:59'),at('17:51','2028-01-03')]) {
     const [plan]=request({start});
     assert.ok(plan.baseline.verified<3);
     assert.equal(plan.firstCheaper,null);
   }
+});
+
+test('January plans reprice restored bands and leave the CTE transition unresolved',()=>{
+  const [january]=request({start:at('17:51','2027-01-04')});
+  assert.deepEqual(january.baseline.totals,[500,500,500]);
+  const [edge]=request({start:at('17:29','2027-01-04')});
+  assert.equal(edge.baseline.price,null);
+  assert.equal(edge.firstCheaper,null);
 });
 
 test('first-crossing plans use the shared observed gantry independently of missing departure',()=>{

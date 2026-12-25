@@ -77,7 +77,7 @@ The service worker precaches the compressed local-road bundle and caches the pla
 
 ## ERP rates and journeys
 
-The bundled Singapore tariff snapshot covers reviewed gantries and dates from **23 November through 31 December 2026 SGT**. Individual rates may be unverified. Only a verified zero rate displays as **Free**.
+Delta selects the bundled Singapore ERP tariff by each crossing’s Singapore date and time. The bundle covers reviewed gantries from **23 November 2026 through 31 December 2027 SGT**. It retains the November holiday schedule for history and the demo, then uses the restored rates and announced increases from **4 January 2027**. Unverified rates remain unavailable. Estimates from **1 March 2027** prompt you to check current LTA rates. [Rate sources and audit](docs/erp-pilot.md#january-2027-rates)
 
 ### Find rates and save journeys
 

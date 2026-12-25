@@ -577,7 +577,7 @@ test('BKE Dairy Farm hides a verified Saturday free quote in both Drive views', 
   const { http, url } = await preview();
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
-    for (const [day,unverified] of [['2026-12-12',false],['2026-12-14',true],['2027-01-04',false]]) {
+    for (const [day,unverified] of [['2026-12-12',false],['2026-12-14',true],['2028-01-03',false]]) {
       const page = await browser.newPage({ viewport:{width:390,height:844},serviceWorkers:'block' });
       const at = Date.parse(day+'T08:10:00+08:00');
       await page.clock.install({ time:at-60_000 });
@@ -604,7 +604,7 @@ test('BKE Dairy Farm hides a verified Saturday free quote in both Drive views', 
         await page.evaluate(id => document.getElementById(id).click(),view);
         assert.equal(await strip.isVisible(),day!=='2026-12-12');
         if (unverified) assert.match(await strip.innerText(),/BKE after Dairy Farm Rd[\s\S]*Rate not verified/);
-        if (day==='2027-01-04') assert.match(await strip.innerText(),/No ERP estimate available/);
+        if (day==='2028-01-03') assert.match(await strip.innerText(),/No ERP estimate available/);
       }
       await page.close();
     }
@@ -814,6 +814,17 @@ test('parked ERP lookup uses SGT schedules, saves gantries and compares chosen c
     await page.locator('#erpLookup input[type=date]').fill('2026-12-25');
     assert.equal(await page.locator('.lookup-total-amount').innerText(),'$0.00');
     await page.locator('#erpLookup input[type=date]').fill('2027-01-01');
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'$0.00');
+    await page.locator('#erpLookup input[type=date]').fill('2027-01-04');
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'$5.00');
+    await page.getByLabel('Crossing time for CTE before PIE exit').fill('17:30');
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'Unavailable');
+    await page.getByLabel('Crossing time for CTE before PIE exit').fill('17:10');
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'$5.00');
+    await page.locator('#erpLookup input[type=date]').fill('2027-03-01');
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'$5.00');
+    assert.match(await page.locator('.lookup-compare').innerText(),/Check current LTA rates/);
+    await page.locator('#erpLookup input[type=date]').fill('2028-01-03');
     assert.equal(await page.locator('.lookup-total-amount').innerText(),'Unavailable');
     assert.equal(await page.evaluate(()=>window.watchCount),0);
     await page.getByRole('button',{name:/ERP pricing/}).click();
@@ -1816,8 +1827,8 @@ test('planner explains the saved CTE cutoff and partial rate after 18:00 SGT', a
     assert.doesNotMatch(await answer.innerText(),/No verified cheaper/);
     const rows=page.locator('.planner-rate-parts');
     assert.match(await rows.innerText(),/CTE after PIE[\s\S]*18:04:46 SGT · \$3.00/);
-    await page.locator('.planner-controls input[type=date]').fill('2027-01-04');
-    assert.match(await answer.innerText(),/Outside verified dates/);
+    await page.locator('.planner-controls input[type=date]').fill('2028-01-03');
+    assert.match(await answer.innerText(),/Outside bundled dates/);
     assert.doesNotMatch(await page.locator('#erpLookup').innerText(),/\bmanual\b/i);
     await page.getByRole('button',{name:/ERP pricing/}).click();
     await page.locator('.journey-detail-link').click();
@@ -2393,8 +2404,8 @@ test('parked Leave now rolls the Singapore departure and preserves explicit scen
     assert.doesNotMatch(await answer.innerText(),/Temporary crossing times/);
     await page.getByRole('button',{name:'Leave now',exact:true}).click();
     await page.getByText('Adjust date and time',{exact:true}).click();
-    await page.locator('.planner-controls input[type=date]').fill('2027-01-04');
-    assert.match(await answer.innerText(),/Outside verified dates/);
+    await page.locator('.planner-controls input[type=date]').fill('2028-01-03');
+    assert.match(await answer.innerText(),/Outside bundled dates/);
     assert.equal(await crossings.count(),2);
     assert.equal(await page.evaluate(()=>window.sensorCalls),0);
     assert.deepEqual(errors,[]);

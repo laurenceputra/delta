@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Tracker, sampleAt, distanceM, roadLengthM } from './engine.js';
-import { approachLimit, cutoffGuidance, forecastErp, lowerAverage, nextGantry, projectErp, quoteWindow, rateAt } from './erp.js';
+import { approachLimit, cutoffGuidance, erpNeedsReview, forecastErp, lowerAverage, nextGantry, projectErp, quoteWindow, rateAt } from './erp.js';
 import { ERP_SNAPSHOT as snapshot, LIVE_ERP_ENABLED } from './erp-snapshot.js';
 
 const sgt = (clock, day='2026-12-08') => Date.parse(day+'T'+clock+'+08:00');
@@ -23,12 +23,43 @@ test('pinned LTA columns, half-open cutoffs, vehicle multipliers, and unavailabl
     assert.equal(rate('35',sgt('13:00:00',eve)-1),null);
     assert.equal(rate('35',sgt('13:00:00',eve)),0);
   }
-  assert.equal(rate('46,67',sgt('18:00:00','2027-01-01')),null);
+  assert.equal(rate('46,67',sgt('18:00:00','2028-01-03')),null);
   assert.equal(rate('46,67',sgt('18:00:00','2026-11-22')),null);
   assert.equal(rate('unknown',sgt('18:00:00','2026-12-25')),null);
   assert.equal(rate('35',cutoff,'toString'),null);
   assert.equal(LIVE_ERP_ENABLED,true);
   assert.equal(snapshot.reviewStatus,'approved');
+});
+
+test('January restores September weekday rates and leaves announced transition edges unverified', () => {
+  const jan='2027-01-04';
+  const at=clock=>sgt(clock,jan);
+  for (const day of ['2027-01-01','2027-01-02','2027-01-03','2027-02-08','2027-03-10','2027-05-17'])
+    assert.equal(rate('32,45',sgt('08:40:00',day)),0);
+  assert.equal(rate('32,45',sgt('08:40:00')),400);
+  assert.equal(rate('32,45',at('08:40:00'),'motorcycle'),250);
+  assert.deepEqual(['08:29:59','08:30:00','08:35:00','08:55:00','09:00:00'].map(clock=>
+    rate('32,45',at(clock))),[200,null,500,null,200]);
+  assert.deepEqual(['16:59:59','17:00:00','17:05:00','17:25:00','17:30:00','17:35:00'].map(clock=>
+    rate('51',at(clock))),[null,null,100,null,null,100]);
+  assert.equal(rate('46,67',at('19:59:59')),50);
+  assert.equal(rate('46,67',at('20:00:00')),null);
+  assert.equal(rate('92,93',at('18:40:00')),100);
+  assert.equal(rate('54',at('08:35:00')),null);
+  assert.equal(quoteWindow(snapshot,'32,45','car',at('08:35:00')-1,at('08:36:00')),null);
+  for (const day of ['2027-02-05','2027-03-09','2027-10-27','2027-12-24','2027-12-31']) {
+    assert.equal(rate('51',sgt('13:00:00',day)-1),null);
+    assert.equal(rate('51',sgt('13:00:00',day)),0);
+    assert.equal(rate('51',sgt('17:30:00',day)),0);
+  }
+  const midnight=sgt('00:00:00','2027-01-01');
+  assert.equal(rate('32,45',midnight-1),0);
+  assert.equal(rate('32,45',midnight),0);
+  assert.deepEqual(quoteWindow(snapshot,'32,45','car',midnight-1,midnight),{min:0,max:0,changes:[]});
+  const nextQuarter=sgt('00:00:00','2027-03-01');
+  assert.equal(erpNeedsReview(snapshot,nextQuarter-1),false);
+  assert.equal(erpNeedsReview(snapshot,nextQuarter),true);
+  assert.equal(rate('32,45',sgt('08:40:00','2027-03-01')),500);
 });
 
 test('the arrival window includes an exact cutoff and rejects any unknown band', () => {
@@ -87,7 +118,7 @@ test('both horizons apply, including equality, and the two-minute layout cutoff 
   assert.equal(get(10000,39.99),null);
   assert.equal(get(3000,90).close,true);
   assert.equal(get(3001,90).close,false);
-  assert.equal(get(3000,90,sgt('08:15:00','2027-01-01')),null);
+  assert.equal(get(3000,90,sgt('08:15:00','2028-01-03')),null);
 });
 
 test('60 km/h eligible and 59 rejected on a confirmed 90 approach after rounding', () => {
@@ -221,6 +252,26 @@ test('missing evening rate at CTE 51 gives way to the verified price at downstre
   assert.equal(after.price.max,300);
 });
 
+test('January’s unconfirmed CTE transition keeps the nearer gantry and its ETA', () => {
+  const way=road('cte',4000), tracker=graph([way]);
+  const gantries=[
+    {id:51,roadId:way.id,direction:'N',atM:1000,rateKey:'51'},
+    {id:46,roadId:way.id,direction:'N',atM:1700,rateKey:'46,67'},
+  ];
+  const request={snapshot:{...snapshot,gantries},tracker,state:state(way.id),accuracyM:5,
+    now:sgt('17:30:00','2027-01-04'),speedKmh:72,vehicle:'car'};
+  const downstream=forecastErp({...request,snapshot:{...snapshot,gantries:gantries.slice(1)}});
+  assert.equal(downstream.price.min,200);
+  const quote=forecastErp(request);
+  assert.equal(quote.gantry.id,51);
+  assert.equal(quote.etaSeconds,50);
+  assert.equal(quote.price,null);
+  assert.equal(quote.nextChange,undefined);
+  assert.equal(quote.guidance,null);
+  assert.equal(quote.peek,undefined);
+  assert.equal(forecastErp({...request,now:sgt('17:30:00','2027-01-01')}),null);
+});
+
 test('peek uses only an adjacent priced gantry within both spacing limits', () => {
   const way=road('cte',6000,{exits:[{atM:900}]}), tracker=graph([way]);
   const g=(id,atM)=>({id,roadId:way.id,direction:'N',atM,rateKey:'46,67'});
@@ -317,7 +368,7 @@ test('a GPS gap widens the window, keeps the same gantry and falls back to the s
   assert.equal(late.etaSeconds,0);
   assert.equal(late.price,null);
   assert.equal(late.scheduledCents,350);
-  const unverified = projectErp(snapshot,quote,sgt('17:55:00','2027-01-01'),'car');
+  const unverified = projectErp(snapshot,quote,sgt('17:55:00','2028-01-03'),'car');
   assert.equal(unverified.price,null);
   assert.equal(unverified.scheduledCents,null);
   assert.equal(unverified.nextChange,undefined);
@@ -379,7 +430,9 @@ test('real CTE northbound forecast continues across the unpriced positioning win
   assert.equal(at('17:58:00'),null,'fully priced crossing remains ambiguous');
   assert.equal(at('18:00:04'),null,'plausible past crossing includes the prior tariff');
   assert.equal(at('18:03:00','2026-12-12'),null,'a verified zero rate remains a rated crossing');
-  assert.equal(at('18:03:00','2027-01-01'),null,'expired snapshot cannot justify crossing');
+  assert.equal(at('18:03:00','2028-01-03'),null,'expired snapshot cannot justify crossing');
+  assert.equal(at('17:30:30','2027-01-04'),null,'explicitly unverified transition cannot justify crossing');
+  assert.equal(at('18:03:00','2027-01-04'),null,'the restored band prices this uncertain crossing');
   assert.equal(forecastErp({...crossing,vehicle:'unknown'}),null);
   assert.equal(forecastErp({...crossing,snapshot:{...snapshot,reviewStatus:'draft'}}),null);
   assert.equal(forecastErp({...crossing,snapshot:{...snapshot,

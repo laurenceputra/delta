@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read the pinned November layout for review only. Never publishes quotes."""
+"""Read pinned LTA PCU tables for review."""
 import argparse
 import hashlib
 import json
@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 DOCUMENTS = {
+    "september": "698957274233ce7ffb22dae2a66129fb0b8b3fca1866176eb0c31fd192e29098",
     "datamall": "a7b8bb19b5d272e0554a9eb88097742a66bd3390ba46421a1bff10ff65497312",
     "onemotoring": "6c19e77d6e0b4cc12beb235349576d51248e88d9aa1e36567c7cc3389f211d78",
 }
@@ -65,10 +66,16 @@ def cells(path, source):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("datamall", type=Path)
-    parser.add_argument("onemotoring", type=Path)
+    parser.add_argument("--september", type=Path)
+    parser.add_argument("november", type=Path, nargs="*")
     args = parser.parse_args()
-    left, right = cells(args.datamall, "datamall"), cells(args.onemotoring, "onemotoring")
+    if args.september and not args.november:
+        print(json.dumps(cells(args.september, "september"), indent=2))
+        raise SystemExit(0)
+    if args.september or len(args.november) != 2:
+        parser.error("Supply --september PDF or the November DataMall and OneMotoring PDFs")
+    datamall, onemotoring = args.november
+    left, right = cells(datamall, "datamall"), cells(onemotoring, "onemotoring")
     if left != right:
         raise SystemExit("LTA PDFs disagree")
     print(json.dumps(left, indent=2))

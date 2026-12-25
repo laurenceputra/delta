@@ -23,25 +23,53 @@ function singaporeDay(time) {
   return { start: day - SGT_OFFSET, date: local.toISOString().slice(0, 10), weekday: local.getUTCDay() };
 }
 
-export function rateAt(snapshot, key, vehicle, time) {
+function weekdayForDate(snapshot, date) {
+  return snapshot.weekdayRevisions?.findLast(revision => date >= revision.from)?.weekday ?? snapshot.weekday;
+}
+
+export function hasErpCoverage(snapshot, time) {
+  if (!Number.isFinite(time)) return false;
+  const {date} = singaporeDay(time);
+  return date >= snapshot.from && date <= snapshot.through;
+}
+
+export function erpNeedsReview(snapshot, time) {
+  return !!snapshot.reviewFrom && hasErpCoverage(snapshot, time) && singaporeDay(time).date >= snapshot.reviewFrom;
+}
+
+export const ERP_REVIEW_MESSAGE = 'Check current LTA rates';
+
+// For forecasts, distinguish a specifically unconfirmed tariff from a blank cell.
+function windowRateAt(snapshot, key, vehicle, time) {
   const factor = Object.hasOwn(VEHICLE_CLASSES, vehicle) ? VEHICLE_CLASSES[vehicle].factor : null;
-  if (!Number.isFinite(time) || !factor || !Object.hasOwn(snapshot.weekday, key)) return null;
+  if (!Number.isFinite(time) || !factor) return undefined;
   const { start, date, weekday } = singaporeDay(time);
-  if (date < snapshot.from || date > snapshot.through) return null;
+  if (date < snapshot.from || date > snapshot.through) return undefined;
+  const bands = weekdayForDate(snapshot, date);
+  if (!Object.hasOwn(bands, key)) return undefined;
   const minute = (time - start) / MINUTE;
   if (weekday === 0 || weekday === 6 || snapshot.holidays.includes(date) ||
       (snapshot.shortEves.includes(date) && minute >= 780)) return 0;
-  const cell = snapshot.weekday[key].find(([from, to]) => minute >= from && minute < to);
-  return Number.isInteger(cell?.[2]) && cell[2] >= 0 ? Math.round(cell[2] * factor) : null;
+  const cents = bands[key].find(([from, to]) => minute >= from && minute < to)?.[2];
+  if (cents===null) return null;
+  return Number.isInteger(cents) && cents >= 0 ? Math.round(cents * factor) : undefined;
+}
+
+export function rateAt(snapshot, key, vehicle, time) {
+  return windowRateAt(snapshot,key,vehicle,time) ?? null;
 }
 
 function inspectWindow(snapshot, key, vehicle, earliest, latest, maxWindowMs=HORIZON_SECONDS*1000) {
   if (!Number.isFinite(earliest) || !Number.isFinite(latest) || latest < earliest ||
       latest - earliest > maxWindowMs) return null;
-  const values = [rateAt(snapshot, key, vehicle, earliest)];
+  const first = windowRateAt(snapshot, key, vehicle, earliest);
+  const values = [first ?? null];
+  let hasUnconfirmedRate = first === null;
   const changes = [];
   for (let time = (Math.floor(earliest / MINUTE) + 1) * MINUTE; time <= latest; time += MINUTE) {
-    const cents = rateAt(snapshot, key, vehicle, time);
+    const rate = windowRateAt(snapshot, key, vehicle, time);
+    const cents = rate ?? null;
+    hasUnconfirmedRate ||= rate === null;
     if (cents !== values.at(-1)) {
       changes.push({ time, before: values.at(-1), after: cents });
       values.push(cents);
@@ -50,7 +78,7 @@ function inspectWindow(snapshot, key, vehicle, earliest, latest, maxWindowMs=HOR
   const hasVerifiedRate = values.some(value => value !== null);
   const price = values.includes(null) ? null :
     { min: Math.min(...values), max: Math.max(...values), changes };
-  return { hasVerifiedRate, price, changes };
+  return { hasVerifiedRate, hasUnconfirmedRate, price, changes };
 }
 
 export function quoteWindow(snapshot, key, vehicle, earliest, latest, maxWindowMs) {
@@ -64,7 +92,9 @@ export function repriceErp(snapshot, quote, now, vehicle) {
   const center=now+quote.etaSeconds*1000;
   const near=price && inspectWindow(snapshot,key,vehicle,Math.max(now,center-120_000),center+120_000);
   const nextChange=price?.changes[0] ?? near?.changes.filter(change=>change.time>now &&
-    change.before!=null && change.after!=null).sort((a,b)=>Math.abs(a.time-center)-Math.abs(b.time-center))[0];
+    change.before!=null && change.after!=null &&
+    quoteWindow(snapshot,key,vehicle,Math.min(earliest,change.time-1),Math.max(latest,change.time)))
+    .sort((a,b)=>Math.abs(a.time-center)-Math.abs(b.time-center))[0];
   return {...quote,price,nextChange,close:quote.etaSeconds<=CLOSE_SECONDS};
 }
 
@@ -80,7 +110,8 @@ export function projectErp(snapshot, quote, now, vehicle) {
   let nextChange = window?.changes.find(change =>
     change.time > now && change.before != null && change.after != null);
   const cachedCutoff = quote.nextChange?.time;
-  if (!nextChange && window && cachedCutoff > Math.max(now,earliest)) {
+  if (!nextChange && window && cachedCutoff > Math.max(now,earliest) &&
+      quoteWindow(snapshot,quote.gantry.rateKey,vehicle,earliest,cachedCutoff,quote.history?.only ? 7200_000 : undefined)) {
     const before = rateAt(snapshot, quote.gantry.rateKey, vehicle, cachedCutoff - 1);
     const after = rateAt(snapshot, quote.gantry.rateKey, vehicle, cachedCutoff);
     if (before != null && after != null && before !== after) nextChange = {time:cachedCutoff, before, after};
@@ -234,10 +265,18 @@ export function cutoffGuidance({now,distanceM,accuracyM,speedKmh,smoothedSpeedKm
 function canSkipUncertainCrossing(snapshot, {gantry,distanceM}, vehicle, accuracyM, now, speedKmh) {
   const key = gantry.rateKey;
   if (snapshot.reviewStatus !== 'approved' || !Object.hasOwn(VEHICLE_CLASSES,vehicle) ||
-      typeof key !== 'string' || !key || !Object.hasOwn(snapshot.weekday,key) ||
+      typeof key !== 'string' || !key ||
       !/^\d{4}-\d{2}-\d{2}$/.test(snapshot.from) || !/^\d{4}-\d{2}-\d{2}$/.test(snapshot.through) ||
       !Array.isArray(snapshot.holidays) || !Array.isArray(snapshot.shortEves)) return false;
-  const bands = snapshot.weekday[key];
+  const center = now + distanceM * 3600 / speedKmh;
+  const uncertainty = Math.max(5000,(Math.abs(distanceM)*.15 + accuracyM) * 3600 / speedKmh);
+  const earliest = center - uncertainty;
+  const latest = center + uncertainty;
+  if (!hasErpCoverage(snapshot,earliest) || !hasErpCoverage(snapshot,latest)) return false;
+  const first = singaporeDay(earliest);
+  const last = singaporeDay(latest);
+  if (first.date!==last.date) return false;
+  const bands = weekdayForDate(snapshot,last.date)[key];
   if (!Array.isArray(bands) || !bands.length) return false;
   let previousEnd = 0;
   let hasPricedBand = false;
@@ -249,20 +288,14 @@ function canSkipUncertainCrossing(snapshot, {gantry,distanceM}, vehicle, accurac
     previousEnd = to;
     hasPricedBand ||= cents !== null;
   }
-  if (!hasPricedBand) return false;
-  const center = now + distanceM * 3600 / speedKmh;
-  const uncertainty = Math.max(5000,(Math.abs(distanceM)*.15 + accuracyM) * 3600 / speedKmh);
-  const earliest = center - uncertainty;
-  const latest = center + uncertainty;
-  return singaporeDay(earliest).date >= snapshot.from && singaporeDay(latest).date <= snapshot.through &&
-    inspectWindow(snapshot,key,vehicle,earliest,latest)?.hasVerifiedRate === false;
+  const window = hasPricedBand && inspectWindow(snapshot,key,vehicle,earliest,latest);
+  return window?.hasVerifiedRate === false && !window.hasUnconfirmedRate;
 }
 
 export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh, smoothedSpeedKmh, vehicle,
   onUncertainCrossing, onFreeExhaustion }) {
   if (!Number.isFinite(now) || !Number.isFinite(speedKmh) || speedKmh < 10) return null;
-  const date = singaporeDay(now).date;
-  if (date < snapshot.from || date > snapshot.through) return null;
+  if (!hasErpCoverage(snapshot,now) && !hasErpCoverage(snapshot,now+HORIZON_SECONDS*1000)) return null;
   const skippedGantries = [];
   let fallback = null;
   let lastFreeDistance = -Infinity;
@@ -305,7 +338,8 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
     const near = price && inspectWindow(snapshot,next.gantry.rateKey,vehicle,
       Math.max(now,arrive-120_000),arrive+120_000);
     const nearbyChanges = near?.changes
-      .filter(change=>change.before!==null && change.after!==null && change.time>now)
+      .filter(change=>change.before!==null && change.after!==null && change.time>now &&
+        rateWindow(Math.min(arrivalWindow.earliest,change.time-1),Math.max(arrivalWindow.latest,change.time)))
       .sort((a,b)=>Math.abs(a.time-arrive)-Math.abs(b.time-arrive));
     const freeRise = price?.max === 0 && nearbyChanges?.find(change=>
       change.time > arrivalWindow.latest && change.before === 0 && change.after > 0);
@@ -339,8 +373,8 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
       return result;
     }
     fallback ??= result;
-    // Don't hide a nearer potential charge that has at least one verified rate.
-    if (!window || window.hasVerifiedRate) return skippedUncertainCrossing ? null : result;
+    // An explicit uncertainty can conceal a charge, even when no part is verified.
+    if (!window || window.hasVerifiedRate || window.hasUnconfirmedRate) return skippedUncertainCrossing ? null : result;
     skippedGantries.push(next.gantry);
   }
   if (!skippedUncertainCrossing && !fallback && Number.isFinite(lastFreeDistance)) onFreeExhaustion?.();
