@@ -100,7 +100,7 @@ export class ArrivalEvidence {
 
   observe(fix, locallySafe) {
     if (this.last && fix.at-this.last.at>SAMPLE_GAP_MS) this.interrupt();
-    this.last={at:fix.at,point:locallySafe?fix:null};
+    this.last={at:fix.at};
     if (!locallySafe || !Number.isFinite(fix.speed) || fix.speed>1 || this.stop && moved(this.stop,fix)) {
       this.interrupt();
       return;
@@ -110,14 +110,13 @@ export class ArrivalEvidence {
   }
 
   eraseLocations() {
-    if (this.last) this.last.point=null;
     if (this.stop) this.stop.recordable=false;
   }
 
   boundary(reason, at) {
-    if (reason==='gps-gap') return {reason,at,point:this.last?.at===at && this.last.point?.recordable?this.last.point:null};
+    if (reason==='gps-gap') return {reason,at};
     const stopped=(reason==='manual' || reason==='automatic') && this.stop && this.samples>=3 && this.last.at-this.stop.at>=5000 &&
       at>=this.last.at && at-this.last.at<=SAMPLE_GAP_MS;
-    return {reason,at,arrivalAt:stopped?this.stop.at:null,point:stopped && this.stop.recordable?this.stop:null};
+    return {reason,at,arrivalAt:stopped?this.stop.at:null,lastFixAt:this.last?.at,point:stopped && this.stop.recordable?this.stop:null};
   }
 }

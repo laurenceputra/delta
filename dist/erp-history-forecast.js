@@ -1,6 +1,6 @@
 import { estimateDriveTimings } from './erp-estimator.js';
 import { nextGantry, repriceErp } from './erp.js';
-import { sameApproximateOrigin } from './erp-origins.js';
+import { sameApproximateOrigin, sameNearbyPoint } from './erp-origins.js';
 import { finishedDrive, journeyRoutes, resolveJourneyRoute, routeCandidates } from './erp-routes.js';
 
 const HORIZON_MS=900_000;
@@ -66,7 +66,8 @@ function durations(drives, journeys, active, route, gantry, anchor, learnedAfter
         offsetsSeconds:[elapsed/1000]});
     }
   }
-  return origins.some((origin,index)=>origins.slice(index+1).some(other=>!sameApproximateOrigin(origin,other))) ? [] : values;
+  const compatible=active.zoneId ? sameNearbyPoint : sameApproximateOrigin;
+  return origins.some((origin,index)=>origins.slice(index+1).some(other=>!compatible(origin,other))) ? [] : values;
 }
 
 function shapedHistory(snapshot, quote, now, vehicle, samples, anchor, historyOnly, retentionDays) {

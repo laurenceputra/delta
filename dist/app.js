@@ -89,7 +89,7 @@ function releaseLiveWake(){
 const parkedEnd=new ParkedEnd();
 const arrivalEvidence=new ArrivalEvidence();
 const autoEndPreference='delta-auto-end';
-let activeDriveStartedAt=null, lastReliableVisibleAt=null, waitingAfterGap=false;
+let activeDriveStartedAt=null, driveSessionStartedAt=null, lastReliableVisibleAt=null, waitingAfterGap=false;
 const DRIVE_GAP_MS=30*60_000;
 
 function reconcileDriveGap(now=Date.now()) {
@@ -151,7 +151,7 @@ function observeParkedEnd(state,fix,now) {
   const parkable=road?.kind==='local' && state.road?.kind==='local' &&
     state.roadMatchStatus==='identified' && !state.candidateRoad && !state.inTunnel &&
     !tracker.routeById.get(road.id)?.tunnel && !tracker.routeById.get(state.road.id)?.tunnel;
-  const evidence={...fix,at:fix.timestamp,speed,recordable:$('erpDestinationsEnabled').checked};
+  const evidence={...fix,at:fix.timestamp,speed,recordable:recentErp.destinationsEnabled()};
   arrivalEvidence.observe(evidence,parkable);
   if (!$('autoEndToggle').checked) return;
   if (fix.accuracy>15 || !Number.isFinite(speed)) {
@@ -199,7 +199,7 @@ function initParkedEnd() {
 }
 
 function clearSession() { speedWarningState.reset();
-  parkedEnd.reset();arrivalEvidence.reset();activeDriveStartedAt=lastReliableVisibleAt=null;waitingAfterGap=false;showParkedNotice();
+  parkedEnd.reset();arrivalEvidence.reset();activeDriveStartedAt=driveSessionStartedAt=lastReliableVisibleAt=null;waitingAfterGap=false;showParkedNotice();
   stopGpsWatch();releaseLiveWake();
   gpsBlocked=gpsFixSeen=false;
   $('gpsRecovery').hidden=true;
@@ -421,8 +421,9 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
   const projected = lastConfirmedErp && lastConfirmedErp.usable!==false && !forecast && !tooSlow;
   const beforeEntrance=!forecast && !projected && conditionalErp;
   erpProjectionActive = !!(projected || beforeEntrance);
+  const presentationAt=Date.now();
   const quote = show && (projected || beforeEntrance ?
-    projectErp(ERP_SNAPSHOT,(projected ? lastConfirmedErp : beforeEntrance).quote,Date.now(),vehicle) : forecast);
+    projectErp(ERP_SNAPSHOT,(projected ? lastConfirmedErp : beforeEntrance).quote,presentationAt,vehicle) : forecast);
   const keepPanel = show && !freeExhaustion && erpConfirmedMainline && road?.kind==='expressway';
   if (crossing && !erpCrossing && !ui.erpStrip.hidden) {
     erpCrossing = { height:ui.erpStrip.getBoundingClientRect().height, hadPeek:ui.erpStrip.classList.contains('has-peek') };
@@ -451,9 +452,8 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
   const cost = price ? price.min===price.max ? centsLabel(price.min) :
     centsLabel(price.min)+'–'+centsLabel(price.max) : quote.scheduledCents != null ?
       (projected && !quote.history ? 'Now ' : 'Scheduled now ')+centsLabel(quote.scheduledCents) : 'Rate not verified';
-  const eta = (projected || beforeEntrance) && !etaSeconds ? 'ETA uncertain' :
-    pace || projected || beforeEntrance && (displayPaused || recoveringDeparture) ? fmtTime(Math.ceil(etaSeconds)) :
-    close ? fmtTime(Math.ceil(etaSeconds)) : '~'+Math.ceil(etaSeconds/60)+'m';
+  const eta = etaSeconds>0 ? 'Crossing in '+(pace || close || projected || beforeEntrance && (displayPaused || recoveringDeparture) ?
+    formatJourneyDuration(Math.ceil(etaSeconds)) : '~'+Math.ceil(etaSeconds/60)+' min') : 'ETA uncertain';
   const time = nextChange ? erpTime.format(nextChange.time) : '';
   const skipped = price ? quote.skippedGantries.length : 0;
   const name = quote.gantry.location || quote.ref+' ERP ahead';
@@ -465,14 +465,15 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
   const beforeCutoff = price && nextChange && quote.arrivalWindow.latest < nextChange.time;
   const bufferMs = !projected && beforeCutoff && nextChange.after > nextChange.before ?
     nextChange.time - quote.arrivalWindow.latest : 0;
-  const buffer = bufferMs > 0 ? (bufferMs < 1000 ? '<1s' : Math.floor(bufferMs/1000)+'s') : '';
+  const buffer = bufferMs > 0 ? (bufferMs < 1000 ? '<1 s' : formatJourneyDuration(Math.floor(bufferMs/1000))) : '';
   const upwardChange = price && nextChange && nextChange.after > nextChange.before;
   const lowerRate = nextChange && nextChange.after < nextChange.before;
   const upcomingDrop = beforeCutoff && lowerRate;
   const cutoffDetail = buffer ? `Est. ${buffer} to spare · rises ${time} SGT` :
     upcomingDrop ? `${erpDollars(nextChange.after)} from ${time} SGT` :
     upwardChange ? `Rises ${time} SGT` : '';
-  ui.erpFarCutoff.textContent = !projected&&!beforeEntrance&&!pace&&!close&&time&&!cutoffDetail&&guidance?.kind!=='slower'?time+' SGT':'';
+  if (!time && etaSeconds>0) ui.erpFarCutoff.textContent='Est. '+erpTime.format(
+    (quote.projected ? presentationAt : quote.observedAt ?? presentationAt)+etaSeconds*1000)+' SGT';
   const details = [];
   const historySource=quote.history && 'History · '+quote.history.count+' drives'+(quote.history.scope==='broad' ?
     ' · broad timing reference' : quote.history.broader?' · broader days':'');
@@ -482,10 +483,9 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
       ['Projected · GPS paused' + (conditional ? ' · if you stay on '+quote.ref : '')];
     if (projected && historySource) detail.push(historySource);
     if (price && nextChange && nextChange.time>Date.now() && quote.arrivalWindow.earliest<nextChange.time) {
-      const remaining = fmtTime(Math.ceil((nextChange.time-Date.now())/1000));
       const saving=quote.history?.confidence==='low' ? '' : ' · Save up to '+erpDollars(nextChange.before-nextChange.after);
-      detail.push(lowerRate ? `${erpDollars(nextChange.after)} at ${time} SGT (${remaining})${saving}` :
-        `Rises ${time} SGT (${remaining})`);
+      detail.push(lowerRate ? `${erpDollars(nextChange.after)} at ${time} SGT${saving}` :
+        `Rises ${time} SGT`);
     } else if (!price) detail.push(quote.scheduledCents==null ? 'Schedule unavailable' :
       projected && !quote.history ? 'Current schedule' : 'Rate unavailable for your ETA');
     ui.erpDetail.textContent = detail.join(' · ');
@@ -510,12 +510,10 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
     if (guidance?.kind==='slower') {
       details.push(band+' · ≤'+guidance.average+' km/h avg');
       if (guidance.lane) details.push('Consider a slower lane if safe and permitted.');
-    } else if (price.min===price.max && price.min===nextChange.after && lowerLater)
-      details.push('At current pace: '+cheaper);
-    else details.push(band);
+    } else details.push(band);
   }
   else if (guidance?.kind==='slower') details.push(erpDollars(nextChange.after)+' from '+time+' SGT · ≤'+guidance.average+' km/h avg');
-  else if (close && time && !peek) details.push('At '+time+' SGT '+erpDollars(nextChange.before)+' → '+erpDollars(nextChange.after));
+  else if (time) details.push('At '+time+' SGT '+erpDollars(nextChange.before)+' → '+erpDollars(nextChange.after));
   if (peek?.kind==='before') details.push('Before that: '+peek.gantry.location+' · rate unverified');
   else if (peek?.kind==='then') {
     const second = peek.price;
@@ -524,7 +522,6 @@ function renderErp(state,fix,newDisplayFix,sourceFix) {
     details.push((peek.exitFirst&&!exitFirst?'Then, if you stay on '+quote.ref+': ':'Then: ')+
       peek.gantry.location+' · '+amount+' · '+when);
   } else if (skipped) details.push('Earlier rates unverified');
-  if (!pace && close && time && peek && !cutoffDetail) details.push(time+' SGT');
   if (close && !details.length) details.push(mode==='demo'?'Simulated · archived rate':'Current-speed estimate');
   ui.erpDetail.hidden = details.length===0;
   ui.erpDetail.textContent = details.join(pace?'\n':' · ');
@@ -744,7 +741,7 @@ function beginGpsWatch(){
 function startLive(){
   sessionStarted=true;clearSession();resetDashboard();setMode('live');
   if(!roadsData||!tracker){setSignal('Road data unavailable · reload to retry','warn');return;}
-  activeDriveStartedAt=Date.now();
+  activeDriveStartedAt=driveSessionStartedAt=Date.now();
   recentErp?.start(activeDriveStartedAt,ui.erpVehicle.value);
   beginGpsWatch();
   staleTimer=setInterval(()=>{if(mode!=='live')return;reconcileDriveGap();showParkedNotice();const before=tracker?.state?.previousDelta;const state=tracker?.tick(Date.now());if(before!==state?.previousDelta)render(state,lastRenderedFix);else if(erpProjectionActive)renderErp(state,lastRenderedFix,false,false);if(lastKnownEntryTime)ui.elapsedValue.textContent=fmtTime((Date.now()-lastKnownEntryTime)/1000);refreshHeldAge(state);if(lastFixTime&&Date.now()-lastFixTime>STALE_MS){lastFixTime=0;invalidateLocation('Location stale · waiting for signal');}},1000);
@@ -798,6 +795,7 @@ function recentSpeed() {
 }
 function refreshSessionAction() {
   const action=$('sessionAction');
+  ui.driveDestination.querySelector('span').textContent=mode==='ready' && !pendingDrive?'Start live drive':'Drive';
   const status=pendingDrive ? 'Starting' : mode==='demo' ? 'Demo' : gpsBlocked ? 'GPS blocked' :
     gpsFixSeen && !waitingAfterGap ? 'Live' : 'Waiting for GPS';
   action.hidden=mode==='ready' && !pendingDrive;
@@ -808,14 +806,14 @@ function refreshSessionAction() {
 function endParkedDrive(assisted=null) {
   if (mode==='live' && recentSpeed()>1) return false;
   const endedMode=mode;
-  const recorded=mode==='live' ? recentErp.end(arrivalEvidence.boundary(assisted==='automatic'?'automatic':'manual',Date.now())) : null;
-  const timeline=recorded ? observedDriveTimeline(recorded,ERP_SNAPSHOT.gantries,ERP_SNAPSHOT) : null;
-  const drives=assisted && activeDriveStartedAt!=null ?
-    recentErp.history().filter(drive=>drive.openedAt>=activeDriveStartedAt) : [];
-  const count=assisted ? drives.reduce((total,drive)=>total+drive.events.length,0) :
-    recorded?.events.length ?? 0;
+  const boundary=endedMode==='live' && arrivalEvidence.boundary(assisted==='automatic'?'automatic':'manual',Date.now());
+  const recorded=boundary && recentErp.end(boundary);
+  const drives=endedMode==='live' && driveSessionStartedAt!=null ?
+    recentErp.history().filter(drive=>drive.openedAt>=driveSessionStartedAt) : [];
+  const timelines=drives.map(drive=>observedDriveTimeline(drive,ERP_SNAPSHOT.gantries,ERP_SNAPSHOT));
+  const timeline=recorded && timelines[0];
+  const count=timelines.reduce((total,drive)=>total+drive.crossings.length,0);
   const duration=parkedEnd.parkedDurationMs!=null ? Math.floor(parkedEnd.parkedDurationMs/1000) : null;
-  const charges=drives.map(drive=>observedDriveTimeline(drive,ERP_SNAPSHOT.gantries,ERP_SNAPSHOT).total);
   if (ui.driveSessionDialog.open) ui.driveSessionDialog.close();
   pendingDrive=null;
   clearSession();
@@ -826,27 +824,29 @@ function endParkedDrive(assisted=null) {
   const notice=$('sessionEnded');
   notice.textContent=(endedMode==='demo'?'Demo ended.':endedMode==='ready'?'Drive start cancelled.':
     assisted==='automatic'?'Drive ended automatically.':'Drive ended.')+
-    (count || assisted?' '+count+' ERP '+(count===1?'crossing':'crossings')+
+    (endedMode==='live'?' '+count+' ERP '+(count===1?'crossing':'crossings')+
       (count && !recentErp.historyStored()?' detected. Crossings could not be saved on this device.':' recorded this drive.'):'');
   if (timeline?.journeySeconds!=null) notice.append(' Journey duration '+formatJourneyDuration(timeline.journeySeconds)+'.');
-  if (recorded) {
-    if (recorded.destination) {
-      const location=document.createElement('span');
-      location.id='sessionEndedDestination';
-      location.dataset.driveId=recorded.id;
-      notice.append(location);
-      refreshEndedDestination();
-    }
-    if (timeline.arrival==null) notice.append(' Arrival not observed.');
+  else if (duration!=null) notice.append(' Estimated driving time '+formatJourneyDuration(duration)+'.');
+  if (boundary && (recorded ? timeline?.arrival : boundary.arrivalAt)==null) {
+    const lastFix=boundary.lastFixAt;
+    notice.append(Number.isFinite(lastFix) ?
+      ' Last reliable GPS fix '+erpTime.format(lastFix)+' SGT. Arrival not observed.' : ' Arrival not observed.');
   }
-  if (assisted) {
-    if (duration!=null && timeline?.journeySeconds==null) {
-      notice.append(' Estimated driving time '+formatJourneyDuration(duration)+'.');
-    }
-    if (charges.length && charges.every(Number.isFinite)) {
-      const dollars=charges.reduce((sum,cents)=>sum+cents,0)/100;
-      notice.append(' Estimated ERP $'+dollars.toFixed(2)+'.');
-    }
+  if (recorded?.destination) {
+    const location=document.createElement('span');
+    location.id='sessionEndedDestination';
+    location.dataset.driveId=recorded.id;
+    notice.append(location);
+    refreshEndedDestination();
+  }
+  if (timelines.length) {
+    if (timelines.every(drive=>drive.total!=null)) {
+      const cents=timelines.reduce((sum,drive)=>sum+drive.total,0);
+      notice.append(' Estimated ERP '+(cents ? erpDollars(cents) : 'Free')+'.');
+    } else notice.append(' Estimated ERP unavailable.');
+  }
+  if (endedMode==='live') {
     const actions=document.createElement('div');
     actions.className='session-ended-actions';
     if (drives.length) actions.append(sessionSummaryButton('View drive',()=>erpLookup.showDrive(drives[0].id)));
@@ -861,8 +861,8 @@ function refreshEndedDestination() {
   const location=$('sessionEndedDestination');
   if (!location) return;
   const drive=recentErp.history().find(item=>item.id===location.dataset.driveId);
-  const place=drive && recentErp.settings().zones.find(zone=>zone.id===drive.destinationZoneId);
-  location.textContent=place?' Destination '+place.name+'.':drive?.destination?' Approximate destination saved.':'';
+  const place=erpLookup.placeLabel(drive?.destination,drive?.destinationZoneId);
+  location.textContent=place?' Destination '+place+'.':drive?.destination?' Approximate destination saved.':'';
 }
 function formatJourneyDuration(duration) {
   const whole=Math.round(duration), minutes=Math.floor(whole/60), seconds=whole%60;
@@ -959,36 +959,36 @@ function initErpHistorySettings() {
     refreshErpHistorySettings();
   });
   enabled.addEventListener('change',()=>{
-    const stored=recentErp.configure({origins:enabled.checked});
-    if (!stored) ui.recentErpStatus.textContent=enabled.checked?'Could not enable starting location collection.':
+    const enable=enabled.checked;
+    const stored=recentErp.configure({origins:enable});
+    if (!enable) erpLookup.clearPlaceDraft();
+    if (!stored) ui.recentErpStatus.textContent=enable?'Could not enable starting location collection.':
       'Starting location collection is off for this visit. The preference could not be saved.';
-    else ui.recentErpStatus.textContent=enabled.checked?'Starting location collection is on.':
+    else ui.recentErpStatus.textContent=enable?'Starting location collection is on.':
       'Collection paused. Saved places and past starting areas are kept.';
     refreshErpHistorySettings();
   });
   $('erpDestinationsEnabled').addEventListener('change',event=>{
-    if (!event.target.checked && recentErp.history().some(drive=>drive.destination) &&
-        !window.confirm('Turn off and erase recorded ending locations? Drive times and ERP crossings will stay.')) {
-      refreshErpHistorySettings();
-      return;
-    }
     if (!event.target.checked) arrivalEvidence.eraseLocations();
     const enable=event.target.checked;
+    if (!enable) erpLookup.clearPlaceDraft();
     if (!recentErp.configure({destinations:enable}))
       ui.recentErpStatus.textContent=enable?'Could not enable ending location collection.':
-        'Ending location collection is off for this visit. Stored locations or settings could not be removed.';
+        'Ending location collection is off for this visit. The preference could not be saved.';
+    else ui.recentErpStatus.textContent=enable?'Ending location collection is on.':'Collection paused. Past ending areas are kept.';
     refreshErpHistorySettings();
   });
   $('eraseErpDestinations').addEventListener('click',()=>{
     if (!window.confirm('Erase recorded ending locations? Drive times and ERP crossings will stay.')) return;
     arrivalEvidence.eraseLocations();
-    ui.recentErpStatus.textContent=recentErp.eraseDestinations()?'Ending locations erased.':
-      'Could not erase ending locations from device storage.';
+    const stored=recentErp.eraseDestinations();
+    erpLookup.clearPlaceDraft();
+    ui.recentErpStatus.textContent=stored?'Ending locations erased.':'Could not erase ending locations from device storage.';
   });
   $('eraseErpOrigins').addEventListener('click',()=>{
     if (!window.confirm('Erase saved places and recorded starting areas on this device? ERP crossings and saved journey times will stay. Affected journeys will need a new starting place.')) return;
     const stored=recentErp.eraseOrigins();
-    erpLookup.afterErasingPlaces();
+    erpLookup.clearPlaceDraft();
     ui.recentErpStatus.textContent=stored?'Starting locations erased. Open an affected journey to choose another starting place.':
       'Could not erase saved places or starting locations from device storage.';
   });
@@ -1001,7 +1001,7 @@ function initDestinations() {
   recentErp=createRecentErp(ERP_SNAPSHOT.reviewStatus==='approved'?ERP_SNAPSHOT.gantries:[],
     localStorage,()=>{
       $('erpHistoryWarning').hidden=recentErp.historyStored();
-      erpLookup?.refreshRecent();refreshEndedDestination();
+      erpLookup?.refreshRecent();refreshErpHistorySettings();refreshEndedDestination();
     });
   recentErp.prune();
   erpLookup=createErpLookup(ui.erpLookup,() => roadsData,recentErp,() => combinedData ?? roadsData, () => ui.erpVehicle.value);
@@ -1097,9 +1097,7 @@ function handlePageKeyboard(event) {
   }
 }
 function syncVisibleHeight(){const height=window.visualViewport?.height||window.innerHeight;document.documentElement.style.setProperty('--visible-height',`${Math.round(height)}px`);}
-function initEvents(){initDestinations();initParkedEnd();smoothDriving=new SmoothDrivingController({ui,getContext:()=>({mode,parked:parkedConfirmed,speedKmh:tracker?.state?.visualSpeedKmh??tracker?.state?.speedKmh,gpsFresh:tracker?.state?.gpsStatus==='fresh', gpsFix:lastRenderedFix?.timestamp && Date.now()-lastRenderedFix.timestamp<2000 ? lastRenderedFix : null}),getDiagnostics:()=>diagnostics});smoothDriving.init();const gateMotion=$('gateMotionToggle');gateMotion.checked=ui.motionBorderToggle.checked;
-gateMotion.addEventListener('change',()=>{ui.motionBorderToggle.checked=gateMotion.checked;
-  ui.motionBorderToggle.dispatchEvent(new Event('change'));});initTheme();initDashboardView();initForecastSettings();syncVisibleHeight();window.visualViewport?.addEventListener('resize',syncVisibleHeight);window.addEventListener('resize',syncVisibleHeight);if(!('wakeLock'in navigator)){ui.wakeButton.disabled=true;ui.wakeButton.textContent='Screen awake unavailable';}ui.liveButton.addEventListener('click',()=>requestDrive('live'));ui.demoButton.addEventListener('click',()=>requestDrive('demo'));ui.demoRoad.addEventListener('change',updateDemoDirections);ui.demoDirection.addEventListener('change',selectDemoRoad);ui.demoSpeed.addEventListener('input',()=>{ui.demoSpeedOutput.value=`${ui.demoSpeed.value} km/h`;});ui.demoPlayButton.addEventListener('click',()=>{demoPaused=!demoPaused;ui.demoPlayButton.textContent=demoPaused?'Resume demo':'Pause demo';setSignal(demoPaused?'DEMO · paused':'DEMO · simulated location',demoPaused?'warn':'good');});ui.wakeButton.addEventListener('click',toggleWake);ui.recordDiagnosticsButton.addEventListener('click',()=>diagnosticAction(async()=>{if(!parkedConfirmed)throw new Error('Confirm you are parked before recording.');if(!diagnostics)throw new Error('Local diagnostics unavailable.');if(diagnostics.active)await diagnostics.stop();else {if(mode!=='live')throw new Error('Start a live drive before recording diagnostics.');await diagnostics.start();recordDiagnosticsStart();}}));ui.exportDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.export(selectedDiagnostic(),ui.issueInput.value.trim())));ui.deleteDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>{if(window.confirm('Delete this local recording?'))return diagnostics.delete(selectedDiagnostic());}));ui.clearDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>{if(window.confirm('Clear all local diagnostics recordings?'))return diagnostics.clear();}));ui.uploadDiagnosticsButton.addEventListener('click',uploadSelected);ui.settingsButton.addEventListener('click',openInfo);ui.closeInfoButton.addEventListener('click',closeInfo);ui.drawerBackdrop.addEventListener('click',closeInfo);document.addEventListener('keydown',handlePageKeyboard);document.addEventListener('visibilitychange',()=>{recordDiagnostic('visibility',{visibilityState:document.visibilityState});if(document.visibilityState==='hidden')diagnostics?.checkpoint();if(document.visibilityState==='visible'&&mode==='live'&&!wakeLock)requestWake();});window.addEventListener('pagehide',()=>{
+function initEvents(){initDestinations();initParkedEnd();smoothDriving=new SmoothDrivingController({ui,getContext:()=>({mode,parked:parkedConfirmed,speedKmh:tracker?.state?.visualSpeedKmh??tracker?.state?.speedKmh,gpsFresh:tracker?.state?.gpsStatus==='fresh', gpsFix:lastRenderedFix?.timestamp && Date.now()-lastRenderedFix.timestamp<2000 ? lastRenderedFix : null}),getDiagnostics:()=>diagnostics});smoothDriving.init();initTheme();initDashboardView();initForecastSettings();syncVisibleHeight();window.visualViewport?.addEventListener('resize',syncVisibleHeight);window.addEventListener('resize',syncVisibleHeight);if(!('wakeLock'in navigator)){ui.wakeButton.disabled=true;ui.wakeButton.textContent='Screen awake unavailable';}ui.liveButton.addEventListener('click',()=>requestDrive('live'));ui.demoButton.addEventListener('click',()=>requestDrive('demo'));ui.demoRoad.addEventListener('change',updateDemoDirections);ui.demoDirection.addEventListener('change',selectDemoRoad);ui.demoSpeed.addEventListener('input',()=>{ui.demoSpeedOutput.value=`${ui.demoSpeed.value} km/h`;});ui.demoPlayButton.addEventListener('click',()=>{demoPaused=!demoPaused;ui.demoPlayButton.textContent=demoPaused?'Resume demo':'Pause demo';setSignal(demoPaused?'DEMO · paused':'DEMO · simulated location',demoPaused?'warn':'good');});ui.wakeButton.addEventListener('click',toggleWake);ui.recordDiagnosticsButton.addEventListener('click',()=>diagnosticAction(async()=>{if(!parkedConfirmed)throw new Error('Confirm you are parked before recording.');if(!diagnostics)throw new Error('Local diagnostics unavailable.');if(diagnostics.active)await diagnostics.stop();else {if(mode!=='live')throw new Error('Start a live drive before recording diagnostics.');await diagnostics.start();recordDiagnosticsStart();}}));ui.exportDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>diagnostics.export(selectedDiagnostic(),ui.issueInput.value.trim())));ui.deleteDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>{if(window.confirm('Delete this local recording?'))return diagnostics.delete(selectedDiagnostic());}));ui.clearDiagnosticsButton.addEventListener('click',()=>diagnosticAction(()=>{if(window.confirm('Clear all local diagnostics recordings?'))return diagnostics.clear();}));ui.uploadDiagnosticsButton.addEventListener('click',uploadSelected);ui.settingsButton.addEventListener('click',openInfo);ui.closeInfoButton.addEventListener('click',closeInfo);ui.drawerBackdrop.addEventListener('click',closeInfo);document.addEventListener('keydown',handlePageKeyboard);document.addEventListener('visibilitychange',()=>{recordDiagnostic('visibility',{visibilityState:document.visibilityState});if(document.visibilityState==='hidden')diagnostics?.checkpoint();if(document.visibilityState==='visible'&&mode==='live'&&!wakeLock)requestWake();});window.addEventListener('pagehide',()=>{
   if (ui.driveSessionDialog.open) ui.driveSessionDialog.close();
   pendingDrive=null;
   if(smoothDriving?.enabled)smoothDriving.disable();
@@ -1208,5 +1206,5 @@ function setupServiceWorker(){
   setInterval(()=>{if(document.visibilityState==='visible')void checkForAppUpdate();},15*60*1000);
 }
 
-async function init(){initEvents();void initDiagnostics();ui.appVersion.textContent=`v${APP_VERSION} · build ${BUILD_ID}`;setupServiceWorker();updateClock();setInterval(updateClock,15000);updateNetwork();try{setSignal('Loading Singapore road names…','warn');const response=await fetch('./data/roads.json');if(!response.ok)throw new Error(`Road data ${response.status}`);roadsData=await response.json();erpLookup.refreshRoads();let localData={roads:[]};try{if('DecompressionStream'in window){const compressed=await fetch('./data/local-roads.json.gz');if(!compressed.ok)throw new Error('Compressed road data unavailable');localData=await new Response(compressed.body.pipeThrough(new DecompressionStream('gzip'))).json();}else{const plain=await fetch('./data/local-roads.json');if(!plain.ok)throw new Error('Local road data unavailable');localData=await plain.json();}}catch(error){const plain=await fetch('./data/local-roads.json');if(!plain.ok)throw new Error('Local road data unavailable');localData=await plain.json();}combinedData={...roadsData,localRoads:localData.roads||[]};tracker=new Tracker(combinedData);const meta=roadsData.metadata||{};ui.coverageText.textContent=`Coverage includes ${new Set(roadList().map(r=>r.ref)).size} expressway references and ${(localData.roads||[]).length.toLocaleString()} additional road and ramp segments. Road names and speed are available beyond expressways; delta activates only on confirmed mainlines. Speed limits and exit locations may be missing or outdated. Missing or implausible speed tags use a clearly marked assumed 50 km/h reference. Pace delta starts only after confirmed mainline tracking.`;ui.sourceText.textContent=`Road data: ${meta.sourceAttribution||'© OpenStreetMap contributors'} · ${meta.license||'ODbL-1.0'}. ${meta.note||'Map data may be incomplete.'}`;dataReady=true;if(pendingDrive)launchPendingDrive();else if(!parkedConfirmed)setSignal('Ready · confirm while parked to continue');}catch(err){roadLoadFailed=true;pendingDrive=null;refreshSessionAction();console.error(err);setSignal('Road data unavailable · reload to retry','warn');}}
+async function init(){initEvents();void initDiagnostics();ui.appVersion.textContent=`v${APP_VERSION} · build ${BUILD_ID}`;setupServiceWorker();updateClock();setInterval(updateClock,15000);updateNetwork();try{setSignal('Loading Singapore road names…','warn');const response=await fetch('./data/roads.json');if(!response.ok)throw new Error(`Road data ${response.status}`);roadsData=await response.json();erpLookup.refreshRoads();let localData={roads:[]};try{if('DecompressionStream'in window){const compressed=await fetch('./data/local-roads.json.gz');if(!compressed.ok)throw new Error('Compressed road data unavailable');localData=await new Response(compressed.body.pipeThrough(new DecompressionStream('gzip'))).json();}else{const plain=await fetch('./data/local-roads.json');if(!plain.ok)throw new Error('Local road data unavailable');localData=await plain.json();}}catch(error){const plain=await fetch('./data/local-roads.json');if(!plain.ok)throw new Error('Local road data unavailable');localData=await plain.json();}combinedData={...roadsData,localRoads:localData.roads||[]};tracker=new Tracker(combinedData);erpLookup.refreshRoads();refreshEndedDestination();const meta=roadsData.metadata||{};ui.coverageText.textContent=`Coverage includes ${new Set(roadList().map(r=>r.ref)).size} expressway references and ${(localData.roads||[]).length.toLocaleString()} additional road and ramp segments. Road names and speed are available beyond expressways; delta activates only on confirmed mainlines. Speed limits and exit locations may be missing or outdated. Missing or implausible speed tags use a clearly marked assumed 50 km/h reference. Pace delta starts only after confirmed mainline tracking.`;ui.sourceText.textContent=`Road data: ${meta.sourceAttribution||'© OpenStreetMap contributors'} · ${meta.license||'ODbL-1.0'}. ${meta.note||'Map data may be incomplete.'}`;dataReady=true;if(pendingDrive)launchPendingDrive();else if(!parkedConfirmed)setSignal('Ready · confirm while parked to continue');}catch(err){roadLoadFailed=true;pendingDrive=null;refreshSessionAction();console.error(err);setSignal('Road data unavailable · reload to retry','warn');}}
 init();

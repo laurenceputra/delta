@@ -2,7 +2,7 @@ import { estimateDriveTimings, validateDriveTimings } from './erp-estimator.js';
 import { journeySignature, sgtParts } from './erp-journeys.js';
 import { roadLengthM } from './engine.js';
 import { VEHICLE_CLASSES } from './erp.js';
-import { approximateOrigin, materiallyMovedPlace, originZone, overlapsOriginZone, sameApproximateOrigin } from './erp-origins.js';
+import { approximateOrigin, materiallyMovedPlace, originZone, overlapsOriginZone, sameApproximateOrigin, sameNearbyPoint } from './erp-origins.js';
 
 import { PENDING_ENTRANCE_MS, resolveJourneyRoute, recordRouteEvidence, finishedDrive, driveCompletion } from './erp-routes.js';
 
@@ -110,7 +110,8 @@ export function recentSuggestions(drives, journeys, dismissed=[], zones=[], incl
     if (drive.excluded || drive.routeAssignment && !includeAssigned) continue;
     const evidence=drive.routeEvidence;
     const covered=saved.length && resolveJourneyRoute(saved,{...drive,vehicle:drive.vehicle ?? 'car'}).route;
-    if (covered && (!drive.origin || drive.zoneId) && (!drive.zoneId || covered.originZone===drive.zoneId) &&
+    const requiredPlace=covered?.originZone || covered?.timingOrigin;
+    if (covered && (!requiredPlace || requiredPlace===drive.zoneId) &&
         (!evidence?.entrance || covered.entrance===evidence.entrance) &&
         ((evidence?.checkpoints?.length ?? 0)<=1 ||
           journeySignature(covered.checkpoints ?? [])===journeySignature(evidence.checkpoints))) continue;
@@ -136,7 +137,9 @@ export function recentSuggestions(drives, journeys, dismissed=[], zones=[], incl
     const reliable=starts.length>=(samples.length>=3?3:1);
     const durations=starts.map(sample=>Math.round((sample.events[0].time-sample.startedAt)/1000));
     const base=reliable ? (starts[0]?.startedAt ?? samples[0].events[0].time) : samples[0].events[0].time;
-    return { key:group.key,ids:group.ids,band:group.band,zoneId:samples[0].zoneId,routeEvidence:group.routeEvidence,originLabel:group.originLabel,stats:observedTimings(samples,group.ids,timingOptions),count:samples.length,latest:samples[0].events[0].time,
+    return { key:group.key,ids:group.ids,band:group.band,zoneId:samples[0].zoneId,origin:samples[0].origin,destination:samples[0].destination,destinationZoneId:samples[0].destinationZoneId,routeEvidence:group.routeEvidence,originLabel:group.originLabel,
+      usableDepartures:samples.filter(sample=>finishedDrive(sample) && !sample.originRemoved && (sample.origin || sample.zoneId) &&
+        hasObservedDeparture(sample) && sample.startedAt<=sample.events[0].time).length,stats:observedTimings(samples,group.ids,timingOptions),count:samples.length,latest:samples[0].events[0].time,
       ...(timingOptions?.validation ? {validationDrives:samples} : {}),
       recurring:samples.length>=3, timing:{
         vehicle:samples[0].vehicle ?? 'car',
@@ -173,8 +176,9 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     openedAt:finite(drive.openedAt)?drive.openedAt:null,
     ...(finite(drive.endedAt) && ['gps-gap','manual','automatic','page-exit','mode-change'].includes(drive.endReason) ?
       {endedAt:drive.endedAt,endReason:drive.endReason} : {}),
+    ...(finite(drive.lastFixAt) ? {lastFixAt:drive.lastFixAt} : {}),
     ...(finite(drive.arrivalAt) ? {arrivalAt:drive.arrivalAt} : {}),
-    ...(settings.destinations && drive.destination ? {destination:drive.destination,
+    ...(drive.destination && drive.endReason!=='gps-gap' ? {destination:drive.destination,
       destinationZoneId:drive.destinationZoneId ?? null} : {}),
     startedAt:finite(drive.startedAt)?drive.startedAt:null,
     departureSource:hasObservedDeparture(drive)?'observed':finite(drive.startedAt)?'legacy':null,
@@ -372,9 +376,11 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
         completed.completion=['manual','automatic'].includes(boundary.reason)?'finished':
           boundary.reason==='gps-gap'?'partial':'incomplete';
         forecastRevision++;
+        if (finite(boundary.lastFixAt) && boundary.lastFixAt>=completed.events.at(-1).time && boundary.lastFixAt<=completed.endedAt)
+          completed.lastFixAt=boundary.lastFixAt;
         if (['manual','automatic'].includes(boundary.reason) && finite(boundary.arrivalAt) && boundary.arrivalAt>=completed.events.at(-1).time &&
             boundary.arrivalAt<=completed.endedAt) completed.arrivalAt=boundary.arrivalAt;
-        if (settings.destinations && (completed.arrivalAt!=null || boundary.reason==='gps-gap')) {
+        if (settings.destinations && completed.arrivalAt!=null && boundary.reason!=='gps-gap') {
           const destination=approximateOrigin(boundary.point);
           if (destination) {
             completed.destination=destination;
@@ -449,6 +455,7 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       notify();return true;
     },
     settings:()=>structuredClone(settings),
+    destinationsEnabled:()=>settings.destinations,
     configure(values){
       const previous={...settings};
       if ('destinations' in values) settings.destinations=!!values.destinations;
@@ -465,11 +472,10 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       const stored=storeSettings();
       if (!stored) Object.assign(settings,previous,
         values.origins===false?{origins:false}:{},values.destinations===false?{destinations:false}:{});
-      const erased=values.destinations!==false || eraseDestinations();
       const retained=stored && prune();
       forecastRevision++;
       notify();
-      return retained && erased;
+      return retained;
     },
     eraseDestinations(){const stored=eraseDestinations();notify();return stored;},
     eraseOrigins(){
@@ -482,8 +488,11 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       const stored=save(), preferences=storeSettings();
       notify();return stored && preferences;
     },
-    saveZone({id,name,radius,fix,center:placement}){
-      if (!settings.origins || !name?.trim() || !Number.isFinite(radius) || radius<100 || radius>2000) return false;
+    saveZone({id,name,radius,fix,center:placement,recorded}){
+      const endpoint=recorded?.endpoint;
+      const record=recorded && ['origin','destination'].includes(endpoint) &&
+        drives.find(drive=>drive.id===recorded.id && finishedDrive(drive) && drive[endpoint]);
+      if (recorded && !record || !(settings.origins || settings.destinations || id || record) || !name?.trim() || !Number.isFinite(radius) || radius<100 || radius>2000) return false;
       const zone=settings.zones.find(item=>item.id===id);
       const center=placement && Number.isFinite(placement.accuracy) && placement.accuracy>=1 && placement.accuracy<=200 &&
         Math.abs(placement.latitude)<=90 && Math.abs(placement.longitude)<=180 ?
@@ -491,6 +500,8 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       if (!center || (!zone && settings.zones.length>=20)) return false;
       const updated={...center,id:zone?.id ?? crypto.randomUUID(),name:name.trim().slice(0,48),radius};
       const move=!!zone && materiallyMovedPlace(zone,updated);
+      if (record && (move || originZone([...settings.zones.filter(item=>item.id!==updated.id),updated],
+        record[endpoint])!==updated.id)) return false;
       return changePlace(()=>{
         settings.zones=settings.zones.filter(item=>item.id!==updated.id).concat(updated);
         if (move) {
@@ -498,7 +509,14 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
           for (const drive of [...drives,active].filter(Boolean))
             if (drive.zoneId===zone.id) removeOrigin(drive);
         }
-      },move);
+        if (record && !move) {
+          const key=endpoint==='origin'?'zoneId':'destinationZoneId';
+          for (const drive of drives) {
+            if (finishedDrive(drive) && !drive[key] && (drive===record || sameNearbyPoint(drive[endpoint],record[endpoint])) &&
+                originZone(settings.zones,drive[endpoint])===updated.id) drive[key]=updated.id;
+          }
+        }
+      },move || !!record);
     },
     deleteZone(id){
       return changePlace(()=>{

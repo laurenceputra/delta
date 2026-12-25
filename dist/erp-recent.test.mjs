@@ -4,7 +4,8 @@ import { createRecentErp, recentSuggestions, observedTimings } from './erp-recen
 import { readFileSync } from 'node:fs';
 import { ERP_SNAPSHOT } from './erp-snapshot.js';
 import { roadLengthM } from './engine.js';
-import { approximateOrigin, originZone, overlapsOriginZone, savedPlaceOverlaps, departurePlaces } from './erp-origins.js';
+import { approximateOrigin, originZone, overlapsOriginZone, savedPlaceOverlaps, departurePlaces, sameApproximateOrigin, sameNearbyPoint } from './erp-origins.js';
+import { createPlaceRoads } from './erp-places.js';
 import { sgtTime } from './erp-journeys.js';
 
 const KEY='delta-erp-recent';
@@ -444,11 +445,23 @@ test('ending locations are separately opt-in, rounded, conservatively named and 
   assert.equal(reloaded.history(clock+30_000)[0].destination,undefined);
   assert.equal(reloaded.history(clock+30_000)[0].arrivalAt,clock+24_000);
   assert.equal(reloaded.history(clock+30_000)[0].events.length,1);
+  observer.configure({origins:false});
   crossing(40);
   observer.end({at:clock+50_000,reason:'gps-gap',point});
   assert.equal(observer.history(clock+50_000)[0].arrivalAt,undefined);
+  assert.equal(observer.history(clock+50_000)[0].destination,undefined);
   observer.configure({destinations:false});
-  assert.equal(createRecentErp([],memory).history(clock+50_000)[0].destination,undefined);
+  const paused=createRecentErp([],memory);
+  const [,recorded]=paused.history(clock+50_000);
+  assert.equal(recorded.destination.latitude,1.301);
+  const home=paused.settings().zones[0];
+  assert.equal(paused.saveZone({id:home.id,name:'Depot',radius:250,
+    recorded:{id:recorded.id,endpoint:'destination'}}),true);
+  assert.equal(paused.settings().zones[0].name,'Depot');
+  assert.equal(paused.history(clock+50_000)[1].destinationZoneId,home.id);
+  paused.eraseDestinations();
+  assert.equal(paused.saveZone({name:'Erased draft',radius:250,center:recorded.destination,
+    recorded:{id:recorded.id,endpoint:'destination'}}),false);
   observer.start(clock+51_000);
   observer.end({at:clock+60_000,reason:'manual',arrivalAt:clock+51_000,point});
   assert.equal(observer.history(clock+60_000).length,3,'drives with no crossings stay outside ERP history');
@@ -493,6 +506,11 @@ test('suggestion coverage considers alternative route, vehicle, and named starti
   assert.equal(recentSuggestions([{...variant,vehicle:'motorcycle'}],[profile]).length,1);
   assert.equal(recentSuggestions([{...variant,zoneId:'office'}],[profile]).length,1);
   assert.equal(recentSuggestions([{...variant,routeEvidence:{entrance:'another'}}],[profile]).length,1);
+  const automatic={...generic,entrance:'known'};
+  const approximate={...drive,origin:{latitude:1.31,longitude:103.8,accuracy:60},routeEvidence:variant.routeEvidence};
+  assert.deepEqual(recentSuggestions([approximate,variant],[automatic]),[]);
+  assert.equal(recentSuggestions([{...approximate,routeEvidence:{entrance:'another'}}],[automatic]).length,1);
+  assert.equal(recentSuggestions([{...approximate,routeEvidence:{entrance:'known',checkpoints:['PIE E','CTE N']}}],[automatic]).length,1);
 });
 
 test('device storage denial preserves an existing place and honors history opt-out in memory',()=>{
@@ -544,4 +562,75 @@ test('route validation replays only completed origin, vehicle and route matches 
   const ambiguous=observer.timingEvidence([7,8],'car','home',clock,
     {...context,journeys:[route,{...route,id:'same-route'}]});
   assert.ok(!ambiguous.validation);
+});
+
+test('approximate area names refresh with the local street map and use segment distance',()=>{
+  const point={latitude:1.3,longitude:103.8,accuracy:30};
+  let data;
+  const streets=createPlaceRoads(()=>data);
+  assert.equal(streets.label(point),null);
+  const street=(name,highway,coordinates,extras={})=>({name,highway,coordinates,...extras});
+  data={localRoads:[
+    street('Roundabout bounds','residential',[[103.799,1.299],[103.799,1.301],[103.801,1.301]]),
+    street('Ramp','primary_link',[[103.8,1.299],[103.8,1.301]]),
+    street('Expressway','motorway',[[103.8,1.299],[103.8,1.301]],{expressway:true}),
+    street('Unnamed road','residential',[[103.8,1.299],[103.8,1.301]]),
+    street('Example Street','residential',[[103.799,1.3002],[103.801,1.3002]])
+  ]};
+  assert.equal(streets.label(point),'Near Example Street');
+  data={roads:[street('Pan-Island Expressway',null,[[103.8,1.299],[103.8,1.301]],{ref:'PIE'})]};
+  assert.equal(streets.label(point),null);
+  assert.equal(streets.label({...point,latitude:1.32}),null);
+});
+
+test('direct naming links compatible stored points safely while rename preserves existing assignments',()=>{
+  const memory=storage();
+  const point={latitude:1.301,longitude:103.801,accuracy:90};
+  const rows=[0,1,2].map(index=>({id:'departure-'+index,startedAt:clock+index*60_000,
+    departureSource:'observed',origin:point,arrivalAt:clock+index*60_000+45_000,
+    endedAt:clock+index*60_000+50_000,endReason:'manual',events:[{id:7,time:clock+index*60_000+30_000}]}));
+  const farther={...rows[0],id:'farther',origin:{...point,latitude:point.latitude+.0045}};
+  memory.setItem(KEY,JSON.stringify([...rows,farther]));
+  const observer=createRecentErp([],memory);
+  const recorded={id:rows[0].id,endpoint:'origin'};
+  assert.equal(observer.saveZone({name:'Depot',radius:150,center:point,recorded}),false);
+  assert.equal(observer.settings().zones.length,0);
+  assert.equal(observer.saveZone({name:'Depot',radius:1000,center:point,recorded}),true);
+  const [place]=observer.settings().zones;
+  const linked=observer.planningHistory(clock+180_000);
+  assert.ok(linked.filter(drive=>drive.id!=='farther').every(drive=>drive.zoneId===place.id));
+  assert.equal(linked.find(drive=>drive.id==='farther').zoneId,null,'a wider saved radius does not broaden automatic linking');
+  const fourth={...rows[0],id:'unlinked',zoneId:null};
+  const history=JSON.parse(memory.getItem(KEY));
+  memory.setItem(KEY,JSON.stringify([...history,fourth]));
+  const reloaded=createRecentErp([],memory);
+  assert.equal(reloaded.saveZone({id:place.id,name:'Depot renamed',radius:1000}),true);
+  assert.equal(reloaded.history(clock+180_000).find(drive=>drive.id==='unlinked').zoneId,null);
+  assert.equal(reloaded.saveZone({id:place.id,name:'Depot renamed',radius:1000,
+    recorded:{id:'unlinked',endpoint:'origin'}}),true);
+  assert.equal(reloaded.history(clock+180_000).find(drive=>drive.id==='unlinked').zoneId,place.id);
+});
+
+test('automatic departure groups include uncertainty in a 1 km span without chaining',()=>{
+  const point=latitude=>({latitude,longitude:103.8,accuracy:10});
+  const [a,b,c]=[1.3,1.3045,1.3089].map(point);
+  assert.equal(sameApproximateOrigin(a,point(1.3085)),true);
+  assert.equal(sameApproximateOrigin(a,c),false);
+  assert.equal(sameApproximateOrigin(a,b),true);
+  assert.equal(sameApproximateOrigin(b,c),true);
+  assert.equal(sameNearbyPoint(a,b),false);
+
+  const rows=[a,b,c].map((origin,index)=>({id:'span-'+index,vehicle:'car',origin,
+    startedAt:clock-index*60_000-30_000,departureSource:'observed',events:[{id:7,time:clock-index*60_000}]}));
+  assert.deepEqual(recentSuggestions(rows,[]).map(group=>group.count),[2,1]);
+  assert.equal(departurePlaces(rows).length,3,'the saved pin picker retains local point grouping');
+  const memory=storage();
+  memory.setItem(KEY,JSON.stringify(rows));
+  const recent=createRecentErp([],memory);
+  assert.equal(recent.timingEvidence([7],'car',null,clock).split,true);
+  const narrow=rows.map((drive,index)=>index===2?{...drive,origin:point(1.3085)}:drive);
+  memory.setItem(KEY,JSON.stringify(narrow));
+  const ready=createRecentErp([],memory).timingEvidence([7],'car',null,clock);
+  assert.equal(ready.eligible,3);
+  assert.equal(ready.stats[0].departure.median,30);
 });

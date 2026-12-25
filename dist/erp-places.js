@@ -1,4 +1,4 @@
-import { approximateOrigin, departurePlaces, materiallyMovedPlace, savedPlaceOverlaps } from './erp-origins.js';
+import { approximateOrigin, departurePlaces, materiallyMovedPlace, originZone, savedPlaceOverlaps } from './erp-origins.js';
 import { sgtParts } from './erp-journeys.js';
 
 const svgNamespace='http://www.w3.org/2000/svg';
@@ -30,28 +30,80 @@ function mapPoint(latitude,longitude) {
     longitude:Math.max(SINGAPORE.west,Math.min(longitude,SINGAPORE.east)),accuracy:1});
 }
 
-export function createSavedPlaces(root, recent, getRoads) {
-  let place=null, viewport=null, span=1800, draftToken=0, mapData, indexed=[], listNotice='';
-  function roads() {
+const CELL = .005;
+const MAX_ROAD_DISTANCE = 150;
+const cell = coordinate => Math.floor(coordinate/CELL);
+
+export function createPlaceRoads(getRoads) {
+  let source, indexed=[], streets=new Map();
+  function bounds() {
     const data=getRoads();
-    if (mapData===data) return indexed;
-    mapData=data;
-    indexed=[...(data?.roads ?? []),...(data?.localRoads ?? [])].flatMap(road=>{
+    if (source===data) return indexed;
+    source=data;
+    streets=new Map();
+    const mainlines=new Set(data?.roads ?? []);
+    indexed=[...mainlines,...(data?.localRoads ?? [])].flatMap(road=>{
       if (!road.coordinates?.length) return [];
       let west=Infinity,east=-Infinity,south=Infinity,north=-Infinity;
       for (const [lon,lat] of road.coordinates) {
         west=Math.min(west,lon);east=Math.max(east,lon);south=Math.min(south,lat);north=Math.max(north,lat);
       }
-      return [{road,west,east,south,north}];
+      const entry={road,west,east,south,north};
+      if (!mainlines.has(road) && road.name?.trim() && !/^unnamed\b/i.test(road.name) && !road.expressway &&
+          !/^(motorway|trunk)$|_link$/.test(road.highway ?? '') && road.coordinates.length>1) {
+        for (let x=cell(west);x<=cell(east);x++) for (let y=cell(south);y<=cell(north);y++) {
+          const key=x+','+y;
+          if (!streets.has(key)) streets.set(key,[]);
+          streets.get(key).push(entry);
+        }
+      }
+      return [entry];
     });
     return indexed;
   }
+  function label(point) {
+    if (!point) return null;
+    bounds();
+    const {latitude,longitude,accuracy}=point;
+    const reach=Math.min(MAX_ROAD_DISTANCE,Math.max(60,accuracy+40));
+    const margin=reach/110000;
+    const candidates=new Set();
+    for (let x=cell(longitude-margin);x<=cell(longitude+margin);x++)
+      for (let y=cell(latitude-margin);y<=cell(latitude+margin);y++)
+        for (const entry of streets.get(x+','+y) ?? []) candidates.add(entry);
+    let best=reach, name=null;
+    const lonScale=111200*Math.cos(latitude*Math.PI/180);
+    for (const {road,west,east,south,north} of candidates) {
+      if (east<longitude-margin || west>longitude+margin || north<latitude-margin || south>latitude+margin) continue;
+      for (let i=1;i<road.coordinates.length;i++) {
+        const [lon,lat]=road.coordinates[i-1], [nextLon,nextLat]=road.coordinates[i];
+        const x=(lon-longitude)*lonScale, y=(lat-latitude)*111200;
+        const dx=(nextLon-lon)*lonScale, dy=(nextLat-lat)*111200;
+        const t=Math.max(0,Math.min(1,-(x*dx+y*dy)/(dx*dx+dy*dy || 1)));
+        const distance=Math.hypot(x+t*dx,y+t*dy);
+        if (distance<best || distance===best && name && road.name<name) {
+          best=distance;
+          name=road.name;
+        }
+      }
+    }
+    return name ? 'Near '+name : null;
+  }
+  return {bounds,label};
+}
+
+export function createSavedPlaces(root, recent, roadIndex) {
+  let place=null, viewport=null, span=1800, draftToken=0, listNotice='';
+  const roads=roadIndex.bounds;
   const cancel=()=>{draftToken++;place=null;};
   const eraseTransient=()=>{cancel();listNotice='';viewport=null;span=1800;};
-  function begin(zone) {
+  function begin(zone,recorded) {
     cancel();
     listNotice='';
     place=zone ? {...zone,center:zone,source:'Saved place'} : {name:'',radius:250,center:null};
+    if (recorded && !zone) Object.assign(place,{center:recorded.center,
+      name:roadIndex.label(recorded.center)?.slice(0,48) ?? '',radius:Math.max(250,Math.ceil(recorded.center.accuracy*2/50)*50),source:recorded.endpoint==='destination' ? 'Approximate recorded ending area' : 'Approximate recorded starting area'});
+    if (recorded) place.recorded=recorded;
     viewport=place.center || START;
     span=1800;
     draw();
@@ -63,7 +115,7 @@ export function createSavedPlaces(root, recent, getRoads) {
     if (listNotice) {
       const notice=element('p',listNotice);notice.setAttribute('role','status');root.append(notice);
     }
-    root.append(element('p','Saved places identify where journeys start. Approximate coordinates stay on this device.'));
+    root.append(element('p','Saved places identify where journeys start or end. Approximate coordinates stay on this device.'));
     if (!settings.origins) {
       root.append(element('p','Starting location collection is off. Saved places are kept.'),
         action(settings.originsConfigured?'Resume starting location collection':'Allow approximate starting locations',
@@ -78,12 +130,13 @@ export function createSavedPlaces(root, recent, getRoads) {
         listNotice=recent.configure({selected:choice.value})?'':'Could not save this starting area.';
         draw();root.querySelector('#placeLearningChoice')?.focus();
       });
-      root.append(labelled('Starting area for future drives',choice),action('Add saved place',()=>begin()));
+      root.append(labelled('Starting area for future drives',choice));
     }
+    if (settings.origins || settings.destinations) root.append(action('Add saved place',()=>begin()));
     for (const zone of settings.zones) {
       const card=element('article',null,'journey-card saved-place');
       card.append(element('strong',zone.name),element('small',zone.radius+' m radius'));
-      if (settings.origins) card.append(action('Edit '+zone.name,()=>begin(zone)));
+      card.append(action('Edit '+zone.name,()=>begin(zone)));
       root.append(card);
     }
     if (!settings.zones.length) root.append(element('p','No saved places yet.'));
@@ -163,8 +216,8 @@ export function createSavedPlaces(root, recent, getRoads) {
       const moving=previous && place.center && materiallyMovedPlace(previous,place.center);
       warning.textContent=[
         overlap.length ? 'Overlaps '+overlap.map(zone=>zone.name).join(', ')+
-          '. Starts in overlapping areas may remain unassigned.' : '',
-        moving ? 'Moving this place will unlink earlier starts from it. Crossing history is kept.' : '',
+          '. Starts and ends in overlapping areas may remain unassigned.' : '',
+        moving ? 'Moving this place will unlink earlier starts and ends from it. Crossing history is kept.' : '',
       ].filter(Boolean).join(' ');
       info.textContent=place.center ? place.source+' · '+(Number.isFinite(meters)?meters+' m radius':'Set a radius') :
         'Choose the pin location to preview its area.';
@@ -226,7 +279,7 @@ export function createSavedPlaces(root, recent, getRoads) {
     source.append(gps,gpsStatus);
     if (prior.length) {
       const history=element('select');history.append(new Option('Choose a prior departure',''));
-      for (const group of prior) history.append(new Option(sgtParts(group.at).date+' · '+group.samples.length+
+      for (const group of prior) history.append(new Option((roadIndex.label(group.center) ?? 'Approximate starting area')+' · '+sgtParts(group.at).date+' · '+group.samples.length+
         (group.samples.length===1?' departure':' nearby departures'),group.id));
       history.addEventListener('change',()=>{
         const group=prior.find(item=>item.id===history.value);
@@ -250,9 +303,18 @@ export function createSavedPlaces(root, recent, getRoads) {
       }
       if (!place.center) {status.textContent='Choose a starting location before saving.';return;}
       update();
+      if (place.recorded?.center) {
+        const id=place.id ?? 'new';
+        const zones=[...recent.settings().zones.filter(zone=>zone.id!==id),
+          {...place.center,id,radius:radius.valueAsNumber}];
+        if (originZone(zones,place.recorded.center)!==id || place.id && materiallyMovedPlace(place,place.center)) {
+          status.textContent='Adjust the pin or radius so the recorded area fits inside this place alone.';
+          return;
+        }
+      }
       if (warning.textContent && !place.overlapConfirmed) {place.overlapConfirmed=true;
         status.textContent='Review the notice above. Select Save again to keep this place.';return;}
-      if (!recent.saveZone({id:place.id,name:name.value,radius:radius.valueAsNumber,center:place.center})) {
+      if (!recent.saveZone({id:place.id,name:name.value,radius:radius.valueAsNumber,center:place.center,recorded:place.recorded})) {
         status.textContent='This place could not be saved.';return;
       }
       listNotice='Place saved.';cancel();draw();root.scrollTop=0;
@@ -263,6 +325,9 @@ export function createSavedPlaces(root, recent, getRoads) {
     form.append(element('h2',place.id?'Edit saved place':'Add saved place'),labelled('Place name',name),nameError,
       source,labelled('Find a street',search),choices,map,info,mapTools,labelled('Radius (m)',radius),radiusError,
       presets,warning,footer,status);
+    if (place.recorded) footer.before(element('p',place.recorded.endpoint==='origin' ?
+      'Saving links this start and compatible nearby recorded starts to this place.' :
+      'Saving links this ending area and compatible nearby recorded endings to this place.','place-preview-caption'));
     if (place.id) {
       const remove=action('Delete saved place',()=>{
         if(!window.confirm('Delete this saved place and remove its links from past drives? Saved journeys and travel times remain. You can choose another starting place for an affected journey.')) return;
@@ -276,8 +341,16 @@ export function createSavedPlaces(root, recent, getRoads) {
   }
   function draw() {
     root.replaceChildren();
-    if (place && recent.settings().origins) drawForm();
+    if (place) drawForm();
     else drawList();
   }
-  return {draw,cancel,eraseTransient};
+  function openRecorded(drive,endpoint) {
+    const settings=recent.settings();
+    const center=drive[endpoint];
+    const linked=settings.zones.find(zone=>zone.id===drive[endpoint==='origin'?'zoneId':'destinationZoneId']);
+    if (linked) begin(linked);
+    else if (center) begin(settings.zones.find(zone=>zone.id===originZone(settings.zones,center)),
+      {id:drive.id,endpoint,center});
+  }
+  return {draw,cancel,eraseTransient,openRecorded};
 }

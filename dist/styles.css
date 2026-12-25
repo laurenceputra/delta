@@ -406,8 +406,10 @@ body:has(.drive-panel:not([hidden])) .exits-card .section-heading h2{line-height
 @media(max-width:440px){
   :root[data-dashboard-view="pace"] .erp-strip{padding:3px 6px}
   :root[data-dashboard-view="pace"] #erpDetail{line-height:1.16;font-size:1rem}
+  :root[data-dashboard-view="pace"] .erp-strip.is-projected #erpDetail{line-height:1.05}
 }
 @media(max-width:360px) and (orientation:portrait){
+  #erpMetrics{text-wrap:balance}
   :root[data-dashboard-view="pace"] .erp-strip.is-projected #erpMetrics{font-size:1.125rem}
   :root[data-dashboard-view="pace"] .erp-strip.is-projected #erpDetail{font-size:.875rem}
 }
@@ -816,13 +818,10 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 .journey-summary-card[data-upcoming]{border-inline-start:4px solid #698d50;padding-inline-start:11px}
 .journey-upcoming,.journey-section-heading{margin:0;color:var(--destination-ink);font-weight:650}
 .journey-section-heading{font-size:1rem}
-.journey-when,.journey-destination,.journey-metrics small{line-height:1.35}
+.journey-when,.journey-destination{line-height:1.35}
 .journey-when{font-weight:650}
 .journey-destination{padding-block:3px}
 .journey-summary-card .journey-plan-action,.journey-profile-lead .journey-plan-action{justify-self:start}
-.journey-summary-card > .journey-title-row{
-  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;
-}
 .journey-detail-link{
   display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;min-width:0;min-height:44px;
   padding:2px 0;border:0;text-align:start;color:inherit;background:none;font:inherit;cursor:pointer;overflow-wrap:anywhere;
@@ -831,7 +830,6 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 .journey-chevron{font-size:1.5rem;line-height:1;flex:none}
 :is(.journey-price,.journey-now-price){font-size:1.15rem;max-width:9rem;text-align:end}
 :is(.journey-price,.journey-now-price)[data-known]{white-space:nowrap}
-.journey-summary-card .journey-metrics{display:grid;gap:5px;min-width:0}
 .journey-plan-action{background:#416c37;color:#fff;border-color:#416c37}
 .journey-summary-card .journey-plan-action{min-width:86px;margin-top:1px}
 .journey-profile-lead,.journey-profile-settings,.journey-overflow{padding:12px;border-radius:12px;background:var(--lookup-card);margin:10px 0}
@@ -871,7 +869,6 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 .planner-answer{display:grid;gap:5px;padding:12px;border-radius:12px;color:var(--destination-ink);background:var(--lookup-card)}
 .planner-answer h3,.planner-answer p{margin:0}
 .planner-answer > strong{font-size:1.7rem;line-height:1.05}
-.planner-answer .journey-plan-action{justify-self:start}
 .planner-table-scroll{min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
 .planner-table{width:100%;border-collapse:collapse;text-align:left;font-size:.85rem}
 .planner-table caption{text-align:left;font-weight:700;font-size:1rem;margin:6px 0}
@@ -915,9 +912,6 @@ body:has(.info-drawer:not([hidden])) .destination[aria-current="page"]{backgroun
 .gps-recovery h2,.gps-recovery p{margin:4px 0 8px}
 .gps-recovery summary{min-height:44px;cursor:pointer}
 #safetyTitle:focus{outline:none}
-.safety-motion{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;margin:0 0 10px}
-.safety-motion small{display:block;font-size:.8rem}
-.safety-motion input{width:22px;height:22px;accent-color:#709c55}
 .drive-panel:has(> .gps-recovery:not([hidden])) > :not(.gps-recovery){display:none}
 
 .session-action{min-width:68px;min-height:44px;border:1px solid var(--destination-rule);border-radius:8px;
@@ -1089,12 +1083,18 @@ body:has(.parked-end:not([hidden])) #driveView{overflow-y:auto}
 .journey-now{display:grid;gap:5px;min-width:0;padding-block:7px;border-block:1px solid var(--destination-rule)}
 .journey-now > .journey-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .journey-now small{line-height:1.35}
-.journey-summary-card:has(.journey-now) > .journey-plan-action{background:transparent;color:inherit;border-color:var(--destination-rule)}
 .planner-scenarios{display:flex;flex-wrap:wrap;gap:6px;margin-block:8px}
 .planner-scenarios [aria-pressed="true"]{text-decoration:underline;text-underline-offset:.2em}
 .planner-projected-crossings{list-style:none;display:grid;gap:0;margin:0;padding:0}
 .planner-projected-crossings li{display:grid;gap:3px;padding:8px 0;border-bottom:1px solid var(--destination-rule)}
-.planner-later{display:grid;gap:4px;padding:8px 0}
-.planner-later p{margin:0;font-weight:650}
-.planner-later .lookup-action{justify-self:start}
-.journey-saved-price > .journey-price{font-size:inherit;text-align:start}
+.planner-decisions{display:grid;gap:6px;margin-block:8px}
+.planner-decision{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;margin:0;padding:8px 10px}
+.planner-decision > span{display:grid;gap:2px}
+.planner-decision-price{text-align:right}
+.planner-decision[aria-pressed="true"]{background:var(--destination-active);border-color:var(--destination-ink)}
+.planner-decision[aria-pressed="true"] .planner-decision-time strong{text-decoration:underline;text-underline-offset:.2em}
+.journey-departure-learning,.journey-saved-schedule{display:grid;gap:4px}
+.journey-saved-schedule .journey-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.journey-saved-schedule .journey-price{font-size:1rem;text-align:right}
+.journey-saved-schedule .lookup-action{margin:0;background:transparent;color:inherit;border-color:var(--destination-rule)}
+.journey-departure-learning .lookup-action{justify-self:start}

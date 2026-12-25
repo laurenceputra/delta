@@ -81,14 +81,16 @@ async function samples(page, count, acceleration = { x: 0, y: 0, z: 0 }, interva
   }
 }
 
-test('Smooth Driving defaults on, uses parked permission and works without recording', { timeout: 45000 }, async () => {
+test('Smooth Driving opts in from Settings and works without recording', { timeout: 45000 }, async () => {
   const { http, url } = await preview();
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
     const page = await motionPage(browser, url);
     const toggle = page.locator('#motionBorderToggle');
     const border = page.locator('#motionBorder');
-    assert.equal(await toggle.isChecked(), true);
+    assert.equal(await toggle.isChecked(), false);
+    assert.equal(await page.evaluate(() => window.motionPermissionInGesture), undefined);
+    await toggle.check();
     assert.equal(await page.evaluate(() => window.motionPermissionInGesture), true);
     await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()+500)));
     await samples(page, 23, undefined, 150);
@@ -140,7 +142,8 @@ test('Smooth Driving defaults on, uses parked permission and works without recor
     assert.equal(await border.isVisible(), true);
     await page.close();
     const denied = await motionPage(browser, url, 'denied');
-    assert.match(await denied.locator('#motionStatus').textContent(), /permission was not granted/i);
+    await denied.locator('#motionBorderToggle').check();
+    await denied.waitForFunction(() => /permission was not granted/i.test(document.querySelector('#motionStatus').textContent));
     assert.equal(await denied.locator('#motionBorder').isVisible(), false);
     assert.equal(await denied.locator('#motionEnableButton').isVisible(), true);
     await denied.close();

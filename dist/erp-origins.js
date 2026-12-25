@@ -27,8 +27,16 @@ export function originZone(zones, origin, selected) {
   return zone && (!selected || zone.id===selected) && separation(zone,origin) + origin.accuracy + zone.accuracy <= zone.radius ? zone.id : null;
 }
 
+function withinApproximateSpan(a,b,meters) {
+  return !!(a && b && separation(a,b) + a.accuracy + b.accuracy <= meters);
+}
+
 export function sameApproximateOrigin(a,b) {
-  return !!(a && b && separation(a,b) + a.accuracy + b.accuracy <= 250);
+  return withinApproximateSpan(a,b,1000);
+}
+
+export function sameNearbyPoint(a,b) {
+  return withinApproximateSpan(a,b,250);
 }
 
 export function savedPlaceOverlaps(zones, center, radius, id) {
@@ -40,7 +48,7 @@ export function departurePlaces(drives) {
   const groups=[];
   for (const drive of drives) {
     if (drive.excluded || drive.zoneId || drive.departureSource!=='observed' || !drive.origin) continue;
-    const matches=groups.filter(group=>group.samples.every(origin=>sameApproximateOrigin(origin,drive.origin)));
+    const matches=groups.filter(group=>group.samples.every(origin=>sameNearbyPoint(origin,drive.origin)));
     if (!matches.length) groups.push({id:drive.id,at:drive.startedAt,samples:[drive.origin]});
     if (matches.length===1) {
       matches[0].samples.push(drive.origin);

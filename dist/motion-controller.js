@@ -23,7 +23,7 @@ export class SmoothDrivingController {
     this.onMotion=this.onMotion.bind(this);this.onVisibility=this.onVisibility.bind(this);
   }
   init() {
-    try{this.ui.motionBorderToggle.checked=localStorage.getItem('delta-motion-border')!=='off';}catch{}
+    try{this.ui.motionBorderToggle.checked=localStorage.getItem('delta-motion-border')==='on';}catch{}
     this.ui.motionEnableButton.addEventListener('click',()=>{this.preparePermission();void this.enable();});
     this.ui.motionCalibrateButton.addEventListener('click',()=>this.recalibrate());
     this.ui.motionBorderToggle.addEventListener('change',()=>{

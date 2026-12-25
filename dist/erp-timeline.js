@@ -10,7 +10,8 @@ export function observedDriveTimeline(drive, catalog, snapshot) {
   const endedAt=Number.isFinite(drive.endedAt) && drive.endedAt>=last ? drive.endedAt : null;
   const arrival=Number.isFinite(drive.arrivalAt) && drive.arrivalAt>=last && endedAt!=null &&
     drive.arrivalAt<=endedAt && drive.endReason!=='gps-gap' ? drive.arrivalAt : null;
-  const endpointAt=arrival ?? (drive.endReason==='gps-gap'?endedAt:null);
+  const lastFix=Number.isFinite(drive.lastFixAt) && drive.lastFixAt>=last && drive.lastFixAt<=endedAt ? drive.lastFixAt : null;
+  const endpointAt=arrival ?? (drive.endReason==='gps-gap'?endedAt:lastFix);
   const endpointSource=arrival!=null?'observed-stop':endpointAt!=null?'last-gps-fix':null;
   const crossings=drive.events.map((event,index)=>{
     const gantry=byId.get(event.id);

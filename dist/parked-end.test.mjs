@@ -104,10 +104,10 @@ test('arrival is the first reliable sample of the final sustained local stop',()
   assert.equal(state.boundary('manual',32_000).arrivalAt,null);
   const gap=state.boundary('gps-gap',31_000);
   assert.equal(gap.arrivalAt,undefined);
-  assert.equal(gap.point.at,31_000);
+  assert.equal(gap.point,undefined);
 });
 
-test('arrival works without location consent and gap endpoints are local only',()=>{
+test('arrival works without location consent and gaps retain only the last fix time',()=>{
   const state=new ArrivalEvidence();
   state.observe({...fix(1000),recordable:false},true);
   state.observe({...fix(4000),recordable:true},true);
@@ -115,8 +115,8 @@ test('arrival works without location consent and gap endpoints are local only',(
   assert.equal(state.boundary('manual',8000).arrivalAt,1000);
   assert.equal(state.boundary('manual',8000).point,null,'enabling later must not save the pre-consent stop fix');
   state.eraseLocations();
-  assert.equal(state.boundary('gps-gap',7000).point,null);
+  assert.equal(state.boundary('gps-gap',7000).point,undefined);
   state.observe({...fix(9000),recordable:true},false);
-  assert.equal(state.boundary('gps-gap',9000).point,null);
+  assert.equal(state.boundary('gps-gap',9000).point,undefined);
   assert.equal(state.boundary('manual',10_000).arrivalAt,null);
 });

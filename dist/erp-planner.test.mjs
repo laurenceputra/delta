@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { leaveNowSelection, planErp, plannerOrigins, validScenarioOffset } from './erp-planner.js';
+import { departureOptions, leaveNowSelection, planErp, plannerOrigins, validScenarioOffset } from './erp-planner.js';
 import { sgtTime } from './erp-journeys.js';
 import { ERP_SNAPSHOT as snapshot } from './erp-snapshot.js';
 
@@ -73,11 +73,13 @@ test('first-crossing plans use the shared observed gantry independently of missi
 test('approximate starting areas use historical trips for the selected vehicle',()=>{
   const generic={...journey,originZone:'',alternatives:[]};
   const motorcycles=drives.map(item=>({...item,vehicle:'motorcycle',zoneId:null,
-    origin:{latitude:1.3,longitude:103.8,accuracy:15}}));
+    origin:{latitude:1.3+(Number(item.id.at(-1))-1)*.004,longitude:103.8,accuracy:15}}));
   const [area]=plannerOrigins(generic,[generic],motorcycles,'motorcycle');
   assert.equal(area.drives.length,3);
   assert.equal(request({journey:generic,journeys:[generic],drives:motorcycles,
     origin:area.id,vehicle:'motorcycle'})[0].count,3);
+  const chained=motorcycles.map((drive,index)=>index===2?{...drive,origin:{...drive.origin,latitude:1.309}}:drive);
+  assert.equal(plannerOrigins(generic,[generic],chained,'motorcycle').length,0);
 });
 
 test('historic subsecond rate boundaries round up and manual-only plans retain nearby options',()=>{
@@ -137,6 +139,12 @@ test('destination duration requires three completed compatible ends and ignores 
   assert.equal(request({drives:[...full,expired]})[0].destinationTiming.count,3);
   assert.equal(request({drives:[full[0],full[1],{...full[2],destinationZoneId:'other'}]})[0].destinationTiming,null);
   assert.equal(request({drives:[full[0],full[1],{...full[2],arrivalAt:undefined}]})[0].destinationTiming,null);
+  const point={latitude:1.3,longitude:103.8,accuracy:15};
+  const approximate=full.map(drive=>({...drive,destinationZoneId:null,destination:point}));
+  assert.equal(request({drives:approximate})[0].destinationTiming.count,3);
+  approximate[2].destination={...point,latitude:1.304};
+  assert.equal(request({drives:approximate})[0].destinationTiming,null,
+    'distinct destinations stay separate even inside one automatic starting area');
 });
 
 test('each verified option reprices weighted vectors and savings are bounded by the paired reductions',()=>{
@@ -176,6 +184,9 @@ test('leave now can infer a unique named start and only predicts a strong route 
   const generic={...journey,originZone:'',alternatives:journey.alternatives.map(route=>({...route,originZone:''}))};
   const select=(history,place='')=>leaveNowSelection({journey:generic,journeys:[generic],drives:history,
     vehicle:'car',place,zones:[{id:'home'},{id:'office'}],now:at('17:51'),retentionDays:30});
+  assert.equal(select(drives.slice(0,1)).progress,1);
+  assert.equal(select([...drives.slice(0,2),drives[0],{...other[0],excluded:true}]).progress,2);
+  assert.equal(select(drives).progress,3);
   assert.equal(select(drives).origin,'home');
   assert.equal(select(drives).routeId,'cte:primary');
   assert.equal(select([...drives,...other]).routeId,null);
@@ -195,4 +206,16 @@ test('unknown tariffs keep per-gantry timing, while broad timing suppresses reco
   assert.equal(broad.baseline.scope,'broad');
   assert.equal(broad.baseline.confidence,'low');
   assert.equal(broad.firstCheaper,null);
+});
+
+test('decision options keep earliest and largest, deduplicate and respect evidence gates',()=>{
+  const [observed]=request();
+  const options=departureOptions(observed,true);
+  assert.equal(options[0].key,'earliest');
+  assert.equal(options[0].time,observed.firstCheaper.time);
+  assert.equal(options.at(-1).time,observed.largestSaving.time);
+  assert.equal(departureOptions({...observed,largestSaving:observed.firstCheaper},true).length,1);
+  assert.deepEqual(departureOptions({...observed,firstCheaper:null,largestSaving:null},true),[]);
+  const [manual]=request({journey:{...journey,timingSource:'manual'},drives:[]});
+  assert.ok(departureOptions(manual,false).length);
 });

@@ -124,7 +124,8 @@ test('live timing uses the selected retention without changing the GPS-only fall
 test('a recorded departure anchors a long conditional forecast through a GPS pause',()=>{
   const origin={latitude:1.3,longitude:103.8,accuracy:10};
   const starting={...active,entryAt:null,zoneId:null,origin,routeEvidence:{checkpoints:[]}};
-  const learned=drives.map((drive,index)=>({...drive,zoneId:null,origin,
+  const learned=drives.map((drive,index)=>({...drive,zoneId:null,
+    origin:{...origin,latitude:origin.latitude+index*.004},
     events:[{...drive.events[0],time:drive.startedAt+(2100+index*30)*1000}]}));
   const request={preEntry:true,quote:null,journeys:[{...primary,originZone:''}],evidence:{active:starting,drives:learned}};
   const early=run(request);
@@ -135,6 +136,9 @@ test('a recorded departure anchors a long conditional forecast through a GPS pau
   assert.equal(run({...request,evidence:{...request.evidence,active:{...starting,startedAt:null}}}),null);
   assert.equal(run({...request,evidence:{...request.evidence,drives:[...learned.slice(0,2),
     {...learned[2],origin:{...origin,latitude:1.35}}]}}),null);
+  assert.equal(run({...request,evidence:{active:{...starting,origin:{...origin,latitude:1.304}},
+    drives:[...learned.slice(0,2),{...learned[2],origin:{...origin,latitude:1.309}}]}}),null,
+  'points individually close to the live start cannot bridge a larger historical area');
 });
 
 test('multiple approaches may agree on a next gantry, with divergence resolved by a real entry',()=>{

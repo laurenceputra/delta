@@ -81,9 +81,9 @@
 <select id="erpRetention"><option value="30">30 days</option><option value="90">90 days</option></select>
 <p>Crossings and recorded starting and ending areas expire after this period. Saved places and journeys stay until you remove them. Everything stays on this device.</p>
 <label class="settings-toggle"><span>Store approximate starting locations</span><input id="erpOriginsEnabled" type="checkbox" aria-describedby="erpOriginsHelp"></label>
-<p id="erpOriginsHelp">Turn off to pause collection for future starts. Saved places and past starting areas remain available.</p>
+<p id="erpOriginsHelp">Pause future collection at any time. Recorded areas remain available until erased or expired.</p>
 <label class="settings-toggle"><span>Store approximate ending locations</span><input id="erpDestinationsEnabled" type="checkbox" aria-describedby="erpDestinationsHelp"></label>
-<p id="erpDestinationsHelp">Keep an approximate ending area with recent ERP drives on this device. Turning this off erases stored ending locations.</p>
+<p id="erpDestinationsHelp">Pause future collection at any time. Recorded areas remain available until erased or expired.</p>
 <div class="settings-actions">
   <button id="manageSavedPlaces" class="secondary-button" type="button">Manage saved places</button>
   <button id="manageErpJourneys" class="secondary-button" type="button">Manage saved journeys</button>
@@ -101,7 +101,7 @@
 <p>After a drive, Delta checks for 15 minutes of stationary GPS away from expressways and ramps.</p>
 <details><summary>How to read Pace</summary><p>Negative seconds are ahead of the mapped reference. Positive seconds are behind. Exit projections estimate that difference at your current speed. Pace and exit projections turn amber when ahead. Amber or red speed warnings also color those readings. Follow the posted limit regardless of Pace.</p></details>
 <div class="settings-actions"><button id="wakeButton" class="wake-button" type="button" aria-label="Keep screen awake" aria-pressed="false">Screen awake: off</button><button id="liveButton" class="secondary-button small" type="button">Start live drive</button><button id="demoButton" class="secondary-button small" type="button">Explore demo</button></div><div id="demoSettings" hidden><h3>Demo route</h3><div class="control-row"><label>Expressway<select id="demoRoad"></select></label><label>Direction<select id="demoDirection"></select></label><label class="slider-label">Speed <output id="demoSpeedOutput">80 km/h</output><input id="demoSpeed" type="range" min="0" max="120" step="1" value="80"></label></div><button id="demoPlayButton" class="secondary-button small" type="button">Pause demo</button></div><p>Set up while parked. Follow posted limits and road conditions.</p>
-<section class="smooth-driving-section" aria-labelledby="smoothDrivingTitle"><h3 id="smoothDrivingTitle">Smooth Driving</h3><label class="motion-border-control"><input id="motionBorderToggle" type="checkbox" checked><span>Show Smooth Driving border</span></label><p>Estimates how close water in a nearly full cup would get to spilling. The border reflects motion independently of the speed warning. Yellow means visible tilt, amber means near the rim, and red means estimated spill risk. Keep the phone mounted and set up while parked.</p><div class="smooth-driving-actions"><button id="motionEnableButton" class="secondary-button small" type="button" hidden>Retry motion access while parked</button><button id="motionCalibrateButton" class="secondary-button small" type="button" hidden>Restart setup while parked</button></div><p id="motionStatus" role="status">Ready for the next live drive.</p><p id="motionSummary"></p></section></div></details>
+<section class="smooth-driving-section" aria-labelledby="smoothDrivingTitle"><h3 id="smoothDrivingTitle">Smooth Driving</h3><label class="motion-border-control"><input id="motionBorderToggle" type="checkbox"><span>Enable Smooth Driving motion feedback</span></label><p>Estimates how close water in a nearly full cup would get to spilling. The border reflects motion independently of the speed warning. Yellow means visible tilt, amber means near the rim, and red means estimated spill risk. Keep the phone mounted and set up while parked.</p><div class="smooth-driving-actions"><button id="motionEnableButton" class="secondary-button small" type="button" hidden>Retry motion access while parked</button><button id="motionCalibrateButton" class="secondary-button small" type="button" hidden>Restart setup while parked</button></div><p id="motionStatus" role="status">Ready for the next live drive.</p><p id="motionSummary"></p></section></div></details>
 <details id="diagnosticsSettings" class="settings-section settings-group"><summary>Diagnostics</summary><div class="settings-group-content">
 <h3>Tracking details</h3><p id="trackingDiagnostics">Waiting for a reliable road match.</p>
 <div id="completedSummary" class="completed-summary" hidden><h3>Earlier expressway journey</h3><p id="completedSummaryText"></p></div>
@@ -116,7 +116,7 @@
     <button id="endDriveButton" class="secondary-button" type="button">I’m parked — end drive</button>
   </dialog>
   <nav class="destination-bar" aria-label="Main navigation">
-    <button type="button" id="driveDestination" class="destination" aria-controls="driveView" aria-current="page"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m8 3-5 18M16 3l5 18M12 3v3m0 4v3m0 4v4"/></svg><span>Drive</span></button>
+    <button type="button" id="driveDestination" class="destination" aria-controls="driveView" aria-current="page"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m8 3-5 18M16 3l5 18M12 3v3m0 4v3m0 4v4"/></svg><span>Start live drive</span></button>
     <button type="button" id="erpDestination" class="destination" aria-controls="erpLookup"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8m-8 4h6"/></svg><span>ERP</span></button>
     <button id="settingsButton" class="destination" type="button" aria-label="Settings and information" aria-expanded="false" aria-controls="infoDrawer"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 2.8h3.4l.5 2.3a7.3 7.3 0 0 1 1.5.9l2.2-.8 1.7 2.9-1.7 1.6a7.4 7.4 0 0 1 0 1.8l1.7 1.6-1.7 2.9-2.2-.8a7.3 7.3 0 0 1-1.5.9l-.5 2.3h-3.4l-.5-2.3a7.3 7.3 0 0 1-1.5-.9l-2.2.8-1.7-2.9 1.7-1.6a7.4 7.4 0 0 1 0-1.8L4.4 8.1l1.7-2.9 2.2.8a7.3 7.3 0 0 1 1.5-.9l.5-2.3Z" transform="translate(0 1.5)"/><circle cx="12" cy="12" r="2.8"/></svg><span>Settings</span></button>
   </nav>
@@ -130,8 +130,6 @@
         <div><dt>On-device history</dt><dd>ERP crossings are kept locally for 30 days by default.</dd></div>
 
       </dl>
-      <label class="safety-motion"><span><strong>Smooth Driving</strong><small>Optional motion feedback</small></span>
-        <input id="gateMotionToggle" type="checkbox"></label>
       <div class="safety-actions">
         <button id="parkedButton" class="primary-button" type="button">Start live drive</button>
         <button id="parkedDemoButton" class="secondary-button" type="button">Try demo</button>
