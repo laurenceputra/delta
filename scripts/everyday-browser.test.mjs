@@ -881,7 +881,8 @@ test('ERP preserves edits and the Drive watch across moving, weak and denied GPS
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
     const page = await browser.newPage({ viewport:{width:390,height:844},serviceWorkers:'block' });
-    await page.clock.install();
+    const at=Date.parse('2026-12-21T17:36:00+08:00');
+    await page.clock.install({time:at-60_000});
     await page.addInitScript(() => {
       window.watchCount=0;
       window.clearCount=0;
@@ -892,6 +893,7 @@ test('ERP preserves edits and the Drive watch across moving, weak and denied GPS
     await page.waitForFunction(() => document.getElementById('signalText').textContent.includes('Ready'));
     await page.locator('#parkedButton').click();
     await page.waitForFunction(() => window.geoOk);
+    await page.clock.pauseAt(at);
     await page.locator('#paceViewButton').click();
     await page.evaluate(async () => {
       const { sampleAt } = await import('./engine.js');
