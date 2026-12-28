@@ -1,6 +1,6 @@
 # Delta SG
 
-Delta SG 2.0 is a foreground driving companion for Singapore. Everyday shows GPS speed, mapped limits and upcoming expressway exits. Pace adds expressway reference timing. Browse ERP to check reviewed tariffs, save journeys and compare departure times. The app needs no paid map APIs or navigation destination.
+Delta SG 2.0.1 is a foreground driving companion for Singapore. Everyday shows GPS speed, mapped limits and upcoming expressway exits. Pace adds expressway reference timing. Browse ERP to check reviewed tariffs, save journeys and compare departure times. The app needs no paid map APIs or navigation destination.
 
 ## Run
 
@@ -26,7 +26,7 @@ See the [dashboard UX standard](docs/dashboard-ux.md) for layout, display states
 - Identify mapped public motor roads and ramps using a spatial index, heading and recent fixes. Display GPS speed everywhere; change the visible road after two seconds of reliable evidence while independently retaining timing for recovery.
 - From the parked welcome, choose **Start live drive**, **Try demo**, or **Browse ERP**. Of these options, only **Start live drive** requests device sensors. Use **Session** from Drive, Journeys or History to resume or end the drive while parked. If location access is denied, Drive offers permission help and a parked retry.
 - **End drive when parked** is on by default in **Settings → Drive & demo**. After driving, 15 minutes of reliable stationary GPS off the expressway and ramps brings up a one-minute warning in the active view. Choose **Keep driving** or **End now**. After 30 minutes without a reliable foreground fix, Delta closes the previous recorded portion and resets the dashboard when you return. The live location watch can continue, and any open ERP draft is kept.
-- Switch **Everyday**, **Pace** or **Auto** on Drive without restarting the tracker. Auto uses Pace on confirmed expressways and Everyday on local roads. The device saves the view preference. Fresh installs default to Everyday; identifiable existing installs retain Pace. Both views show critical GPS and overspeed signals; timing and exit projections are shown only in Pace. Upcoming exits require confirmed expressway tracking.
+- **Auto** is the default when no view has been saved. It keeps speed, the mapped limit, GPS status and warnings in place while adding Pace alongside an active expressway session. Useful ERP forecasts and mapped exits appear below. Switch to **Everyday** or **Pace** on Drive without restarting the tracker. Delta preserves your saved view and the independent ERP and exits preferences.
 - Light, Dark and System themes follow a saved device preference. The separately labelled Screen awake control manages wake lock.
 - Follow the current mainline, show up to three mapped exits ahead, update as exits pass.
 - Compare actual elapsed time with reference travel time over matched distance. Negative delta means ahead/faster; positive means behind/slower. A positive delta is not permission to exceed the posted speed limit.

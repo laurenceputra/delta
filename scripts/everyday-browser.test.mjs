@@ -59,7 +59,7 @@ async function snapshot(page) {
   });
 }
 
-test('Everyday defaults for a new driver; Pace selection persists without resetting live timing', { timeout: 90000 }, async () => {
+test('Auto defaults for a new driver; manual choices persist without resetting live timing', { timeout: 90000 }, async () => {
   const { http, url } = await preview();
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
@@ -75,8 +75,10 @@ test('Everyday defaults for a new driver; Pace selection persists without resett
       await page.clock.install();
       await page.goto(url);
       await page.waitForFunction(() => document.querySelector('#signalText')?.textContent.includes('Ready'));
-      assert.equal(await page.locator('#everydayViewButton').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('#autoViewButton').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.evaluate(()=>localStorage.getItem('delta-dashboard-view')),'auto');
       await page.locator('#parkedButton').click();
+      await page.locator('#everydayViewButton').click();
       await page.waitForFunction(() => window.geoOk);
       await page.evaluate(async () => {
         const { sampleAt } = await import('./engine.js');
@@ -124,7 +126,8 @@ test('Everyday defaults for a new driver; Pace selection persists without resett
       if (process.env.DELTA_LAYOUT_SCREENSHOTS)
         await page.screenshot({ path: `/tmp/delta-pace-${width}x${height}.png` });
       await page.locator('#autoViewButton').click();
-      assert.equal((await snapshot(page)).view,'pace');
+      assert.equal((await snapshot(page)).view,'auto');
+      assert.equal((await snapshot(page)).deltaVisible,true);
       assert.equal(await page.evaluate(()=>localStorage.getItem('delta-dashboard-view')),'auto');
       await page.locator('#paceViewButton').click();
       if (width < 500) {
@@ -194,19 +197,182 @@ test('Everyday defaults for a new driver; Pace selection persists without resett
         'Pace preference survives reload');
       await context.close();
     }
-    for (const [savedView, expected] of [[null, 'pace'], ['everyday', 'everyday']]) {
-      const context = await browser.newContext({ serviceWorkers: 'block' });
-      await context.addInitScript(view => {
-        localStorage.setItem('delta-theme', 'dark');
-        if (view) localStorage.setItem('delta-dashboard-view', view);
-      }, savedView);
-      const page = await context.newPage();
+  } finally { await browser.close(); await new Promise(resolve => http.close(resolve)); }
+});
+
+test('Auto persists and legacy or explicit choices take precedence over ancillary storage', {timeout:90000}, async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    for (const [savedView, legacy, expected] of [[null,null,'auto'],['everyday','pace','everyday'],[null,'pace','pace'],['unknown',null,'auto']]) {
+      const context=await browser.newContext({serviceWorkers:'block'});
+      await context.addInitScript(({savedView,legacy})=>{
+        localStorage.setItem('delta-theme','dark');
+        if (savedView) localStorage.setItem('delta-dashboard-view',savedView);
+        if (legacy) localStorage.setItem('delta-view',legacy);
+        if (window.caches) window.caches.keys=async()=>['delta-sg-old-cache'];
+      },{savedView,legacy});
+      const page=await context.newPage();
       await page.goto(url);
-      assert.equal(await page.locator(`#${expected}ViewButton`).getAttribute('aria-pressed'), 'true',
-        savedView ? 'explicit Everyday wins over legacy marker' : 'legacy user starts in Pace');
+      assert.equal(await page.locator(`#${expected}ViewButton`).getAttribute('aria-pressed'),'true');
+      assert.equal(await page.evaluate(()=>localStorage.getItem('delta-dashboard-view')),expected);
+      if (!savedView && !legacy && expected==='auto') {
+        await page.reload();
+        assert.equal(await page.locator('#autoViewButton').getAttribute('aria-pressed'),'true');
+      }
       await context.close();
     }
-  } finally { await browser.close(); await new Promise(resolve => http.close(resolve)); }
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+async function autoPrimaryGeometry(page) {
+  return page.evaluate(()=>Object.fromEntries(['signalText','speedValue','limitValue','speedWarning','instrumentGrid'].map(id=>{
+    const rect=document.getElementById(id).getBoundingClientRect();
+    return [id,[rect.left,rect.top]];
+  })));
+}
+
+test('Auto holds the primary instruments through joining, GPS pause, recovery and local departure', {timeout:90000}, async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    for (const [width,height] of [[320,568],[412,915],[568,320]]) {
+      const page=await browser.newPage({viewport:{width,height},serviceWorkers:'block',colorScheme:'light'});
+      const at=Date.parse('2026-12-21T17:36:00+08:00');
+      await page.clock.install({time:at-60_000});
+      await page.addInitScript(()=>{
+        navigator.geolocation.watchPosition=(ok,error)=>{window.geoOk=ok;window.geoError=error;return 1;};
+        navigator.geolocation.clearWatch=()=>{};
+      });
+      await page.goto(url);
+      await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+      await page.locator('#parkedButton').click();
+      await page.waitForFunction(()=>window.geoOk);
+      await page.clock.pauseAt(at);
+      await page.evaluate(async()=>{
+        const {sampleAt,roadLengthM}=await import('./engine.js');
+        const [main,local]=await Promise.all(['roads.json','local-roads.json'].map(file=>fetch('./data/'+file).then(response=>response.json())));
+        const roads=new Map(main.roads.concat(local.roads).map(road=>[road.id,road]));
+        window.autoFix=(id,metres,accuracy=5,speed=15)=>{
+          const road=roads.get('osm-way-'+id);
+          const sample=sampleAt(road,Math.min(metres,roadLengthM(road)-1));
+          window.geoOk({coords:{...sample,accuracy,speed},timestamp:Date.now()});
+        };
+      });
+      const fix=async(id,metres,interval=1000,accuracy=5,speed=15)=>{
+        await page.clock.runFor(interval);
+        await page.evaluate(args=>window.autoFix(...args),[id,metres,accuracy,speed]);
+      };
+      const panels=async()=>Promise.all(['deltaCard','exitsCard','erpStrip'].map(id=>page.locator('#'+id).isVisible()));
+      assert.deepEqual(await panels(),[false,false,false]);
+      await fix('996698202',60,1000,5,10);
+      await fix('996698202',70,1000,5,10);
+      assert.deepEqual(await panels(),[false,false,false]);
+      const primary=await autoPrimaryGeometry(page);
+      assert.ok(await page.locator('.destination-bar').evaluate(node=>node.getBoundingClientRect().bottom<=innerHeight));
+      if (width===412 && process.env.DELTA_AUTO_REFERENCE_DIR)
+        await page.screenshot({path:join(process.env.DELTA_AUTO_REFERENCE_DIR,'auto-local.png')});
+      for (const id of ['22674815','480919517','480919516','121882988']) await fix(id,20,2000);
+      await fix('121882988',80,2000);
+      assert.equal(await page.locator('#deltaCard').isVisible(),false);
+      assert.equal(await page.locator('#exitsCard').isVisible(),false);
+      assert.deepEqual(await autoPrimaryGeometry(page),primary);
+      await fix('174552486',4,2000);
+      await fix('121882983',30,1300);
+      await fix('121882983',49,1000);
+      assert.equal(await page.locator('#deltaCard').isVisible(),true);
+      assert.equal(await page.locator('#exitsCard').isVisible(),false,'first low-confidence tunnel has no prior exit evidence');
+      await page.clock.fastForward(76_000);
+      for (const along of [22,42,62,82,102]) await fix('16894445',along,1200);
+      assert.deepEqual(await panels(),[true,true,true]);
+      assert.deepEqual(await autoPrimaryGeometry(page),primary);
+      assert.equal(await page.locator('#exitsTitle').textContent(),'Next exits');
+      assert.ok(await page.locator('#exitList li:not(.empty-exits)').count()>0);
+      const heading=await page.locator('#exitsCard .section-heading').evaluate(node=>{
+        const rect=element=>element.getBoundingClientRect();
+        const [distance,delta]=node.querySelectorAll('.pace-exit-columns > span');
+        const row=node.parentElement.querySelector('.exit-list li');
+        return {height:rect(node).height,clip:getComputedStyle(node).clipPath,
+          gap:rect(row).top-rect(node).bottom,
+          distanceOffset:rect(distance).right-rect(row.querySelector('.exit-distance')).right,
+          deltaOffset:rect(delta).right-rect(row.querySelector('.exit-delta')).right};
+      });
+      assert.ok(heading.height>=15 && heading.clip==='none' && heading.gap>=0,JSON.stringify(heading));
+      assert.ok(Math.abs(heading.distanceOffset)<=1 && Math.abs(heading.deltaOffset)<=1,JSON.stringify(heading));
+      const position=await page.evaluate(()=>{
+        const rect=id=>document.getElementById(id).getBoundingClientRect();
+        return {speedBottom:rect('instrumentGrid').bottom,erpTop:rect('erpStrip').top,
+          warningBottom:rect('speedWarning').bottom,navTop:document.querySelector('.destination-bar').getBoundingClientRect().top,
+          numeralOffset:rect('speedValue').top-rect('deltaValue').top,
+          deltaUnitInside:document.querySelector('#deltaCard .delta-unit').getBoundingClientRect().right<=rect('deltaCard').right};
+      });
+      assert.ok(position.erpTop>=position.speedBottom);
+      assert.ok(Math.abs(position.numeralOffset)<=1 && position.deltaUnitInside,JSON.stringify(position));
+      assert.ok(position.warningBottom<=position.navTop,JSON.stringify(position));
+      if (width===412 && process.env.DELTA_AUTO_REFERENCE_DIR)
+        await page.screenshot({path:join(process.env.DELTA_AUTO_REFERENCE_DIR,'auto-expressway.png')});
+      assert.ok(await page.evaluate(()=>{
+        const speed=document.getElementById('speedValue');
+        const delta=document.getElementById('deltaValue');
+        const original=[speed.textContent,delta.textContent,delta.style.getPropertyValue('--delta-scale')];
+        speed.textContent='188';
+        delta.textContent='+123.4';
+        delta.style.setProperty('--delta-scale','0.6');
+        const inside=element=>{
+          const range=document.createRange();
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect().right<=element.closest('.speed-card,.delta-card').getBoundingClientRect().right-3;
+        };
+        const drive=document.getElementById('driveView');
+        const fits=inside(speed) && inside(delta) && drive.scrollWidth<=drive.clientWidth+1 &&
+          parseFloat(getComputedStyle(document.getElementById('limitContext')).fontSize)>=10;
+        speed.textContent=original[0];
+        delta.textContent=original[1];
+        delta.style.setProperty('--delta-scale',original[2]);
+        return fits;
+      }));
+      const control=id=>page.evaluate(id=>document.getElementById(id).click(),id);
+      await control('showErpToggle');
+      assert.deepEqual(await panels(),[true,true,false]);
+      await control('showExitsToggle');
+      assert.deepEqual(await panels(),[true,false,false]);
+      await control('showErpToggle');
+      assert.deepEqual(await panels(),[true,false,true]);
+      await control('showExitsToggle');
+      assert.deepEqual(await panels(),[true,true,true]);
+      assert.deepEqual(await autoPrimaryGeometry(page),primary);
+      await page.clock.runFor(2200);
+      assert.equal(await page.locator('#deltaCard').isVisible(),true);
+      assert.equal(await page.locator('#exitsTitle').textContent(),'Last known exits');
+      assert.ok(await page.locator('#exitsTitle').evaluate(node=>node.getBoundingClientRect().height>=15 &&
+        getComputedStyle(node.closest('.section-heading')).clipPath==='none'));
+      assert.equal(await page.locator('#exitsCard .pace-exit-columns').isVisible(),false);
+      assert.equal(await page.locator('#speedStatus').innerText(),'LAST KNOWN');
+      assert.deepEqual(await autoPrimaryGeometry(page),primary);
+      await page.clock.runFor(3000);
+      assert.equal(await page.locator('#speedValue').innerText(),'—');
+      assert.equal(await page.locator('#deltaValue').innerText(),'—');
+      for (const along of [106,121,136,151,166]) await fix('16894445',along,1000);
+      assert.equal(await page.locator('#speedStatus').innerText(),'');
+      assert.equal(await page.locator('#exitsTitle').textContent(),'Next exits');
+      assert.notEqual(await page.locator('#deltaValue').innerText(),'—');
+      assert.deepEqual(await autoPrimaryGeometry(page),primary);
+      if (width===412) {
+        for (const [road,along,interval] of [['16894445',173,700],['728162810',14,1600],['728162809',21,2600],
+          ['223868457',20,3500],['482112729',20,2350],['482112729',150,8600],['482112729',282,8800],
+          ['787027966',5,2100],['787027966',24,1300]]) await fix(road,along,interval);
+        assert.equal(await page.locator('#speedStatus').textContent(),'');
+        assert.equal(await page.locator('#deltaCard').isVisible(),true);
+        assert.equal(await page.locator('#exitsTitle').textContent(),'Last known exits');
+        assert.ok((await page.locator('#exitList .exit-distance').allTextContents()).every(distance=>distance==='—'));
+        assert.equal(await page.locator('#exitsCard').getAttribute('data-auto-projections'),null);
+      }
+      for (let step=0;step<16;step++) await fix('996698202',45+step,1600,5,4);
+      assert.deepEqual(await panels(),[false,false,false]);
+      assert.deepEqual(await autoPrimaryGeometry(page),primary);
+      await page.close();
+    }
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });
 
 test('connected ECP to KPE transfer keeps numeric current-session Pace through mapped ramps', { timeout: 30000 }, async () => {
@@ -240,6 +406,7 @@ test('connected ECP to KPE transfer keeps numeric current-session Pace through m
           accuracy: 5, heading: point.heading, speed: 15 }, timestamp: Date.now() });
         return { id, road: document.querySelector('#roadRef').textContent,
           delta: document.querySelector('#deltaValue').textContent,
+          paceVisible: !document.getElementById('deltaCard').hidden,
           label: document.querySelector('#deltaLabel').textContent,
           elapsed: document.querySelector('#elapsedValue').textContent };
       };
@@ -247,15 +414,18 @@ test('connected ECP to KPE transfer keeps numeric current-session Pace through m
     const readings = [];
     for (let index = 0; index < 6; index++) {
       if (index) await page.clock.runFor(2000);
+      if (index===2) await page.locator('#autoViewButton').click();
       readings.push(await page.evaluate(index => window.transferFix(index),index));
     }
     assert.match(readings[1].delta, /^[+−-]?\d/, 'confirmed ECP has a numeric pace');
     for (const ramp of readings.slice(2, 5)) {
+      assert.equal(ramp.paceVisible,true);
       assert.match(ramp.delta, /^[+−-]?\d/, `${ramp.id} must show current Pace, not blank`);
       assert.doesNotMatch(ramp.label, /PREVIOUS|LAST KNOWN|INACTIVE/);
     }
     assert.match(readings[5].delta, /^[+−-]?\d/, 'KPE continues numeric pace');
     assert.equal(readings[5].road, 'KPE');
+    await page.locator('#paceViewButton').click();
     const layout = await snapshot(page);
     assert.equal(layout.rows, 3);
     assert.ok(layout.lastRowBottom <= 374 && layout.scrollHeight <= 391);
@@ -278,6 +448,7 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       await page.goto(url);
       await page.waitForFunction(() => document.querySelector('#signalText')?.textContent.includes('Ready'));
       await page.locator('#parkedButton').click();
+      await page.locator('#everydayViewButton').click();
       await page.waitForFunction(() => window.geoOk);
       assert.equal(await page.locator('#erpStrip').isVisible(),false,'no ERP panel at startup');
       await page.evaluate(async () => {
@@ -1391,6 +1562,7 @@ test('live CTE uses three prior route drives and carries the historical ETA thro
     await page.goto(url);
     await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
     await page.locator('#parkedButton').click();
+    await page.locator('#everydayViewButton').click();
     await page.waitForFunction(()=>window.geoOk);
     await page.clock.pauseAt(at);
     await page.evaluate(async()=>{
@@ -2533,11 +2705,17 @@ test('stationary familiar journey opens its planner before any live departure or
   const {http,url}=await preview();
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
   try {
-    const page=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    const page=await browser.newPage({viewport:process.env.DELTA_AUTO_REFERENCE_DIR?{width:412,height:915}:{width:320,height:568},serviceWorkers:'block',colorScheme:'light'});
     const at=Date.parse('2026-12-21T17:36:00+08:00');
     await startFamiliarPreview(page,url,at);
     const preview=page.locator('#familiarDrive');
     assert.match(await preview.innerText(),/Likely journey · Evening CTE/);
+    assert.ok(await preview.evaluate(panel=>panel.getBoundingClientRect().top>=
+      document.getElementById('instrumentGrid').getBoundingClientRect().bottom));
+    if (process.env.DELTA_AUTO_REFERENCE_DIR) {
+      await page.evaluate(()=>document.fonts.ready);
+      await page.screenshot({path:join(process.env.DELTA_AUTO_REFERENCE_DIR,'auto-forecast.png')});
+    }
     assert.match(await preview.innerText(),/CTE before PIE exit · Crossing in ~/);
     assert.match(await preview.innerText(),/At crossing \$1.00/);
     assert.match(await preview.innerText(),/Estimated journey ERP \$1.00/);
@@ -2557,7 +2735,7 @@ test('stationary familiar journey opens its planner before any live departure or
     await page.clock.runFor(500);
     await stationaryFix();
     assert.equal(await preview.isVisible(),false);
-    assert.match(await page.locator('#erpStrip').innerText(),/GPS paused/);
+    assert.match(await page.locator('#erpStrip').innerText(),/checking approach/);
     await page.clock.runFor(500);
     await stationaryFix();
     assert.ok(await preview.isVisible());

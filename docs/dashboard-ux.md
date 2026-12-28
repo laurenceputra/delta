@@ -1,6 +1,16 @@
 # Dashboard UX standard
 
-This standard covers Delta’s Everyday and Pace dashboards, ERP lookup and journey comparisons.
+This standard covers Delta’s Auto, Everyday and Pace dashboards, ERP lookup and journey comparisons.
+
+## Auto
+
+Auto is the default for devices without a valid view preference. A saved Auto, Everyday or Pace selection survives reloads and updates. Delta imports a recognized legacy view selection when present. Cache state, theme preferences and service worker control do not select a view.
+
+- Keep GPS status, ground speed, mapped limit and overspeed warnings in consistent positions. Keep the speed and limit legible when a reading loses GPS or reaches three digits.
+- Show Pace alongside speed after the tracker establishes a current expressway timing session. Keep its place through a GPS pause, a tunnel and a supported same-session transfer. Retain neutral last-known speed and pace for up to five seconds after the last reliable source fix, then use dashes. Clear the Pace card when the tracker confirms departure or resets the session.
+- Show an exits panel only when mapped rows are available from a confirmed relevant mainline. Keep same-approach rows during a GPS pause, low-confidence tunnel travel or a provisional check and label them **Last known exits**. Hide stale distances and unsupported projections. Confirmed departure, a different approach or an exhausted exit list clears those rows.
+- Put usable ERP forecasts and opted-in familiar journey previews after the primary instruments in both orientations. Retain the compact quote and its countdown when the rate is unverified. Label an established projection as paused during a GPS pause, or as conditional during tunnel travel or approach recovery. Remove the strip when neither a useful estimate nor a verified fallback is available. Respect the independent ERP and exit toggles in all modes.
+- Let content scroll within the area above navigation in short landscape. Secondary cards can enter or leave the layout without moving the speed, limit or warning.
 
 ## Everyday and Pace
 
@@ -14,7 +24,7 @@ This standard covers Delta’s Everyday and Pace dashboards, ERP lookup and jour
 
 ## Navigation and ERP pricing
 
-Drive, Journeys and History stay available in the bottom navigation above the device safe area. Settings is in the header. Auto selects Pace on a confirmed expressway and Everyday on local roads, while manual Everyday and Pace stay selectable. The selected mode is saved on this device. Each destination has a labelled icon and a touch target of at least 44 px. The Drive destination reads **Start live drive** when it starts GPS. Returning during a session keeps the selected Everyday or Pace view and the existing location watch. Keep the exits above the navigation as they scroll into view.
+Drive, Journeys and History stay available in the bottom navigation above the device safe area. Settings is in the header. Auto, Everyday and Pace remain selectable and the preference is saved on this device. Each destination has a labelled icon and a touch target of at least 44 px. The Drive destination reads **Start live drive** when it starts GPS. Returning during a session keeps the selected dashboard view and the existing location watch. Keep the exits above the navigation as they scroll into view.
 
 The parked welcome offers **Start live drive**, **Try demo**, and **Browse ERP**. **Start live drive** requests GPS. Smooth Driving motion feedback is off by default and can be enabled under **Settings → Drive & demo**. Open **Session** from Drive or ERP to resume or end the current session. Ending returns to ERP, releases the watch and wake lock, and reports crossing counts, verified estimated totals and a link to the recorded drive when available. Manual and assisted endings share the same summary. A last reliable fix is labelled separately from an observed arrival. Recent movement blocks ending, changing modes, or explicitly applying an update. GPS denial shows permission help and a parked retry.
 
@@ -84,7 +94,7 @@ The compact ERP strip reserves the same three single-line rows while visible. Th
 
 With familiar journey previews and starting location use enabled, a reliable stationary first fix in a uniquely supported starting area can show a likely saved journey before departure. Match three eligible prior drives on a reviewed approach. Rank options using frequency, Singapore day type, time of day and recency. A parked driver can choose another supported route or open the planner. The preview compares the first gantry’s current and expected rate, shows the starting area, Singapore crossing time, verified trip ERP and any supported cheaper departure or typical arrival. When close-ranked candidates disagree on the first gantry, select a journey while stationary to carry that prediction into movement. Movement or a GPS pause removes the parked controls. The approach stays conditional until live evidence takes over or the credible crossing window expires. The preview creates no departure or crossing record.
 
-Both dashboards can refine the next-gantry estimate using three or more independent prior drives on the same uniquely supported saved route. The timing starts from an observed departure in the same origin zone, a confirmed mainline entry, or the last GPS-bracketed gantry. A confirmed ramp can contribute a conditional estimate that includes the remaining ramp travel. Before the entrance, an observed departure from a known place or a compatible opted-in approximate area can show a conditional preview up to an hour ahead. Multiple possible routes can support a common next gantry when their mapped approaches and independent histories agree on that gantry. Competing next gantries need more route evidence. Fresh GPS forecasts remain subject to the 15-minute limit. Keep an ETA when a tariff is unverified. The departure anchor stays fixed through GPS interruptions and reliable fixes can re-anchor timing at a confirmed entry or bracketed gantry.
+All dashboard views can refine the next-gantry estimate using three or more independent prior drives on the same uniquely supported saved route. The timing starts from an observed departure in the same origin zone, a confirmed mainline entry, or the last GPS-bracketed gantry. A confirmed ramp can contribute a conditional estimate that includes the remaining ramp travel. Before the entrance, an observed departure from a known place or a compatible opted-in approximate area can show a conditional preview up to an hour ahead. Multiple possible routes can support a common next gantry when their mapped approaches and independent histories agree on that gantry. Competing next gantries need more route evidence. Fresh GPS forecasts remain subject to the 15-minute limit. Keep an ETA when a tariff is unverified. The departure anchor stays fixed through GPS interruptions and reliable fixes can re-anchor timing at a confirmed entry or bracketed gantry.
 
 A history-assisted row shows its sample count and labels broader day groups and broad timing references. Within the selected retention period, it weights matched drives using the Singapore time of the most recent supported anchor: a bracketed gantry, confirmed entry or observed departure. A confirmed joining ramp can support a conditional entry estimate. Fresh GPS carries more weight as the live pace diverges. The tariff window covers the credible GPS and history ranges, and widens through a GPS gap. Historical-only previews, broad or inconsistent timing, and GPS pauses suppress speed targets. A paused preview needs two separate reliable fixes before fresh quoting resumes. A forecast never records a crossing, advances the route, or adds a training sample. Ambiguous routes, divergent travel, or insufficient history leave the existing GPS forecast in place. Erasing or disabling history removes its contribution immediately.
 
@@ -97,3 +107,13 @@ The images show both views at the same simulated southbound CTE price transition
 | ![Everyday CTE demo with an ERP quote, large ground speed and three exits](dashboard-ux/cte-everyday.png) | ![Pace CTE demo with the ERP cutoff, side-by-side speed and delta, and three aligned exit rows](dashboard-ux/cte-pace.png) |
 
 To reproduce, use the CTE browser test’s local `dist` preview and demo sequence. Use Chromium with a 412 × 915 viewport, light mode, DPR 1 and service workers blocked. Set the Playwright clock to 8 December 2026, 08:03 SGT as in the test. Choose **Explore demo** in Settings. Reopen Settings, select **CTE**, then close the panel. Leave the car vehicle and both panel preferences enabled. Advance the demo clock by 8 seconds and then 20 seconds. Pause the Playwright clock for both captures so the simulated position stays the same. Capture each view after selecting it and waiting for fonts, with the **DEMO · SIMULATED** label visible. [CTE browser test](../scripts/everyday-browser.test.mjs)
+
+## Auto references
+
+These light-mode captures use Chromium at 412 × 915 with device pixel ratio 1. The Auto browser fixtures replay a local approach and northbound CTE GPS fixes and seed a separate familiar journey example. The reference captures leave both forecast preferences enabled.
+
+| Local approach | Familiar journey preview | Confirmed expressway |
+| --- | --- | --- |
+| ![Auto shows GPS, speed and the mapped limit on a local road](dashboard-ux/auto-local.png) | ![Auto places a familiar journey preview below the speed and limit](dashboard-ux/auto-forecast.png) | ![Auto adds Pace beside speed and puts ERP and mapped exits below](dashboard-ux/auto-expressway.png) |
+
+To reproduce, set `DELTA_AUTO_REFERENCE_DIR` to a writable directory and run the Auto lifecycle and stationary familiar journey cases in the [dashboard browser tests](../scripts/everyday-browser.test.mjs).
