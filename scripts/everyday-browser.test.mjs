@@ -123,6 +123,10 @@ test('Everyday defaults for a new driver; Pace selection persists without resett
       assert.ok(pace.scrollHeight <= height + 1 && pace.lastRowBottom <= height - 16);
       if (process.env.DELTA_LAYOUT_SCREENSHOTS)
         await page.screenshot({ path: `/tmp/delta-pace-${width}x${height}.png` });
+      await page.locator('#autoViewButton').click();
+      assert.equal((await snapshot(page)).view,'pace');
+      assert.equal(await page.evaluate(()=>localStorage.getItem('delta-dashboard-view')),'auto');
+      await page.locator('#paceViewButton').click();
       if (width < 500) {
         await page.locator('#everydayViewButton').click();
         const fastFix = async (distance, speedKmh, ms) => page.evaluate(async ({ distance, speedKmh, ms }) => {
@@ -374,9 +378,11 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
           assert.doesNotMatch(await strip.innerText(),/Then:/,'cutoff text takes priority over the peek');
         }
         await page.evaluate(() => document.fonts.ready);
+        if (width===412 && process.env.DELTA_CTE_REFERENCE_DIR)
+          await page.screenshot({path:join(process.env.DELTA_CTE_REFERENCE_DIR,'cte-'+view+'.png')});
         const placement=await page.evaluate(() => {
           const rect = selector => document.querySelector(selector).getBoundingClientRect();
-          const line = document.querySelector('#erpSummary');
+          const line = document.querySelector('#erpMetrics');
           const detail = document.querySelector('#erpDetail');
           return { below:rect('#erpStrip').top===rect('.session-strip').bottom,
             afterInstruments:rect('#erpStrip').top>=rect('#instrumentGrid').bottom,
@@ -405,7 +411,7 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
           assert.ok(Math.abs(placement.numeralTops[0]-placement.numeralTops[1]) <= 1,
             `Pace numeral baselines align: ${placement.numeralTops}`);
         }
-        assert.deepEqual(placement.fontSizes,['26px','16px']);
+        assert.deepEqual(placement.fontSizes,['14px','14px']);
         assert.equal(placement.widthFits,true);
         assert.ok(placement.visibleRows.every(h=>h>=16),JSON.stringify({width,height,view,placement}));
       }
@@ -577,8 +583,11 @@ test('BKE Dairy Farm hides a verified Saturday free quote in both Drive views', 
   const { http, url } = await preview();
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
-    for (const [day,unverified] of [['2026-12-12',false],['2026-12-14',true],['2028-01-03',false]]) {
-      const page = await browser.newPage({ viewport:{width:390,height:844},serviceWorkers:'block' });
+    for (const [day,unverified,width,height] of [
+      ['2026-12-12',false,390,844],['2026-12-14',true,320,568],
+      ['2026-12-14',true,568,320],['2028-01-03',false,390,844]
+    ]) {
+      const page = await browser.newPage({ viewport:{width,height},serviceWorkers:'block' });
       const at = Date.parse(day+'T08:10:00+08:00');
       await page.clock.install({ time:at-60_000 });
       await page.addInitScript(() => {
@@ -603,7 +612,35 @@ test('BKE Dairy Farm hides a verified Saturday free quote in both Drive views', 
       for (const view of ['everydayViewButton','paceViewButton']) {
         await page.evaluate(id => document.getElementById(id).click(),view);
         assert.equal(await strip.isVisible(),day!=='2026-12-12');
-        if (unverified) assert.match(await strip.innerText(),/BKE after Dairy Farm Rd[\s\S]*Rate not verified/);
+        if (unverified) {
+          const live=await strip.innerText();
+          assert.match(live,/BKE after Dairy Farm Rd[\s\S]*Rate not verified · Crossing in/);
+          assert.equal(live.match(/Rate not verified/g).length,1);
+          assert.equal(live.match(/Crossing in/g).length,1);
+          const geometry=()=>page.evaluate(()=>{
+            const strip=document.getElementById('erpStrip');
+            const metrics=document.getElementById('erpMetrics');
+            return {top:document.getElementById('instrumentGrid').getBoundingClientRect().top,
+              height:strip.getBoundingClientRect().height,metricsFit:metrics.scrollWidth<=metrics.clientWidth};
+          });
+          const initial=await geometry();
+          assert.ok(initial.height<=68);
+          assert.ok(initial.metricsFit);
+          await page.clock.runFor(2200);
+          const paused=await geometry();
+          assert.equal(paused.top,initial.top);
+          assert.equal(paused.height,initial.height);
+          assert.match(await strip.innerText(),/GPS paused/);
+          for (const along of [118,140]) {
+            await page.clock.runFor(1000);
+            await page.evaluate(async along=>{
+              const {sampleAt}=await import('./engine.js');
+              const {roads}=await (await fetch('./data/roads.json')).json();
+              const road=roads.find(row=>row.id==='osm-way-256464657');
+              window.geoOk({coords:{...sampleAt(road,along),accuracy:5,speed:80/3.6},timestamp:Date.now()});
+            },along);
+          }
+        }
         if (day==='2028-01-03') assert.match(await strip.innerText(),/No ERP estimate available/);
       }
       await page.close();
@@ -1041,8 +1078,14 @@ test('live ERP saves only bracketed local crossings and parked ending handles st
     const recent=page.locator('.journey-card').filter({hasText:'recent drive'});
     assert.match(await recent.innerText(),/CTE after Braddell Rd/);
     await click(page.getByRole('button',{name:'History'}));
+    await page.getByRole('button',{name:'Dismiss',exact:true}).click();
+    assert.equal(await page.locator('#historyDestination').evaluate(node=>document.activeElement===node),true);
     assert.ok(await page.locator('.drive-summary').getByRole('button',{name:'Create journey from drive'}).isVisible());
     await click(page.locator('.drive-summary').getByRole('button',{name:'View drive'}));
+    await click(page.getByRole('button',{name:'Create journey from drive'}));
+    assert.equal(await page.locator('#erpDestination').getAttribute('aria-current'),'page');
+    await page.getByRole('button',{name:'Cancel',exact:true}).click();
+    assert.equal(await page.locator('#historyDestination').getAttribute('aria-current'),'page');
     await click(page.getByRole('button',{name:'Create journey from drive'}));
     assert.match(await page.locator('#erpLookup').innerText(),/Review journey|First crossing time/);
     await click(page.getByRole('button',{name:'Save journey',exact:true}));
@@ -1510,7 +1553,8 @@ test('mobile Settings keeps the header and Saved Places link usable while scroll
     assert.equal(await withinDrawer(),true);
     const highlights=await page.locator('.destination-bar .destination').evaluateAll(nodes=>
       nodes.filter(node=>getComputedStyle(node).backgroundColor!=='rgba(0, 0, 0, 0)').map(node=>node.id));
-    assert.deepEqual(highlights,['settingsButton']);
+    assert.deepEqual(highlights,[]);
+    assert.equal(await page.locator('.topbar #settingsButton').getAttribute('aria-expanded'),'true');
     assert.equal(await drawer.locator('#erpOriginsEnabled').isVisible(),false);
     await drawer.locator('#erpHistorySettings > summary').click();
     await drawer.locator('label.settings-toggle').filter({hasText:'Store approximate starting locations'}).click();
@@ -1791,7 +1835,7 @@ test('route timeline edits one interval and drive detail orders observed and est
     await page.locator('.settings-removal > summary').click();
     await page.locator('#clearRecentErp').click();
     await page.locator('#closeInfoButton').click();
-    await page.locator('#erpDestination').click();
+    await page.locator('#historyDestination').click();
     assert.match(await page.locator('#erpLookup').innerText(),/no longer stored/);
     assert.doesNotMatch(await page.locator('#erpLookup').innerText(),/GPS-bracketed/);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
@@ -2446,5 +2490,173 @@ test('Leave now asks for a starting area when one saved route has drives from tw
     assert.match(answer,/3 drives[\s\S]*Home/);
     assert.doesNotMatch(answer,/6 drives/);
     assert.deepEqual(errors,[]);
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+async function startFamiliarPreview(page,url,at,{alternate=false,durations=[420,440,450]}={}) {
+  await page.clock.install({time:at-60_000});
+  await page.addInitScript(({at,alternate,durations})=>{
+    const entrance='osm-way-174552486|osm-way-121882988';
+    const secondEntrance='osm-way-632125499|osm-way-176296746';
+    navigator.geolocation.watchPosition=(ok,error)=>{window.geoOk=ok;window.geoError=error;return 1;};
+    navigator.geolocation.clearWatch=()=>{};
+    const journeys=[{
+      id:'home-cte',routeId:'home-cte:primary',name:'Evening CTE',mode:'departure',time:'17:36:00',
+      vehicle:'car',gantries:[51],days:[],firstSeconds:450,intervals:[],entrance,originZone:'home',checkpoints:['CTE N'],
+    }];
+    if (alternate) journeys.push({...journeys[0],id:'alternate',routeId:'alternate:primary',
+      name:'Southbound CTE',gantries:[35],entrance:secondEntrance,checkpoints:['CTE S']});
+    localStorage.setItem('delta-erp-journeys',JSON.stringify(journeys));
+    localStorage.setItem('delta-erp-history-settings',JSON.stringify({origins:true,predict:true,zones:[
+      {id:'home',name:'Home',latitude:1.28,longitude:103.82,accuracy:5,radius:160}
+    ]}));
+    localStorage.setItem('delta-erp-recent',JSON.stringify(journeys.flatMap(journey=>durations.map((duration,index)=>{
+      const time=at-(index+1)*7*86400_000;
+      return {id:journey.id+'-'+index,vehicle:'car',zoneId:'home',startedAt:time,departureSource:'observed',
+        endedAt:time+(duration+600)*1000,arrivalAt:time+(duration+540)*1000,endReason:'manual',
+        destinationZoneId:'work',destination:{latitude:1.33,longitude:103.83,accuracy:10},
+        routeEvidence:{entrance:journey.entrance,checkpoints:journey.checkpoints},
+        events:[{id:journey.gantries[0],time:time+duration*1000}]};
+    }))));
+  },{at,alternate,durations});
+  await page.goto(url);
+  await page.waitForFunction(()=>document.getElementById('signalText').textContent.includes('Ready'));
+  await page.locator('#parkedButton').click();
+  await page.waitForFunction(()=>window.geoOk);
+  await page.clock.pauseAt(at);
+  await page.evaluate(()=>window.geoOk({coords:{latitude:1.28,longitude:103.82,accuracy:5,speed:0,heading:null},timestamp:Date.now()}));
+}
+
+test('stationary familiar journey opens its planner before any live departure or crossing',async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    const at=Date.parse('2026-12-21T17:36:00+08:00');
+    await startFamiliarPreview(page,url,at);
+    const preview=page.locator('#familiarDrive');
+    assert.match(await preview.innerText(),/Likely journey · Evening CTE/);
+    assert.match(await preview.innerText(),/CTE before PIE exit · Crossing in ~/);
+    assert.match(await preview.innerText(),/At crossing \$1.00/);
+    assert.match(await preview.innerText(),/Estimated journey ERP \$1.00/);
+    assert.match(await preview.innerText(),/From Home/);
+    assert.match(await preview.innerText(),/17:43 SGT/);
+    assert.match(await preview.innerText(),/Typical arrival 17:52 SGT/);
+    assert.match(await preview.innerText(),/\$0.50 leaving at 17:48 SGT/);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-recent')).length),3);
+    await preview.getByRole('button',{name:'Compare departures'}).click();
+    assert.ok(await page.getByRole('heading',{name:'ERP planner'}).isVisible());
+    await page.locator('#driveDestination').click();
+    await page.clock.runFor(2200);
+    assert.equal(await preview.isVisible(),false);
+    assert.match(await page.locator('#erpStrip').innerText(),/GPS paused/);
+    const stationaryFix=()=>page.evaluate(()=>window.geoOk({coords:{
+      latitude:1.28,longitude:103.82,accuracy:5,speed:0,heading:null},timestamp:Date.now()}));
+    await page.clock.runFor(500);
+    await stationaryFix();
+    assert.equal(await preview.isVisible(),false);
+    assert.match(await page.locator('#erpStrip').innerText(),/GPS paused/);
+    await page.clock.runFor(500);
+    await stationaryFix();
+    assert.ok(await preview.isVisible());
+    await page.clock.runFor(500);
+    await page.evaluate(()=>window.geoOk({coords:{
+      latitude:1.3,longitude:103.82,accuracy:5,speed:10,heading:0},timestamp:Date.now()}));
+    assert.equal(await preview.isVisible(),false);
+    assert.doesNotMatch(await page.locator('#erpStrip').innerText(),/if joining/);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('delta-erp-recent')).length),3);
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('competing familiar routes require a choice and a verified free preview stays parked',async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+    await startFamiliarPreview(page,url,Date.parse('2026-12-21T17:36:00+08:00'),{alternate:true});
+    const panel=page.locator('#familiarDrive');
+    assert.match(await panel.innerText(),/Possible journey/);
+    await panel.getByLabel('Choose a familiar route').selectOption({label:'Southbound CTE'});
+    assert.match(await panel.innerText(),/Selected journey · Southbound CTE[\s\S]*CTE before Braddell Rd/);
+    await panel.getByRole('button',{name:'Compare departures'}).click();
+    assert.match(await page.locator('#erpLookup').innerText(),/Southbound CTE/);
+    await page.close();
+
+    const undecided=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    await startFamiliarPreview(undecided,url,Date.parse('2026-12-21T17:36:00+08:00'),{alternate:true});
+    await undecided.clock.runFor(1000);
+    await undecided.evaluate(()=>window.geoOk({coords:{
+      latitude:1.280008,longitude:103.819992,accuracy:5,speed:5,heading:312},timestamp:Date.now()}));
+    assert.equal(await undecided.locator('#familiarDrive').isVisible(),false);
+    assert.equal(await undecided.locator('#erpStrip').isVisible(),false);
+    await undecided.close();
+
+    const sunday=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    await startFamiliarPreview(sunday,url,Date.parse('2026-12-27T17:36:00+08:00'));
+    assert.match(await sunday.locator('#familiarDrive').innerText(),/Now Free · At crossing Free[\s\S]*Estimated journey ERP Free/);
+    await sunday.clock.runFor(3000);
+    assert.equal(await sunday.locator('#erpStrip').isVisible(),false);
+    await sunday.close();
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('a familiar approach retires after its credible crossing window without new route evidence',async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const at=Date.parse('2026-12-21T17:36:00+08:00');
+    const paused=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    await startFamiliarPreview(paused,url,at);
+    await paused.clock.runFor(3000);
+    assert.match(await paused.locator('#erpStrip').innerText(),/GPS paused/);
+    await paused.clock.fastForward(16*60_000);
+    assert.equal(await paused.locator('#erpStrip').isVisible(),false);
+    await paused.close();
+
+    const moving=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    await startFamiliarPreview(moving,url,at,{durations:[24,28,30]});
+    await moving.evaluate(()=>{
+      let step=0;
+      window.setInterval(()=>window.geoOk({coords:{latitude:1.28+(++step)*.000008,longitude:103.82-step*.000008,
+        accuracy:5,speed:5,heading:312},timestamp:Date.now()}),1000);
+    });
+    await moving.clock.runFor(2000);
+    assert.match(await moving.locator('#erpStrip').innerText(),/if joining/);
+    await moving.clock.runFor(27_000);
+    assert.match(await moving.locator('#erpStrip').innerText(),/if joining/);
+    await moving.clock.runFor(18_000);
+    assert.equal(await moving.locator('#erpStrip').isVisible(),false);
+    await moving.close();
+  } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
+});
+
+test('History totals include aggregate non-ERP drives and update after exclusion',async()=>{
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    const now=Date.parse('2026-12-21T18:00:00+08:00');
+    await page.clock.install({time:now});
+    await page.addInitScript(now=>{
+      localStorage.setItem('delta-erp-recent',JSON.stringify([{
+        id:'local',vehicle:'car',openedAt:now-1200_000,endedAt:now-100_000,endReason:'manual',
+        completion:'finished',events:[],activity:{metres:3450,seconds:580,gaps:true}
+      }]));
+    },now);
+    await page.goto(url);
+    await page.locator('#parkedErpButton').click();
+    await page.locator('#historyDestination').click();
+    assert.equal(await page.locator('#historyDestination').getAttribute('aria-current'),'page');
+    assert.match(await page.locator('.history-insights').innerText(),/Today[\s\S]*1 drive · 3\.5 km observed · 9 min 40 s moving · GPS gaps excluded/);
+    const drive=page.locator('.drive-summary');
+    assert.match(await drive.innerText(),/No ERP crossings recorded/);
+    assert.equal(await drive.getByRole('button',{name:'Create journey from drive'}).count(),0);
+    await drive.getByRole('button',{name:'View drive'}).click();
+    await page.getByRole('button',{name:'Change insights inclusion'}).click();
+    await page.getByRole('dialog',{name:'Correct route assignment'}).locator('select').selectOption('exclude');
+    await page.getByRole('button',{name:'Save assignment'}).click();
+    await page.getByRole('button',{name:/Drive history/}).click();
+    assert.equal(await page.locator('.history-insights').count(),0);
+    assert.equal(await page.locator('.drive-summary').count(),1);
   } finally {await browser.close();await new Promise(resolve=>http.close(resolve));}
 });

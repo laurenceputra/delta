@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ERP_SNAPSHOT as snapshot } from './erp-snapshot.js';
-import { historicalErp } from './erp-history-forecast.js';
+import { familiarJourneys, familiarQuote, historicalErp } from './erp-history-forecast.js';
 import { projectErp } from './erp.js';
 
 const now=Date.parse('2026-12-21T17:53:00+08:00');
@@ -163,4 +163,29 @@ test('multiple approaches may agree on a next gantry, with divergence resolved b
   const competing={...first,alternatives:[{...second,gantries:[51]}]};
   assert.equal(run({preEntry:true,quote:null,journeys:[competing],evidence}),null);
   assert.equal(run({journeys:[competing],evidence:{active,drives:lessons}}).history.source,'entry');
+});
+
+test('familiar journey predicts from a stationary opt-in fix before any departure is observed',()=>{
+  const journey={...primary,name:'Evening CTE'};
+  const profiles=[journey];
+  const fix={latitude:1.3,longitude:103.8,accuracy:5,timestamp:now,speed:0};
+  const zone={id:'home',latitude:1.3,longitude:103.8,accuracy:5,radius:100};
+  const settings={origins:true,predict:true,selected:'auto',zones:[zone]};
+  const starting={...active,openedAt:now,startedAt:null,entryAt:null,zoneId:null,routeEvidence:{checkpoints:[]}};
+  const evidence={active:starting,drives,retentionDays:30};
+  const input={snapshot,tracker,profiles,evidence,settings,fix,vehicle:'car'};
+  const [candidate]=familiarJourneys(input);
+  assert.equal(candidate.journey.id,journey.id);
+  const quote=familiarQuote({...input,candidate,start:now,now});
+  assert.equal(quote.quote.gantry.id,46);
+  assert.equal(quote.quote.history.source,'prediction');
+  assert.ok(quote.quote.etaSeconds>180);
+  assert.equal(quote.total,350);
+  assert.equal(evidence.active.startedAt,null);
+  assert.deepEqual(evidence.active.events,[]);
+  assert.deepEqual(familiarJourneys({...input,settings:{...settings,predict:false}}),[]);
+  assert.deepEqual(familiarJourneys({...input,settings:{...settings,zones:[zone,{...zone,id:'overlap'}]}}),[]);
+  assert.deepEqual(familiarJourneys({...input,evidence:{...evidence,drives:drives.slice(0,2)}}),[]);
+  assert.equal(familiarQuote({...input,candidate,start:now,now,evidence:{...evidence,
+    active:{...starting,pendingEntrance:'other'}}}),null);
 });

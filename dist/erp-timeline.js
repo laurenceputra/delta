@@ -5,12 +5,12 @@ export function observedDriveTimeline(drive, catalog, snapshot) {
   const byId=new Map(catalog.map(gantry=>[gantry.id,gantry]));
   const first=drive.events[0]?.time;
   const last=drive.events.at(-1)?.time;
-  const departure=Number.isFinite(drive.startedAt) && drive.startedAt<=first ? drive.startedAt : null;
+  const departure=Number.isFinite(drive.startedAt) && drive.startedAt<=(first ?? drive.endedAt) ? drive.startedAt : null;
   const observedDeparture=departure!=null && drive.departureSource==='observed';
-  const endedAt=Number.isFinite(drive.endedAt) && drive.endedAt>=last ? drive.endedAt : null;
-  const arrival=Number.isFinite(drive.arrivalAt) && drive.arrivalAt>=last && endedAt!=null &&
+  const endedAt=Number.isFinite(drive.endedAt) && drive.endedAt>=(last ?? drive.openedAt) ? drive.endedAt : null;
+  const arrival=Number.isFinite(drive.arrivalAt) && drive.arrivalAt>=(last ?? departure ?? drive.openedAt) && endedAt!=null &&
     drive.arrivalAt<=endedAt && drive.endReason!=='gps-gap' ? drive.arrivalAt : null;
-  const lastFix=Number.isFinite(drive.lastFixAt) && drive.lastFixAt>=last && drive.lastFixAt<=endedAt ? drive.lastFixAt : null;
+  const lastFix=Number.isFinite(drive.lastFixAt) && drive.lastFixAt>=(last ?? drive.openedAt) && drive.lastFixAt<=endedAt ? drive.lastFixAt : null;
   const endpointAt=arrival ?? (drive.endReason==='gps-gap'?endedAt:lastFix);
   const endpointSource=arrival!=null?'observed-stop':endpointAt!=null?'last-gps-fix':null;
   const crossings=drive.events.map((event,index)=>{
@@ -33,7 +33,7 @@ export function observedDriveTimeline(drive, catalog, snapshot) {
     journeySeconds:observedDeparture && arrival!=null ? (arrival-departure)/1000 : null,
     toLastFixSeconds:observedDeparture && endpointSource==='last-gps-fix' ? (endpointAt-departure)/1000 : null,
     total:verified ? crossings.reduce((amount,crossing)=>amount+crossing.charge,0) : null,
-    durationSeconds:observedDeparture ? (last-departure)/1000 : crossings.length>1 ? (last-first)/1000 : null};
+    durationSeconds:observedDeparture && last!=null ? (last-departure)/1000 : crossings.length>1 ? (last-first)/1000 : null};
 }
 
 export function editRouteGantry(route,index,id,seconds,catalog=null) {

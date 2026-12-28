@@ -495,3 +495,28 @@ test('a historical projection with an unknown arrival rate keeps only the curren
   assert.deepEqual(afterCutoff.price,{min:50,max:50,changes:[]});
   assert.equal(afterCutoff.nextChange,undefined);
 });
+
+test('northbound CTE at 08:44 uses source blanks, dated closures and separate directed geometry', () => {
+  const vehicles=['car','motorcycle','heavy','veryHeavy'];
+  for (const key of ['51','46,67']) {
+    for (const day of ['2026-11-23','2026-12-08','2027-01-04','2027-03-01','2028-01-03'])
+      for (const vehicle of vehicles) assert.equal(rate(key,sgt('08:44:00',day),vehicle),null);
+    for (const day of ['2026-12-25','2026-12-27','2027-01-01','2027-02-08'])
+      for (const vehicle of vehicles) assert.equal(rate(key,sgt('08:44:00',day),vehicle),0);
+  }
+  const [before,after,ramp]=[51,46,67].map(id=>snapshot.gantries.find(gantry=>gantry.id===id));
+  assert.equal(before.roadId,'osm-way-652553047');
+  assert.equal(after.roadId,'osm-way-638061573');
+  assert.equal(ramp.roadId,'osm-way-479176453');
+  assert.equal(ramp.ramp,true);
+  assert.equal(after.rateKey,ramp.rateKey);
+  assert.equal(before.rateKey,'51');
+  const graph=JSON.parse(readFileSync(new URL('./data/roads.json',import.meta.url)));
+  const local=JSON.parse(readFileSync(new URL('./data/local-roads.json',import.meta.url)));
+  const link=local.roads.find(road=>road.id===ramp.roadId);
+  const point=sampleAt(link,ramp.atM);
+  assert.ok(distanceM([point.latitude,point.longitude],[...ramp.ltaCoordinate].reverse())<3);
+  assert.ok(graph.rampGraph.paths.some(path=>path.kind==='transfer' &&
+    path.linkIds.includes(ramp.roadId) && graph.roads.find(road=>road.id===path.fromRoadId)?.ref==='PIE' &&
+    graph.roads.find(road=>road.id===path.toRoadId)?.ref==='CTE'));
+});

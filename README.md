@@ -1,6 +1,6 @@
 # Delta SG
 
-Delta SG 1.3 is a foreground driving companion for Singapore. Everyday shows GPS speed, mapped limits and upcoming expressway exits. Pace adds expressway reference timing. Browse ERP to check reviewed tariffs, save journeys and compare departure times. The app needs no paid map APIs or navigation destination.
+Delta SG 2.0 is a foreground driving companion for Singapore. Everyday shows GPS speed, mapped limits and upcoming expressway exits. Pace adds expressway reference timing. Browse ERP to check reviewed tariffs, save journeys and compare departure times. The app needs no paid map APIs or navigation destination.
 
 ## Run
 
@@ -24,9 +24,9 @@ The Sites deployment remains public; the upload API and analysis tools have sepa
 See the [dashboard UX standard](docs/dashboard-ux.md) for layout, display states and CTE demo references.
 
 - Identify mapped public motor roads and ramps using a spatial index, heading and recent fixes. Display GPS speed everywhere; change the visible road after two seconds of reliable evidence while independently retaining timing for recovery.
-- From the parked welcome, choose **Start live drive**, **Try demo**, or **Browse ERP**. Of these options, only **Start live drive** requests device sensors. Use **Session** from Drive or ERP to resume or end the drive while parked. If location access is denied, Drive offers permission help and a parked retry.
-- **End drive when parked** is on by default in **Settings → Drive & demo**. After driving, 15 minutes of reliable stationary GPS off the expressway and ramps brings up a one-minute warning in Drive and ERP. Choose **Keep driving** or **End now**. After 30 minutes without a reliable foreground fix, Delta closes the previous recorded portion and resets the dashboard when you return. The live location watch can continue, and any open ERP draft is kept.
-- Switch Everyday / Pace on the main screen without restarting the tracker. The device saves the view preference. Fresh installs default to Everyday; identifiable existing installs retain Pace. Both views show critical GPS and overspeed signals; timing and exit projections are shown only in Pace. Upcoming exits require confirmed expressway tracking.
+- From the parked welcome, choose **Start live drive**, **Try demo**, or **Browse ERP**. Of these options, only **Start live drive** requests device sensors. Use **Session** from Drive, Journeys or History to resume or end the drive while parked. If location access is denied, Drive offers permission help and a parked retry.
+- **End drive when parked** is on by default in **Settings → Drive & demo**. After driving, 15 minutes of reliable stationary GPS off the expressway and ramps brings up a one-minute warning in the active view. Choose **Keep driving** or **End now**. After 30 minutes without a reliable foreground fix, Delta closes the previous recorded portion and resets the dashboard when you return. The live location watch can continue, and any open ERP draft is kept.
+- Switch **Everyday**, **Pace** or **Auto** on Drive without restarting the tracker. Auto uses Pace on confirmed expressways and Everyday on local roads. The device saves the view preference. Fresh installs default to Everyday; identifiable existing installs retain Pace. Both views show critical GPS and overspeed signals; timing and exit projections are shown only in Pace. Upcoming exits require confirmed expressway tracking.
 - Light, Dark and System themes follow a saved device preference. The separately labelled Screen awake control manages wake lock.
 - Follow the current mainline, show up to three mapped exits ahead, update as exits pass.
 - Compare actual elapsed time with reference travel time over matched distance. Negative delta means ahead/faster; positive means behind/slower. A positive delta is not permission to exceed the posted speed limit.
@@ -81,7 +81,7 @@ Delta selects the bundled Singapore ERP tariff by each crossing’s Singapore da
 
 ### Find rates and save journeys
 
-Choose **Browse ERP** on the parked screen, then open **Gantries** or choose **Look up gantry rates** if you have no saved journeys. The navigation reads **Start live drive** when tapping it starts GPS. You can search by road or gantry and check the tariff by date, time and vehicle without location permission. After ending a live drive with a recorded gantry crossing, choose **Review journey** under **Save a recent journey** or create one from a drive in **History**.
+Choose **Browse ERP** on the parked screen, then open **Gantries** or choose **Look up gantry rates** if you have no saved journeys. The bottom navigation provides **Drive**, **Journeys** and **History**. Drive reads **Start live drive** when it starts GPS. Settings opens from the header. You can search by road or gantry and check the tariff by date, time and vehicle without location permission. After ending a live drive with a recorded gantry crossing, choose **Review journey** under **Save a recent journey** or create one from a drive in **History**.
 
 In journey review, choose whether your Singapore time is when you leave or when you cross the first gantry. Manual creation groups gantries by road and direction. You can save a route from a single drive or with missing travel times. Add those times later or let Delta learn them when it has three reliable matching drives with the relevant timing. A price requires enough travel-time information to estimate the crossings.
 
@@ -91,7 +91,11 @@ Starting and ending location collection are separate opt-ins. In **Journeys**, a
 
 In **Settings → Journeys & privacy**, each switch pauses future collection. **Remove local ERP data** has separate erasure actions. Drive records expire after 30 days by default, or 90 days if selected. Journeys keep their timings when a place is erased and can be linked to a different starting place.
 
-History rows show the journey or road, departure when observed, an available duration, and the verified estimated ERP total. Open **View drive** for exact timestamps. A recorded ERP drive can show the first fix of its final confirmed local stop as its arrival. **Journey duration** runs from observed departure to observed arrival. Time to the last ERP gantry is listed separately. A GPS gap supplies a last-fix time. In-progress and interrupted drives remain visible in History. Manual and parked-assisted endings report recorded crossings, an estimated ERP total when verified, and access to any recorded drive.
+History rows show the journey or road, departure when observed, an available duration, and the verified estimated ERP total. Delta can estimate recorded movement distance and time across reliable fixes, excluding gaps. Opt into **Include drives without recorded ERP crossings** before starting a drive to keep these aggregates in History when there are no recorded crossings. Local history and that option must stay on throughout the drive. These records retain no directed route evidence or raw track. History shows daily, weekly and monthly totals and supported usual route and duration insights. Open **View drive** for exact timestamps. A recorded ERP drive can show the first fix of its final confirmed local stop as its arrival. **Journey duration** runs from observed departure to observed arrival. Time to the last ERP gantry is listed separately. A GPS gap supplies a last-fix time. In-progress and interrupted drives remain visible in History. Manual and parked-assisted endings report recorded crossings, an estimated ERP total when verified, and access to any recorded drive.
+
+### Familiar journey previews
+
+Opt in under **Settings → Journeys & privacy** and allow starting area use. At a familiar starting area, a reliable stationary GPS fix can preview a saved journey supported by at least three compatible drives and a reviewed approach. The preview shows the first gantry’s current and expected rates, a Singapore crossing time, a verified journey total when available, and any supported cheaper departure or typical arrival. Choose another supported journey while stationary or open **Compare departures**. The estimate can continue conditionally on the local approach. GPS acquisition and live road evidence determine when the preview is replaced or expires.
 
 ### Plan ERP costs
 

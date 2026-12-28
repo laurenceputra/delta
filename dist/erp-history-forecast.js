@@ -1,6 +1,7 @@
-import { estimateDriveTimings } from './erp-estimator.js';
+import { planErp, plannerOrigins } from './erp-planner.js';
+import { erpDayType, estimateDriveTimings } from './erp-estimator.js';
 import { nextGantry, repriceErp } from './erp.js';
-import { sameApproximateOrigin, sameNearbyPoint } from './erp-origins.js';
+import { approximateOrigin, originZone, overlapsOriginZone, sameApproximateOrigin, sameNearbyPoint } from './erp-origins.js';
 import { finishedDrive, journeyRoutes, resolveJourneyRoute, routeCandidates } from './erp-routes.js';
 
 const HORIZON_MS=900_000;
@@ -149,4 +150,70 @@ export function historicalErp({snapshot,tracker,journeys,evidence,quote,now,vehi
       !(result.nextChange?.before===0 && result.nextChange.after>0 &&
         result.nextChange.time>result.arrivalWindow.latest)) return null;
   return result;
+}
+
+// Use a transient first-fix area. No prediction creates a departure or crossing.
+export function familiarJourneys({snapshot,tracker,profiles,evidence,settings,fix,vehicle}) {
+  if (!settings.origins || !settings.predict || settings.selected==='none' || !evidence) return [];
+  const origin=approximateOrigin(fix);
+  if (!origin) return [];
+  const zone=originZone(settings.zones,origin,settings.selected==='auto'?null:settings.selected);
+  if (!zone && (settings.selected!=='auto' || settings.zones.some(place=>overlapsOriginZone(place,origin)))) return [];
+  const found=[];
+  const localTime=at=>((at/60_000+480)%1440+1440)%1440;
+  const now=fix.timestamp;
+  const day=erpDayType(now,snapshot.holidays);
+  for (const journey of profiles) {
+    if (journey.learningDisabled) continue;
+    const origins=zone ? [{id:zone}] : plannerOrigins(journey,profiles,evidence.drives,vehicle)
+      .filter(group=>group.drives.every(drive=>sameApproximateOrigin(origin,drive.origin)));
+    if (origins.length!==1) continue;
+    const [place]=origins;
+    for (const route of journeyRoutes(journey)) {
+      if (route.vehicle!==vehicle || route.timingSource==='manual' ||
+          (route.originZone || route.timingOrigin) && (route.originZone || route.timingOrigin)!==place.id) continue;
+      const samples=[...new Map(evidence.drives.filter(drive=>drive.id && drive.departureSource==='observed' &&
+        finite(drive.startedAt) && drive.events[0]?.time>drive.startedAt && !drive.originRemoved && !drive.excluded &&
+        drive.vehicle===vehicle && (drive.endedAt ?? drive.events.at(-1).time)<=now &&
+        drive.events.at(-1).time>=(journey.learnedAfter ?? 0) &&
+        (zone ? drive.zoneId===zone : place.drives.includes(drive)) &&
+        resolveJourneyRoute(profiles,drive).route?.routeId===route.routeId).map(drive=>[drive.id,drive])).values()];
+      if (samples.length<3) continue;
+      const observedEntrances=new Set(samples.map(drive=>drive.routeEvidence?.entrance));
+      const entrance=route.entrance || (observedEntrances.size===1 ? [...observedEntrances][0] : null);
+      const mapped=entrance && mappedApproach(tracker,entrance,snapshot.gantries,now);
+      if (mapped?.gantry.id!==route.gantries[0]) continue;
+      const score=samples.reduce((sum,drive)=>{
+        const difference=Math.abs(localTime(drive.startedAt)-localTime(now));
+        const minutes=Math.min(difference,1440-difference);
+        const sameDay=erpDayType(drive.startedAt,snapshot.holidays)===day;
+        return sum+(sameDay?1:.35)*2**(-minutes/45-(now-drive.startedAt)/2_592_000_000);
+      },0);
+      found.push({journey,route,entrance,origin:place.id,area:zone?{zoneId:zone}:{origin},score});
+    }
+  }
+  return found.sort((a,b)=>b.score-a.score || a.journey.name.localeCompare(b.journey.name));
+}
+
+export function familiarQuote({snapshot,tracker,candidate,profiles,evidence,start,now,vehicle}) {
+  if (!evidence || evidence.active.events.length || evidence.active.routeEvidence.conflict ||
+      evidence.active.pendingEntrance || evidence.active.routeEvidence.entrance) return null;
+  const {active,drives,retentionDays}=evidence;
+  if (active.zoneId && active.zoneId!==candidate.area.zoneId ||
+      active.origin && !sameApproximateOrigin(active.origin,candidate.area.origin)) return null;
+  const plan=planErp({snapshot,catalog:snapshot.gantries,journey:candidate.journey,journeys:profiles,drives,vehicle,
+    origin:candidate.origin,start,asOf:now,retentionDays,summaryRouteId:candidate.route.routeId})[0];
+  const seconds=plan?.gantryTimes[0]?.estimate;
+  const eta=(start-now)/1000+seconds;
+  if (!(eta>0 && eta<=3600)) return null;
+  const mapped=mappedApproach(tracker,candidate.entrance,snapshot.gantries,now);
+  if (mapped?.gantry.id!==candidate.route.gantries[0]) return null;
+  const timing=plan.gantryTimes[0];
+  const guard=Math.max(10_000,seconds*150);
+  const quote=repriceErp(snapshot,{...mapped,skippedGantries:[],etaSeconds:eta,observedAt:now,exitFirst:true,
+    arrivalWindow:{earliest:Math.max(now,start+timing.min*1000-guard),latest:start+timing.max*1000+guard},
+    history:{count:plan.count,scope:plan.baseline.scope,confidence:plan.baseline.confidence,
+      broader:!plan.baseline.sameDay,source:'prediction',only:true}},now,vehicle);
+  const arrival=plan.destinationTiming?.estimate>=plan.gantryTimes.at(-1)?.estimate ? plan.destinationTiming.estimate : null;
+  return {quote,total:plan.baseline.verified===plan.count?plan.baseline.price?.estimate:null,cheaper:plan.firstCheaper,arrival};
 }

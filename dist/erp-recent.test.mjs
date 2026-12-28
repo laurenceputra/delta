@@ -634,3 +634,60 @@ test('automatic departure groups include uncertainty in a 1 km span without chai
   assert.equal(ready.eligible,3);
   assert.equal(ready.stats[0].departure.median,30);
 });
+
+test('movement only stores aggregate values and opted-in non-ERP drives survive reload',()=>{
+  for (const allDrives of [false,true]) {
+    const {observer,memory,send}=fixture();
+    observer.configure({allDrives});
+    observer.start(clock);
+    for (let second=0;second<=13;second++)
+      send(second,10,5,{},10,{latitude:1.3,longitude:103.8+second*.00009});
+    observer.gap();
+    for (let second=20;second<=23;second++)
+      send(second,10,5,{},10,{latitude:1.3,longitude:103.8+second*.00009});
+    const record=observer.end({at:clock+30_000,reason:'manual',lastFixAt:clock+23_000});
+    const history=createRecentErp([],memory).history(clock+40_000);
+    if (!allDrives) {
+      assert.equal(record,null);
+      assert.deepEqual(history,[]);
+      continue;
+    }
+    assert.equal(history.length,1);
+    assert.deepEqual(history[0].events,[]);
+    assert.deepEqual(history[0].activity,{metres:160,seconds:16,gaps:true});
+    assert.doesNotMatch(memory.getItem(KEY),/"(?:latitude|longitude|point)"/);
+    assert.deepEqual(createRecentErp([],memory).planningHistory(clock+40_000),[]);
+    assert.deepEqual(createRecentErp([],memory).history(clock+31*86400_000),[]);
+  }
+});
+
+test('non-ERP saving needs continuous consent from the initial drive start',()=>{
+  for (const original of ['disabled','late-all-drives','interrupted-history','interrupted-all-drives','continuous']) {
+    const {observer,memory}=fixture();
+    observer.configure({allDrives:original!=='late-all-drives'});
+    observer.setEnabled(original!=='disabled');
+    observer.start(clock);
+    const road={id:'no-toll',ref:'CTE',direction:'N',chainId:'north',lengthM:800};
+    const tracker={byId:new Map([[road.id,road]])};
+    const sample=second=>{
+      const time=clock+second*1000;
+      observer.observe(tracker,{acceptedFix:true,gpsStatus:'fresh',status:'tracking',confidence:'high',road,alongM:10},
+        {timestamp:time,accuracy:5,speed:10,latitude:1.3,longitude:103.8+second*.00009},time);
+    };
+    for (let second=0;second<=12;second++) sample(second);
+    if (original==='late-all-drives') observer.configure({allDrives:true});
+    if (original==='disabled') observer.setEnabled(true);
+    if (original==='interrupted-history') {observer.setEnabled(false);observer.setEnabled(true);}
+    if (original==='interrupted-all-drives') {observer.configure({allDrives:false});observer.configure({allDrives:true});}
+    for (let second=13;second<=27;second++) sample(second);
+    if (original==='continuous') assert.deepEqual(observer.activeRouteEvidence().routeEvidence,{checkpoints:['CTE N']});
+    const result=observer.end({at:clock+28_000,reason:'manual'});
+    if (original==='continuous') assert.deepEqual(result.routeEvidence,{checkpoints:[]});
+    else assert.equal(result,null,original);
+    observer.start(clock+28_000,'car','returning');
+    for (let second=29;second<=42;second++) sample(second);
+    const continuation=observer.end({at:clock+43_000,reason:'manual'});
+    assert.equal(!!continuation,original==='continuous',original+' across GPS gaps');
+    if (original!=='continuous') assert.deepEqual(JSON.parse(memory.getItem(KEY) ?? '[]'),[]);
+  }
+});
