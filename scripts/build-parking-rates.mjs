@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const sourceUrl = 'https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking.html';
+const excludedCarparkId = 'south-cbd-the-corporate-office';
 const categories = [
   [1, 'orchard', 'Orchard', 66],
   [2, 'central-north-north-east', 'Central, North & North East', 44],
@@ -101,7 +103,7 @@ async function fetchCategory([page, id, name, count]) {
 }
 
 export function validateCarparks(carparks) {
-  assert.equal(carparks.length, 361, 'Expected 361 car park rows');
+  assert.equal(carparks.length, 360, 'Expected 360 car park rows');
   assert.equal(new Set(carparks.map(carpark => carpark.id)).size, carparks.length, 'Duplicate car park ids');
   const names = new Map();
   for (const { name, category } of carparks) {
@@ -109,16 +111,42 @@ export function validateCarparks(carparks) {
     regions.push(category);
     names.set(name, regions);
   }
-  assert.equal(names.size, 359, 'Expected 359 unique car park names');
+  assert.equal(names.size, 358, 'Expected 358 unique car park names');
   assert.deepEqual(new Map([...names].filter(([, regions]) => regions.length > 1)), new Map([
     ['Resorts World Sentosa (RWS)', ['south-cbd', 'singapore-attractions']],
     ['Singapore Turf Club (STC) (Carpark will close on 1 Sep 2026)', ['central-north-north-east', 'singapore-attractions']],
   ]), 'Unexpected cross-listed car park names or categories');
 }
 
+export function addCoordinates(carparks, locations = JSON.parse(readFileSync(
+  new URL('./parking-locations.json', import.meta.url), 'utf8',
+))) {
+  const byName = new Map();
+  for (const { name, lat, lng, kind, source } of locations) {
+    assert.ok(typeof name === 'string' && name.trim(), 'Invalid parking location name');
+    assert.ok(!byName.has(name), `Duplicate parking location: ${name}`);
+    assert.ok(typeof source === 'string' && source.startsWith('https://'), `${name}: missing location source`);
+    assert.ok(['parking', 'property', 'representative'].includes(kind), `${name}: invalid location kind`);
+    assert.ok(Number.isFinite(lat) && lat >= 1.15 && lat <= 1.48, `${name}: invalid Singapore latitude`);
+    assert.ok(Number.isFinite(lng) && lng >= 103.6 && lng <= 104.1, `${name}: invalid Singapore longitude`);
+    byName.set(name, { lat, lng });
+  }
+  const names = new Set(carparks.map(({ name }) => name));
+  for (const name of byName.keys()) {
+    assert.ok(names.has(name), `Unused parking location: ${name}`);
+  }
+  const missing = [...names].filter(name => !byName.has(name));
+  assert.deepEqual(missing, [], 'Missing parking locations');
+  return carparks.map(carpark => ({ ...carpark, ...byName.get(carpark.name) }));
+}
+
 async function main() {
   const retrievedAt = new Date().toISOString();
-  const results = await Promise.all(categories.map(fetchCategory));
+  const sourceResults = await Promise.all(categories.map(fetchCategory));
+  const results = sourceResults.map(({ category, carparks }) => {
+    const included = carparks.filter(({ id }) => id !== excludedCarparkId);
+    return { category: { ...category, count: included.length }, carparks: included };
+  });
   const carparks = results.flatMap(result => result.carparks);
   validateCarparks(carparks);
   const data = {
@@ -126,7 +154,7 @@ async function main() {
     source: { name: 'OneMotoring (Land Transport Authority)', url: sourceUrl, retrievedAt },
     disclaimer: 'They may not include GST. The information here is only meant as a guide, and car parks may change their rates without advance notice.',
     categories: results.map(result => result.category),
-    carparks,
+    carparks: addCoordinates(carparks),
   };
   await writeFile(new URL('../dist/data/parking-rates.json', import.meta.url), `${JSON.stringify(data, null, 2)}\n`);
   console.log(`${data.categories.map(({ name, count }) => `${name}: ${count}`).join('; ')}; total: ${carparks.length}`);

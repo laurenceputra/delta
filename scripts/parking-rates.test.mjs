@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { parseCategory, validateCarparks } from './build-parking-rates.mjs';
+import { addCoordinates, parseCategory, validateCarparks } from './build-parking-rates.mjs';
 
 const data = JSON.parse(readFileSync(new URL('../dist/data/parking-rates.json', import.meta.url), 'utf8'));
 const landingUrl = 'https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking.html';
@@ -9,7 +9,7 @@ const categories = [
   ['orchard', 'Orchard', 1, 66],
   ['central-north-north-east', 'Central, North & North East', 2, 44],
   ['east', 'East', 3, 39],
-  ['south-cbd', 'South & CBD', 4, 143],
+  ['south-cbd', 'South & CBD', 4, 142],
   ['west', 'West', 5, 45],
   ['singapore-attractions', 'Singapore Attractions', 8, 24],
 ];
@@ -29,7 +29,8 @@ test('parking rates identify the six regional OneMotoring tables', () => {
 });
 
 test('regional rows have unique ids and keep both cross-region entries', () => {
-  assert.equal(data.carparks.length, 361);
+  assert.equal(data.carparks.length, 360);
+  assert.ok(!data.carparks.some(({ id }) => id === 'south-cbd-the-corporate-office'));
   assert.deepEqual(data.carparks.map(({ category }) => category),
     categories.flatMap(([id, , , count]) => Array(count).fill(id)));
   const ids = new Set();
@@ -47,11 +48,34 @@ test('regional rows have unique ids and keep both cross-region entries', () => {
     regions.push(category);
     names.set(name, regions);
   }
-  assert.equal(names.size, 359);
+  assert.equal(names.size, 358);
   assert.deepEqual(new Map([...names].filter(([, regions]) => regions.length > 1)), new Map([
     ['Resorts World Sentosa (RWS)', ['south-cbd', 'singapore-attractions']],
     ['Singapore Turf Club (STC) (Carpark will close on 1 Sep 2026)', ['central-north-north-east', 'singapore-attractions']],
   ]));
+});
+
+test('the bundled coordinates agree with the source lookup for every row', () => {
+  const rows = data.carparks.map(({ lat, lng, ...carpark }) => carpark);
+  assert.deepEqual(addCoordinates(rows), data.carparks);
+});
+
+test('location validation rejects missing, duplicate, unknown and invalid coordinates', () => {
+  const rows = [{ name: 'A' }, { name: 'B' }, { name: 'A' }];
+  const location = { name: 'A', lat: 1.3, lng: 103.8, kind: 'parking', source: 'https://example.com/parking' };
+  const secondLocation = { ...location, name: 'B', lat: 1.4 };
+  assert.deepEqual(addCoordinates(rows, [location, secondLocation]), [
+    { name: 'A', lat: 1.3, lng: 103.8 },
+    { name: 'B', lat: 1.4, lng: 103.8 },
+    { name: 'A', lat: 1.3, lng: 103.8 },
+  ]);
+  assert.throws(() => addCoordinates(rows, [location]), /Missing parking locations/);
+  assert.throws(() => addCoordinates(rows, [location, location]), /Duplicate parking location: A/);
+  assert.throws(() => addCoordinates(rows, [location, { ...secondLocation, name: 'C' }]), /Unused parking location: C/);
+  assert.throws(() => addCoordinates(rows, [{ ...location, lat: 103.8, lng: 1.3 }, secondLocation]), /invalid Singapore latitude/);
+  assert.throws(() => addCoordinates(rows, [{ ...location, lng: '103.8' }, secondLocation]), /invalid Singapore longitude/);
+  assert.throws(() => addCoordinates(rows, [{ ...location, source: '' }, secondLocation]), /missing location source/);
+  assert.throws(() => addCoordinates(rows, [{ ...location, lat: null, lng: null }, secondLocation]), /invalid Singapore latitude/);
 });
 
 test('rate values preserve OneMotoring wording, punctuation, and placeholders', () => {
@@ -82,7 +106,7 @@ test('pre-write validation rejects a lost cross-listing even when row counts are
     carpark.id === 'singapore-attractions-resorts-world-sentosa-rws'
       ? { ...carpark, id: 'singapore-attractions-renamed', name: 'Renamed car park' }
       : carpark);
-  assert.throws(() => validateCarparks(mutated), /Expected 359 unique car park names/);
+  assert.throws(() => validateCarparks(mutated), /Expected 358 unique car park names/);
 });
 
 function parseFixture(row, date = '16 April 2026') {

@@ -31,11 +31,12 @@ The `entries` collection has 219 mapped on-ramp/mainline attachments. Each is an
 | [Orchard](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.1.html) | 66 |
 | [Central, North & North East](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.2.html) | 44 |
 | [East](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.3.html) | 39 |
-| [South & CBD](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.4.html) | 143 |
+| [South & CBD](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.4.html) | 142 |
 | [West](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.5.html) | 45 |
 | [Singapore Attractions](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.8.html) | 24 |
 
-The Hotels cross-listing is excluded. There are 361 rows and 359 unique names: Resorts World Sentosa (RWS) and Singapore Turf Club (STC) intentionally appear in two categories each.
+The Hotels cross-listing is excluded. The builder checks all 143 source rows in South & CBD, then excludes The Corporate Office.
+The published dataset has 360 rows and 358 unique names: Resorts World Sentosa (RWS) and Singapore Turf Club (STC) intentionally appear in two categories each.
 
 ```sh
 node scripts/build-parking-rates.mjs
@@ -43,3 +44,26 @@ node --test scripts/parking-rates.test.mjs
 ```
 
 Rate strings retain LTA's wording, not normalized prices. Rates may exclude GST and can change without notice.
+
+Each row has WGS84 latitude and longitude in decimal degrees as `lat` and `lng`.
+The builder joins [the parking location lookup](./parking-locations.json) by the exact
+OneMotoring name and checks that every name has one lookup entry. Cross-listed
+names reuse the same coordinates.
+
+The lookup records each point's source and type. Prefer a mapped car park or
+its entrance (`parking`). Where the source identifies the building or site,
+the point locates that property (`property`). Listings that cover multiple
+facilities can use one named facility as a representative (`representative`).
+The lookup identifies the facility used. Coordinates help identify the site
+and should only be routed to as an entrance when the source identifies one.
+
+The location sources are [LTA DataMall's Car Park Availability feed](https://datamall.lta.gov.sg/content/datamall/en/dynamic-data.html)
+([archived 28 March 2025 snapshot](https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json)),
+[the Singapore OpenStreetMap extract](https://download.openstreetmap.fr/extracts/asia/singapore.osm.pbf)
+(snapshot 23 December 2026 UTC, © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)),
+and [the archived OneMap building and postal-code data](https://github.com/xkjyeah/singapore-postal-codes/tree/7730c57d77c851b51fddbf2a259cf5564f42997a)
+(© Singapore Land Authority, [OneMap Open Data Licence](https://www.onemap.gov.sg/legal/opendatalicence.html)).
+OpenStreetMap way coordinates use representative points derived from way geometry.
+For Kranji Green, the [Sgcarmart Car Park Rates directory](https://www.sgcarmart.com/carpark)
+provides a named parking point and [JTC's property listing](https://www.jtc.gov.sg/find-space/kranji-green)
+confirms the address.
