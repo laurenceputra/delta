@@ -1,0 +1,4026 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "name": "OneMotoring (Land Transport Authority)",
+    "url": "https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking.html",
+    "retrievedAt": "2026-12-29T03:08:39.373Z"
+  },
+  "disclaimer": "They may not include GST. The information here is only meant as a guide, and car parks may change their rates without advance notice.",
+  "categories": [
+    {
+      "id": "orchard",
+      "name": "Orchard",
+      "sourceUrl": "https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.1.html",
+      "lastUpdated": "2026-04-16",
+      "count": 66
+    },
+    {
+      "id": "central-north-north-east",
+      "name": "Central, North & North East",
+      "sourceUrl": "https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.2.html",
+      "lastUpdated": "2026-04-16",
+      "count": 44
+    },
+    {
+      "id": "east",
+      "name": "East",
+      "sourceUrl": "https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.3.html",
+      "lastUpdated": "2026-04-16",
+      "count": 39
+    },
+    {
+      "id": "south-cbd",
+      "name": "South & CBD",
+      "sourceUrl": "https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.4.html",
+      "lastUpdated": "2026-04-16",
+      "count": 143
+    },
+    {
+      "id": "west",
+      "name": "West",
+      "sourceUrl": "https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.5.html",
+      "lastUpdated": "2026-04-16",
+      "count": 45
+    },
+    {
+      "id": "singapore-attractions",
+      "name": "Singapore Attractions",
+      "sourceUrl": "https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.8.html",
+      "lastUpdated": "2026-04-16",
+      "count": 24
+    }
+  ],
+  "carparks": [
+    {
+      "id": "orchard-22-bideford-road",
+      "name": "22 Bideford Road",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-4.59pm: $2.20 per hr.",
+        "weekdaysAfter5Or6pm": "5.00pm-6.59am: $4.50 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-313-somerset",
+      "name": "313@Somerset",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Monday to Thursday 7.00am-7.00am: $3.05 for 1st hr; $1.31 for sub. 30min",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "Friday to Sunday and Public Holiday 7.00am-7.00am: $3.27.00 for 1st hr; $1.64 for sub. 30min",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-51-cuppage-road-formerly-starhub-centre",
+      "name": "51 Cuppage Road (Formerly Starhub Centre)",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00am: $2.80 for 1st hr; $1.20 for sub. 30min or part thereof",
+        "weekdaysAfter5Or6pm": "7.00am-7.00am: $2.80 for 1st hr; $1.20 for sub. 30min or part thereof",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-angullia-park-off-street",
+      "name": "Angullia Park Off-Street",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-11.00am: $1.30 per 30min (Per min Charging); 11.00am-5.00pm: $1.50 per 30min (Per min Charging)",
+        "weekdaysAfter5Or6pm": "5.00pm-10.30pm: $0.80 per 30min (Per min Charging); 10.30pm-7.00am the following day: capped at $5.60",
+        "saturdays": "Same as Weekdays",
+        "sundaysPublicHolidays": "7.00am to 11.00am : $0.70 per 30min; 11.00am to 10.30pm: $0.80 per 30min (Per min Charging); 10.30pm-7.00am the following day: capped at $5.60"
+      }
+    },
+    {
+      "id": "orchard-cathay-cineleisure-orchard",
+      "name": "Cathay Cineleisure Orchard",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-4.59pm: $2.40 for 1st hr; $1.40 for sub. 30min",
+        "weekdaysAfter5Or6pm": "5.00pm-6.59am: $0.04/min",
+        "saturdays": "7.00am-10.59am: $4.80 per entry; 11.00am-7.00.59pm: $2.50 per hr; 8pm-6.59am: $0.05/min",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-claymore-connect",
+      "name": "Claymore Connect",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $3.50 for 1st hr or part thereof; $1.50 for sub. 30min",
+        "weekdaysAfter5Or6pm": "Aft 6.00pm: $5.50 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "$5.50 per entry"
+      }
+    },
+    {
+      "id": "orchard-concorde-hotel",
+      "name": "Concorde Hotel",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $2.14 for 1st hr; $1.39 for sub. 30min",
+        "weekdaysAfter5Or6pm": "After 6.00pm: $3.75 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "$3.75 per entry"
+      }
+    },
+    {
+      "id": "orchard-delfi-orchard",
+      "name": "Delfi Orchard",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-6.00pm: $3.64 for 1st hr; $2.35 for next sub. 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-11.00pm: $5.35 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "$5.35 every 4 hrs"
+      }
+    },
+    {
+      "id": "orchard-elizabeth-hotel",
+      "name": "Elizabeth Hotel",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $4.00 for 1st hr; $2.00 for sub. 30min",
+        "weekdaysAfter5Or6pm": "After 6.00pm: $5.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "$5.00 per entry"
+      }
+    },
+    {
+      "id": "orchard-far-east-plaza",
+      "name": "Far East Plaza",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.00pm: $2.00 for 1st hr; $1.50 for sub. 30min",
+        "weekdaysAfter5Or6pm": "Aft 5.00pm: $3.50 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-far-east-shopping-centre",
+      "name": "Far East Shopping Centre",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "$3.00 for 1st hr; $1.50 for sub. 30min or part thereof.",
+        "weekdaysAfter5Or6pm": "6.00pm-12.00am: $3.50 per entry; 12.00am-8.00am: $5.00 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-forum-the-shopping-mall",
+      "name": "Forum The Shopping Mall",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.00pm: $2.60 for 1st hr; $1.30 for sub. 30min or part thereof.",
+        "weekdaysAfter5Or6pm": "Aft 5.00pm: $3.50 per entry",
+        "saturdays": "6.00am-5.00pm: $2.80 for 1st hr; $1.50 for sub. 30min or part thereof; Aft 5.00pm: $3.50 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-four-seasons-hotel",
+      "name": "Four Seasons Hotel",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $6.00 for 1st hr; $3.00 for sub. 30min",
+        "weekdaysAfter5Or6pm": "After 6.00pm: $6.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-goodwood-park-hotel",
+      "name": "Goodwood Park Hotel",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-6.59pm: $5.05 for 1st hr; $2.53 for sub. 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-8.00am: $6.06 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "8.00am-7.59am: $6.06 per entry"
+      }
+    },
+    {
+      "id": "orchard-grand-hyatt-singapore",
+      "name": "Grand Hyatt Singapore",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "4.00am-5.59pm: $4.00 for 1st hr; $2.00 for next sub. 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-3.59am: $6.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-hilton-singapore-orchard",
+      "name": "Hilton Singapore Orchard",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.01am-5.59pm: $3.80 for 1st hr; $2.50 for sub. 30 min",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am next day: $7.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-holiday-inn-express-singapore",
+      "name": "Holiday Inn Express Singapore",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00am: $3.00 per 30min",
+        "weekdaysAfter5Or6pm": "7.00am-7.00am: $3.00 per 30min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-holiday-inn-singapore-orchard-city-centre",
+      "name": "Holiday Inn Singapore Orchard City Centre",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-2.59pm: $4.00 per hr; 3.00pm-11.59pm: $1.80 per hr. Capped at $13.90/day",
+        "weekdaysAfter5Or6pm": "3.00pm-11.59pm: $1.80 per hr. Capped at $13.90/day",
+        "saturdays": "12.00am-2.59pm: $4.00 per hr; 3.00pm-11.59pm: $1.80 per hr. Capped at $5.90/day",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-international-building",
+      "name": "International Building",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $3.00 for 1st hr; $1.50 for sub. 30min or part thereof",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am: $4.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-ion-orchard",
+      "name": "ION Orchard",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Monday to Thursday 8.00am-4.59pm: $2.73 for 1st hr; $1.31 for sub. 30min or part thereof",
+        "weekdaysAfter5Or6pm": "Monday to Thursday 5.00pm-11.59pm: $3.05 per entry; 12.00am-7.59am $1.09 per hr or part thereof",
+        "saturdays": "Friday to Sunday and Public Holiday 8.00am-5.59pm: $2.62 for 1st hr; $1.91 for sub. 30min or part thereof; 6pm-11.59pm: $3.82 per entry; 12.00am-7.59am $1.09 per hour or part thereof",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-landmark-orchard",
+      "name": "LANDMARK Orchard",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.30pm: $3.27 for 1st hr; $1.64 for sub. 30min.",
+        "weekdaysAfter5Or6pm": "5.30pm-6.00am: $4.91 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-liat-towers",
+      "name": "Liat Towers",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-10.00pm: $3.00 for 1st hr; $1.50 sub. 30min",
+        "weekdaysAfter5Or6pm": "10.00pm-6.00am(next morning): $4.00 per entry",
+        "saturdays": "6.00am-10.00pm: $2.80 for 1st hr; $1.40 sub. 30min; 10.00pm-6.00am(next morning): $4.00 per entry",
+        "sundaysPublicHolidays": "6.00am-10.00pm: $2.20 for 1st hr; $1.10 sub. 30min; 10.00pm-6.00am(next morning): $4.00 per entry"
+      }
+    },
+    {
+      "id": "orchard-lucky-plaza",
+      "name": "Lucky Plaza",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-4.59pm: $2.20 for 1st hr; $1.74 sub. 30min",
+        "weekdaysAfter5Or6pm": "Aft 5.00pm: $3.94/entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Sunday 7.00am-9.59pm: $2.20 for 1st hr; $1.74 sub. 30min; 10.00pm-6.59am: $3.94/entry. PH: $4.44/entry (Does not apply if PH falls on Sunday)"
+      }
+    },
+    {
+      "id": "orchard-mandarin-gallery",
+      "name": "Mandarin Gallery",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $3.80 for 1st hr; $2.50 for sub. 30min",
+        "weekdaysAfter5Or6pm": "$7.00/entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-mount-elizabeth-hospital",
+      "name": "Mount Elizabeth Hospital",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.30am-6.30pm: $3.20 per ½ hr.",
+        "weekdaysAfter5Or6pm": "6.30pm-6.30am (next morning): $6.00 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-ngee-ann-city",
+      "name": "Ngee Ann City",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.01am-12.00pm & 2.01pm-5.00pm: $1.20 every 30min or part thereof; 12.01pm-2.00pm: $1.70 every 30min or part thereof",
+        "weekdaysAfter5Or6pm": "5.01pm-7.00pm: $1.70 every 30min or part thereof; Aft 7.00pm: $4.00/entry",
+        "saturdays": "12.01am-12.00pm & 2.01pm-5.00pm: $2.40 for 1st hr; $1.50 every sub. 30min or part thereof; 12.01pm-2.00pm & 5.01pm-7.00pm: $3.40 for 1st hr; $2 every sub. 30min or part thereof; Aft 7pm: $4 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-orchard-building",
+      "name": "Orchard Building",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.30am-10.00pm: $2.80 per 1st hr; $1.40 for sub. 30min",
+        "weekdaysAfter5Or6pm": "10.00pm to 6.00am the following day: $3.60 per entry",
+        "saturdays": "6.30am-10.00pm: $2.40 per 1st hr; $1.20 for sub. 30min; 10.00pm to 6.00am the following day: $3.60 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-orchard-central",
+      "name": "Orchard Central",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm: $2.73 for 1st hr; $0.68 for sub. 15 minutes",
+        "weekdaysAfter5Or6pm": "6pm-11.59pm: $4.09/entry",
+        "saturdays": "12.00am-5.59pm: $2.94 for 1st hr; $0.74 for sub. 15 minutes; 6pm-11.59pm: $4.41/entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-orchard-grand-court",
+      "name": "Orchard Grand Court",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm:$3.00 for 1st hr; $1.50 for next sub. 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-6.59am: $4.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-7.00am the following day: $4.00 per entry"
+      }
+    },
+    {
+      "id": "orchard-orchard-hotel-singapore",
+      "name": "Orchard Hotel Singapore",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $3.50 for 1st hr; $1.50 for sub. 30min",
+        "weekdaysAfter5Or6pm": "After 6.00pm: $5.50 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "$5.50 per entry"
+      }
+    },
+    {
+      "id": "orchard-orchard-plaza",
+      "name": "Orchard Plaza",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: $1.67 per 30min",
+        "weekdaysAfter5Or6pm": "Daily: $1.67 per 30min",
+        "saturdays": "Daily: $1.67 per 30min",
+        "sundaysPublicHolidays": "Daily: $1.67 per 30min"
+      }
+    },
+    {
+      "id": "orchard-orchard-rendezvous-hotel-formerly-known-as-orchard-parade-hotel",
+      "name": "Orchard Rendezvous Hotel (Formerly known as Orchard Parade Hotel)",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $5.00 for 1st hr; $1.50 for sub. 30min",
+        "weekdaysAfter5Or6pm": "6.00pm to 7.00am the following day: $5.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-orchard-towers",
+      "name": "Orchard Towers",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "$4.00 for 1st hr; $2.00 for sub. 30min (Max Cap $16.00)",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "Same as weekday.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-orchardgateway",
+      "name": "orchardgateway",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm: $2.40 for 1st 1hr or part thereof; $1.53 for sub. 30min or part thereof",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm: $2.51 for 1st 1hr or part thereof; $1.64 for sub. 30min or part thereof",
+        "saturdays": "$2.51 for 1st 1hr or part thereof; $1.64 for sub. 30min or part thereof",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-pacific-plaza",
+      "name": "Pacific Plaza",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm: $3.05 for 1st hr; $0.76 for sub. 15 minutes",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm: $4.58/entry",
+        "saturdays": "12.00am-5.59pm: $3.05 for 1st hr; $0.76 for sub. 15 minutes; 6.00pm-11.59pm: $4.58/entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-palais-renaissance",
+      "name": "Palais Renaissance",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $3.85 for 1st hr or part thereof; $1.95 for sub. 30min or part thereof",
+        "weekdaysAfter5Or6pm": "5.00pm-1am: $4.60/entry; 1.00am - 7.00am: $1.80/hr or part thereof",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7am-1am: $4.60/4hr; 1am-7am: $1.80/hr or part thereof"
+      }
+    },
+    {
+      "id": "orchard-pan-pacific-orchard",
+      "name": "Pan Pacific Orchard",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "$6.00 for 1st hr; $3.00 for sub. 30min",
+        "weekdaysAfter5Or6pm": "$6.00 for 1st hr; $3.00 for sub. 30min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-pan-pacific-serviced-suites-orchard",
+      "name": "Pan Pacific Serviced Suites Orchard",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-8.00am: $4.28 per hr; $2.14 per sub. 30min",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-paragon-shopping-centre",
+      "name": "Paragon Shopping Centre",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "3.00am-4.59pm: $3.00 for 1st hr; $1.60 for sub. 30min; Peak Hr Surcharge of $2.10 from 11am-3pm.",
+        "weekdaysAfter5Or6pm": "5.00pm-2.59am: $4.60 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "3am-4.59pm: $3.00 for 1st hr; $1.60 for sub. 30min. 5.00pm-2.59am: $4.60 per entry"
+      }
+    },
+    {
+      "id": "orchard-penang-road-off-street",
+      "name": "Penang Road Off-Street",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm $1.20 per 30min (Per min Charging)",
+        "weekdaysAfter5Or6pm": "5.00pm-7.00am $0.70 per 30min (Per min Charging); Parking charges capped at $5.60 from 10.30pm-7.00am the following day",
+        "saturdays": "Same as Weekdays",
+        "sundaysPublicHolidays": "7.00am-7.00am: $0.70 per 30min (Per min Charging; Parking charges capped at $5.60 from 10.30pm to 7.00am the following day"
+      }
+    },
+    {
+      "id": "orchard-plaza-singapura",
+      "name": "Plaza Singapura",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm: $1.95 for 1st hr; $0.55 for sub. 15min",
+        "weekdaysAfter5Or6pm": "6.00pm–11.59pm: $3.25 per entry",
+        "saturdays": "12.00am-2.59am: $0.55/15 min; 3am-5.59pm: $3.25 for 1st 2hr; $0.55 for every sub. 15min. 6.00pm–11.59pm: $3.25 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-pullman-singapore-orchard",
+      "name": "Pullman Singapore Orchard",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $2.50 for 1st hr; $1.60 per 30min.",
+        "weekdaysAfter5Or6pm": "6.00pm-10.59pm:$2.80 for 1st hr; $1.90 per 30min; 11.00pm-5.59am: $5.00 per entry.",
+        "saturdays": "6.00am-10.59pm:$2.80 for 1st hr; $1.90 per 30min; 11.00pm-5.59am: $5.00 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-regent-hotel",
+      "name": "Regent Hotel",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Basement Parking: 7.00am-6.00pm: $5.00 for 1st hr; $2.50 for sub. 30min Cuscaden Parking: 7.00am-6.00pm: $7.00 for 1st hr; $3.50 for sub. 30min",
+        "weekdaysAfter5Or6pm": "Basement Parking: 6.00pm to 6.59am: $6.00 per entry Cuscaden Parking: 6.00pm to 6.59am:$7.00 for 1st hr; $3.50 for sub. 30min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-relc-international-hotel",
+      "name": "RELC International Hotel",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-4.59pm: $4.08 for 1st hr; $3.06 sub. hr.",
+        "weekdaysAfter5Or6pm": "5.00pm-6.59am: $4.59 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-6.59am next day: $4.59 per entry"
+      }
+    },
+    {
+      "id": "orchard-royal-plaza-on-scotts",
+      "name": "Royal Plaza On Scotts",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-6.00pm: $4.80 for 1st hr; $1.80 for sub. 30min",
+        "weekdaysAfter5Or6pm": "Aft 6.00pm: $5.80/entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "$5.80/entry"
+      }
+    },
+    {
+      "id": "orchard-scape",
+      "name": "Scape",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00am: $2.40 for 1st hr; $1.40 for sub. 30min",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-scotts-square",
+      "name": "Scotts Square",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.29pm : $3.27 for 1st hr; $1.64 for sub. ½ hr or part thereof.",
+        "weekdaysAfter5Or6pm": "5.30pm-7.59am: $4.91 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-shangri-la-hotel",
+      "name": "Shangri-la Hotel",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $6.00 for 1st hr; $2.00 for sub. 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am next day: $8.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-shaw-centre",
+      "name": "Shaw Centre",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "3.01am-6.00pm: $2.00 for 1st hr; $1.50 for sub. 30min",
+        "weekdaysAfter5Or6pm": "6.01pm-3.01am: $4.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-shaw-house",
+      "name": "Shaw House",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "3.01am-6.00pm: $2.00 for 1st hr; $1.50 for sub. 30min",
+        "weekdaysAfter5Or6pm": "6.01pm-3.01am: $4.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-sheraton-towers-singapore",
+      "name": "Sheraton Towers Singapore",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $4.00 for 1st hr; $2.00 for next sub. 30min",
+        "weekdaysAfter5Or6pm": "After 6.00pm: $6.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "$6.00 per entry"
+      }
+    },
+    {
+      "id": "orchard-singapore-marriott-tang-plaza-hotel",
+      "name": "Singapore Marriott Tang Plaza Hotel",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $3.00 for 1st hr; $0.05 per min",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am the following day: $3.00 for 1st hr; $0.05 per min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-singapore-shopping-centre",
+      "name": "Singapore Shopping Centre",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-8.00pm: $2.80 for 1st hr; $1.40 for sub. 30min",
+        "weekdaysAfter5Or6pm": "After 8.00pm: $4.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-tang-plaza",
+      "name": "Tang Plaza",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6am-6.00pm: $3.00 for 1st hr; $0.05/min up to a maximum charge of $18.00",
+        "weekdaysAfter5Or6pm": "Aft 6.00pm: $6 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "orchard-tanglin-mall",
+      "name": "Tanglin Mall",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.01am-5.00pm: $2.44 for 1st hr; $1.22 for sub. 30min",
+        "weekdaysAfter5Or6pm": "Aft 5.01pm: $2.44 for 1st hr; $1.22 for sub. 30min (max cap. of $3.56 per entry)",
+        "saturdays": "6.01am-1.00pm: $2.44 for 1st hr; $1.22 for sub. 30min; 1.01pm-6.00am: $2.44 for 1st hr; $1.22 for sub. 30min (max cap. of $3.56 per entry)",
+        "sundaysPublicHolidays": "Whole day: $2.44 for 1st hr; $1.22 for sub. 30min (max cap. of $3.56 per entry)"
+      }
+    },
+    {
+      "id": "orchard-tanglin-shopping-centre",
+      "name": "Tanglin Shopping Centre",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.59pm: $3.50 for 1st hr; $1.75 for next sub.sequent 30min",
+        "weekdaysAfter5Or6pm": "After 6.00pm: $3.60 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "$3.60 per entry"
+      }
+    },
+    {
+      "id": "orchard-the-atrium-orchard",
+      "name": "The Atrium @ Orchard",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm: $1.95 for 1st hr; $0.55 for sub. 15min",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm: $3.25 per entry",
+        "saturdays": "12.00am-2.59am: $0.55 per 15min; 3.00am-5.59pm: $3.25 for 1st 2hrs; $0.55 for sub. 15min; 6.00pm-11.59pm: $3.25 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-the-cathay",
+      "name": "The Cathay",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5:59am: $1.80 every 60 min or part thereof.",
+        "weekdaysAfter5Or6pm": "6.00pm-7.59am: $2.95 per entry",
+        "saturdays": "8.00am-5.59pm: $1.60 every 60 min or part thereof ; 6pm-7.59am: $3.10 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-the-centrepoint",
+      "name": "The Centrepoint",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59am: $2.80 for 1st hr; $1.20 for sub. 30min or part thereof.",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "6.00am-5.59apm: $3 for 1st hr or part thereof; $1.20 for sub. 30min or part thereof.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-the-heeren",
+      "name": "The Heeren",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "3.00am-4.59pm: $4.00 for 1st hour and $2.00 for sub. 30 min or part thereof",
+        "weekdaysAfter5Or6pm": "3.00am-4.59pm: $4.50 per entry",
+        "saturdays": "$6.00 for 1st two hours and $2.00 for sub. 30min or part thereof",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-tripleone-somerset",
+      "name": "TripleOne Somerset",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-6.59am: $0.55 per 15min; 7.00am-5.59am: $1.64 per 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59am: $2.51 per entry",
+        "saturdays": "7.00am-5.59pm: $2.18 for 1st hr; $0.55 sub. 15 min. 6.00pm-11.59am: $2.51 per entry; 12.00am-6.59am:$0.55 sub. 15 min",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-visioncrest-commercial",
+      "name": "Visioncrest Commercial",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-6.59am: $3.24 per entry; 7.00am-5.59pm: $2.70 for 1st hr, $1.35 for sub. 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm: $3.24 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-11.59pm: $3.24 per entry; 12.00am-6.59am the following day: $3.24 per entry"
+      }
+    },
+    {
+      "id": "orchard-winsland-house",
+      "name": "Winsland House",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7pm: $2.80 for 1st hr; $1.50 for sub. 30min",
+        "weekdaysAfter5Or6pm": "7pm-11pm: $4.00 per entry; 11pm-7.00am: $4.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7am-11pm: $5.00 per entry; 11pm-7am: $4.00 per entry"
+      }
+    },
+    {
+      "id": "orchard-wisma-atria",
+      "name": "Wisma Atria",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.00pm: $2.60 for 1st hr; $1.70 for sub. 30min (Lunch hr surcharge of additional $1.10 between 12pm-2pm daily)",
+        "weekdaysAfter5Or6pm": "After 5.00pm: $5.00 per entry",
+        "saturdays": "12am-5.00pm: $2.70 for 1st hr; $1.70 for sub. 30min (Lunch hr surcharge of additional $1.10 between 12pm-2pm daily); After 5.00pm: $5.00 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "orchard-york-hotel",
+      "name": "York Hotel",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-7.59pm: $3.37 for 1st hr; $1.70 for sub. 30min",
+        "weekdaysAfter5Or6pm": "8.00pm-7.59am (next day): $4.49 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "8.00am-7.59am (next day): $4.49 per entry"
+      }
+    },
+    {
+      "id": "orchard-yotel-singapore-shared-carpark-with-international-building",
+      "name": "Yotel Singapore (shared carpark with International Building)",
+      "category": "orchard",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $3.00 for 1st hr or part thereof.; $1.50 for sub. 30min or part thereof.",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am: $4.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-745-lor-5-toa-payoh",
+      "name": "745 Lor. 5 Toa Payoh",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.30am-7.30am the following day: $1.42 for 1st hr, $0.71 sub 30 min",
+        "weekdaysAfter5Or6pm": "7.30am-7.30am the following day: $1.42 for 1st hr, $0.71 sub 30 min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-ang-mo-kio-hub",
+      "name": "Ang Mo Kio Hub",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "$1.70 for 1st hr or part thereof. $0.85 for sub ½ hr or part thereof.",
+        "weekdaysAfter5Or6pm": "$1.70 for 1st hr or part thereof. $0.85 for sub ½ hr or part thereof.",
+        "saturdays": "$1.80 for 1st hr or part thereof. $0.95 for sub ½ hr or part thereof.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "central-north-north-east-balestier-plaza",
+      "name": "Balestier Plaza",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00am the following day: $1.64 per hr",
+        "weekdaysAfter5Or6pm": "7.00am-7.00am the following day: $1.64 per hr",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-balestier-point",
+      "name": "Balestier Point",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-9.00pm:$0.70 per 30min or part thereof.",
+        "weekdaysAfter5Or6pm": "9.00pm-6.00am: $7.00 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-bras-basah-complex",
+      "name": "Bras Basah Complex",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-10.00am: $1.20 per ½ hr. 10.00am-10.30pm: $1.40 per ½ hr.",
+        "weekdaysAfter5Or6pm": "10.00am-10.30pm: $1.40 per ½ hr. 10.30pm-7.00am: $0.60 per ½ hr.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-burghley-lifestyle-hub",
+      "name": "Burghley Lifestyle Hub",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00am the following day: $0.02 per min",
+        "weekdaysAfter5Or6pm": "7.00am-7.00am the following day: $0.02 per min capped at $2.14",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-causeway-point",
+      "name": "Causeway Point",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59am: $1.40 for 1st hr; $0.80 for sub. 30min or part thereof.",
+        "weekdaysAfter5Or6pm": "6.00am-5.59am: $1.40 for 1st hr; $0.80 for sub. 30min or part thereof.",
+        "saturdays": "6am-5.59am: $1.50 for 1st hr; $0.80 for sub. 30min or part thereof.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "central-north-north-east-city-square-mall",
+      "name": "City Square Mall",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $2.18 for 1st hr or part thereof, $1.09 for every sub 30min or part thereof.",
+        "weekdaysAfter5Or6pm": "6pm-5.59am: $3.27 per entry.",
+        "saturdays": "6am-5.59pm: $2.18 for 1st hr or part thereof, $1.09 for every sub 30min. 6pm-5.59am: $3.82 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "central-north-north-east-compass-one",
+      "name": "Compass One",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-11.00pm: $1.50 for 1st hr; $0.80 for sub 30min period.",
+        "weekdaysAfter5Or6pm": "7.00am-11.00pm: $1.50 for 1st hr; $0.80 for sub 30min period.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-connexion",
+      "name": "Connexion",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $3.30 for 1st hr, $1.65 for sub 30 min.",
+        "weekdaysAfter5Or6pm": "6.00pm-6.59am: $4.40 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-goldhill-plaza-1-goldhill-plaza-and-51-goldhill-plaza",
+      "name": "Goldhill Plaza (1 Goldhill Plaza & 51 Goldhill Plaza)",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.30pm: $2.00 for 1st hr; $0.60 per sub. 15min",
+        "weekdaysAfter5Or6pm": "5.30pm-12.00am: $4.00 per entry (Additional $4.00 after midnight). 12.00am-7.00am: $4.00 per entry",
+        "saturdays": "7.00am-5.30pm: $3.00 for 1st hr; $0.60 per sub. 15min. 5.30pm-12.00am: $4.00 per entry (Additional $4.00 after midnight); 12.00am-7.00am: $4.00 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "central-north-north-east-greenwich-v",
+      "name": "Greenwich V",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $1.53 for 1st hr; $0.38 for sub. 15 min.",
+        "weekdaysAfter5Or6pm": "6.00pm-12.00am: $2.29 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-heartland-mall",
+      "name": "Heartland Mall",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-10.30pm: $1.00 per hr",
+        "weekdaysAfter5Or6pm": "After 10.30pm: $2.00 per hr",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-hougang-green-shopping-mall",
+      "name": "Hougang Green Shopping Mall",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-4.59pm: $1.30 for 1st hr; $0.70 for next sub. 30min.",
+        "weekdaysAfter5Or6pm": "5.00pm-11.59pm: $3.00 per entry; 12.00am-6.59am the following day: $5.00 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-11.59pm: $3.00 per entry; 12.00am-6.59am the following day: $5.00 per entry."
+      }
+    },
+    {
+      "id": "central-north-north-east-hougang-mall",
+      "name": "Hougang Mall",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $1.35 for 1st hr; $0.95 sub.30min or part thereof",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am: $2.25 per entry",
+        "saturdays": "6am-6pm: $1.50 for 1st hr; $1.15 sub.30min or part thereof; 6pm-6am: $2.25 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "central-north-north-east-hougang1",
+      "name": "Hougang1",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $1.64 for 1st hr; $0.41 for sub. 15 min.",
+        "weekdaysAfter5Or6pm": "6.00pm-12am: $2.45 per entry.",
+        "saturdays": "6am-5.59pm: $1.74 for 1st hr; $0.44 for sub. 15 min. 6pm-12am: $2.62 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "central-north-north-east-junction-8",
+      "name": "Junction 8",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm - $1.35 for 1st hr; $0.45 for sub. 15 min",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm: $2.65 per entry",
+        "saturdays": "12.00am-5.59pm - $2.65 for 1st 2hr; $0.45 for sub. 15 min. 6.00pm-11.59pm: $2.65 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "central-north-north-east-kranji-green",
+      "name": "Kranji Green",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00am: $0.60 per ½ hr.",
+        "weekdaysAfter5Or6pm": "7.00am-7.00am:. $0.60 per ½ hr.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-lentor-modern-mall",
+      "name": "Lentor Modern mall",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "All Day: $1.20 for 1st hr; $0.50 for sub. 30min. (Promotional Rate till 31 December 2026)",
+        "weekdaysAfter5Or6pm": "All Day: $1.20 for 1st hr; $0.50 for sub. 30min. (Promotional Rate till 31 December 2026)",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-mapex-building",
+      "name": "Mapex Building",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00pm: $1.53 per hr",
+        "weekdaysAfter5Or6pm": "7.00pm-7.00am: $4.58 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-mustafa-centre",
+      "name": "Mustafa Centre",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-1.30am the followng day: $1.00 per 30min",
+        "weekdaysAfter5Or6pm": "7.00am-1.30am the followng day: $1.00 per 30min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-nafa",
+      "name": "NAFA",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-4.59pm: $0.046 per min.",
+        "weekdaysAfter5Or6pm": "5.00pm-9.59pm: $0.044 per min. 10pm-6.59am: $2.62 per entry​.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-nex-mall",
+      "name": "Nex Mall",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "$1.50 for 1st hr or part thereof; $0.75 for sub. ½ hr or part thereof.",
+        "weekdaysAfter5Or6pm": "$1.50 for 1st hr or part thereof; $0.75 for sub. ½ hr or part thereof.",
+        "saturdays": "$1.60 for 1st hr or part thereof;; $0.80 for sub. ½ hr or part thereof.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "central-north-north-east-northpoint-city",
+      "name": "Northpoint City",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59am: $1.40 for 1st hr; $0.80 for sub. 30min.",
+        "weekdaysAfter5Or6pm": "6.00am-5.59am: $1.50 for 1st hr; $0.80 for sub. 30min.",
+        "saturdays": "6am-5.59am: $1.50 for 1st hr; $0.80 for sub. 30min.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "central-north-north-east-oasia-hotel-novena",
+      "name": "Oasia Hotel Novena",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $2.50 for 1st hr, $1.20 for sub 30min or part thereof.",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am the following day: $2.50 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "6am to 6am the following day :$3.00/entry"
+      }
+    },
+    {
+      "id": "central-north-north-east-parkroyal-on-kitchener-road",
+      "name": "PARKROYAL On Kitchener Road",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $2.00 for 1st hr; $0.80 for sub 30min and part thereof.",
+        "weekdaysAfter5Or6pm": "6.00pm-5.59am: $3.00 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "6.00am-5.59pm (next day): $3.50 per entry"
+      }
+    },
+    {
+      "id": "central-north-north-east-parliament-house",
+      "name": "Parliament House",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-6.00pm: $1.42 per 30 min",
+        "weekdaysAfter5Or6pm": "6.01pm-7.59am the following day: $3.60 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "8.00am-7.59am the following day:: $3.60 per entry"
+      }
+    },
+    {
+      "id": "central-north-north-east-prosper-industrial-building",
+      "name": "Prosper Industrial Building",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-8.00am (next day): $0.87 per 30 min",
+        "weekdaysAfter5Or6pm": "8.00am-8.00am (next day): $0.87 per 30 min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-ramada-by-wyndham-singapore",
+      "name": "Ramada by Wyndham Singapore",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $2.20 for 1st hr; $1.10 for sub 30min. (Zhongshan Mall)",
+        "weekdaysAfter5Or6pm": "6.00pm-5.59am: $3.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-rivervale-mall",
+      "name": "Rivervale Mall",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-11.59pm: $1.28 for 1st hr, $0.64 for sub. 30 min or part thereof.",
+        "weekdaysAfter5Or6pm": "12.00am-11.59pm: $1.28 for 1st hr, $0.64 for sub. 30 min or part thereof.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-sembawang-shopping-centre",
+      "name": "Sembawang Shopping Centre",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-11.59pm: $1.53 for 1st hr; $0.87 for sub. 30 min",
+        "weekdaysAfter5Or6pm": "12.00am-11.59pm: $1.53 for 1st hr; $0.87 for sub. 30 min",
+        "saturdays": "12.00am-11.59pm: $1.64 for 1st hr; $0.87 for sub. 30 min.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "central-north-north-east-shaw-plaza",
+      "name": "Shaw Plaza",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $1.80 per hr",
+        "weekdaysAfter5Or6pm": "6.00pm-5.59am the following day: $3.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-singapore-turf-club-stc-carpark-will-close-on-1-sep-2026",
+      "name": "Singapore Turf Club (STC) (Carpark will close on 1 Sep 2026)",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "9.00am-11.00pm: $3 per entry",
+        "weekdaysAfter5Or6pm": "9.00am-11.00pm: $3 per entry",
+        "saturdays": "9.00am-11.00pm: $6 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "central-north-north-east-square-2",
+      "name": "Square 2",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $2.40 for 1st hr; $1.20 for sub. ½ hr or part thereof",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am: $2.73 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-6.00pm: $2.40 for 1st 4hrs; $1.20 for sub. ½ hr; 6.00pm-7.00am: $2.73 per entry"
+      }
+    },
+    {
+      "id": "central-north-north-east-sun-plaza",
+      "name": "Sun Plaza",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-4.59pm: $1.50 for 1st hr or part thereof; $0.80 for sub. ½ hr or part thereof",
+        "weekdaysAfter5Or6pm": "5.00pm-10.59pm: $2.70 per entry; 11.00pm-6.59am: $4 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-tekka-place",
+      "name": "Tekka Place",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $1.80 for 1st hr, sub 30min at $1.20.",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am: $3.00 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-thomson-plaza",
+      "name": "Thomson Plaza",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-11.59pm: $1.40 for 1st hr, $0.70 for sub ½ hr.",
+        "weekdaysAfter5Or6pm": "12.00am-6.59am: $5 per entry.",
+        "saturdays": "7.00am-11.59pm: $1.50 for 1st hr, $0.75 for sub ½ hr; 12.00am-6.59am: $5 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "central-north-north-east-timmac-kranji",
+      "name": "TimMac @ Kranji",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7pm:. $0.60 per ½ hr.",
+        "weekdaysAfter5Or6pm": "7pm-7.00am:.Free parking.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7am-7am:$0.60 per ½ hr."
+      }
+    },
+    {
+      "id": "central-north-north-east-toa-payoh-hdb-hub",
+      "name": "Toa Payoh HDB Hub",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $0.60 per 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-10.30pm:$1.50 per entry, 10.30pm-7.00am the following day: $5.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-10.30pm:$1.50 per entry, 10.30pm-7.00am the following day:$5.00 per entry"
+      }
+    },
+    {
+      "id": "central-north-north-east-united-square-shopping-mall",
+      "name": "United Square Shopping Mall",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $2.40 for 1st hr; $0.60 for sub. 15 min",
+        "weekdaysAfter5Or6pm": "Aft 6.00pm: $2.60 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-uptown-farrer",
+      "name": "Uptown@Farrer",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00pm: $1.97 per hr or part thereof.",
+        "weekdaysAfter5Or6pm": "7.00pm-7.00am (next day): $3.27 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-velocity-novena-square",
+      "name": "Velocity @ Novena Square",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $2.40 for 1st hr or part thereof; $0.60 for sub. 15 min.",
+        "weekdaysAfter5Or6pm": "After 6.00pm: $2.60 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "central-north-north-east-waterway-point",
+      "name": "Waterway Point",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59am: $1.50 for 1st hr; $0.80 for sub. ½ hr or part thereof.",
+        "weekdaysAfter5Or6pm": "6.00am-5.59am: $1.50 for 1st hr; $0.80 for sub. ½ hr or part thereof.",
+        "saturdays": "6.00am-5.59am: $1.60 for 1st hr; $0.80 for sub. ½ hr or part thereof.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "central-north-north-east-yewtee-point",
+      "name": "YewTee Point",
+      "category": "central-north-north-east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "$1.53 for 1st hr; $0.98 for sub. ½ hr or part thereof.",
+        "weekdaysAfter5Or6pm": "$1.53 for 1st hr; $0.98 for sub. ½ hr or part thereof.",
+        "saturdays": "$1.61 for 1st hr; $0.98 for sub. ½ hr or part thereof.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-aperia",
+      "name": "Aperia",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-6.29pm: $1.64 for 1st hr or part thereof; $1.09 for every sub. 15min or part thereof",
+        "weekdaysAfter5Or6pm": "6.30pm-9.59pm: Free Parking; 10pm-11.59pm: $2.55 per entry",
+        "saturdays": "12.00am to 11.59pm: Free first 1 hour*; Per entry charge is $2.55 for subsequent hours; Whole day max cap: $20",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-bedok-mall",
+      "name": "Bedok Mall",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm: $1.55 for 1st hr, $0.40 for sub. 15min",
+        "weekdaysAfter5Or6pm": "6pm-11.59pm: $2.60 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "east-century-square",
+      "name": "Century Square",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $1.35 for 1st hr; $0.70 every 30min or part thereof.",
+        "weekdaysAfter5Or6pm": "6.01pm-5.59am: $2.60 per entry",
+        "saturdays": "6.00am-5.59pm: $1.60 for 1st hr; $0.70 every 30min or part thereof.; 6.01pm-5.59am: $2.60 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-changi-airport-hub-and-spoke-car-park-open-air-car-park-between-t2-and-jetquay",
+      "name": "Changi Airport Hub & Spoke Car Park (Open-air car park between T2 and JetQuay)",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "S$0.60/15 min block (Limited parking spaces and on a first-come, first-served basis)",
+        "weekdaysAfter5Or6pm": "S$0.60/15 min block (Limited parking spaces and on a first-come, first-served basis)",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "east-changi-airport-t1-jewel-car-park",
+      "name": "Changi Airport T1/Jewel Car Park",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Short-term Parking (B2M and B2): First 90 min; S$0.65/15 min block Subsequent 30 min or part thereof S$5/30 min General Parking (B3 to B5): S$0.65/15 min block",
+        "weekdaysAfter5Or6pm": "Short-term Parking (B2M and B2): First 90 min; S$0.65/15 min block Subsequent 30 min or part thereof S$5/30 min General Parking (B3 to B5): S$0.65/15 min block",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "east-changi-airport-t2-t3-t4-car-parks-a-and-b",
+      "name": "Changi Airport T2, T3, T4 Car Parks A & B",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "S$0.65/15 min block",
+        "weekdaysAfter5Or6pm": "S$0.65/15 min block",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "east-changi-city-point",
+      "name": "Changi City Point",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $2.00 for 1st hr; $1.15 for sub. 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am: $2.72 per entry",
+        "saturdays": "6.00am-6.00pm: $2.00 for 1st hr; $1.15 for sub. 30min; 6.00pm-6.00am: $2.7 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-changi-village-hotel",
+      "name": "Changi Village Hotel",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.00pm: $4.00 for 1st hr; $3.00 for sub. hr",
+        "weekdaysAfter5Or6pm": "Monday - Thursday 6.00pm-5.00am: $6.50 per entry Friday 5.00pm-12.00am: $4.00 for 1st hr, $3.00 for sub. hr; 12.00am-5.00am: $6.50 per entry",
+        "saturdays": "6.00am-6.00am next day: $4.00 for 1st hr, $3.00 for sub. hr",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-city-plaza",
+      "name": "City Plaza",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.00pm: $1.20 for 1st hr; $0.70 for next sub. 30min",
+        "weekdaysAfter5Or6pm": "5.00pm-8.00am the following day: $1.50 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "8am-8am the following day: $1.50 per entry"
+      }
+    },
+    {
+      "id": "east-d-resort",
+      "name": "D'Resort",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Mon-Thu (excluding PH, Eve of PH & Sch Holiday) $0.026/min; Max/day: $17; Fri-Sun (Including PH, Eve of PH & Sch Holiday) $0.035/min; Max/day: $21.",
+        "weekdaysAfter5Or6pm": "Mon-Thu (excluding PH, Eve of PH & Sch Holiday) $0.026/min; Max/day: $17; Fri-Sun (Including PH, Eve of PH & Sch Holiday) $0.035/min; Max/day: $21.",
+        "saturdays": "Fri-Sun (Including PH, Eve of PH & Sch Holiday) $0.035/min; Max/day: $21.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-downtown-east",
+      "name": "Downtown East",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Mon-Thu (excluding PH, Eve of PH & Sch Hol) Bef 5pm: $0.028/min; Max/day: $16; Free weekday 12.00pm-2.00pm parking",
+        "weekdaysAfter5Or6pm": "Mon-Thu (excluding PH, Eve of PH & School Holiday) 5.00pm-12.00am: $2.45 per entry. Max/day:$16; Fri: $3.40 per entry.",
+        "saturdays": "Fri-Sat (Including PH, Eve of PH & School Holiday) $0.030 per min; 5.00pm-12.00am: $3.40 per entry. Max/day: $20.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-east-coast-park-e1-e2-e3-off-street",
+      "name": "East Coast Park E1/E2/E3 Off-Street",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-10.30pm: 60¢ per 30min (capped at $5.00 for 10.30pm-7.00am)",
+        "weekdaysAfter5Or6pm": "7.00am-10.30pm: 60¢ per 30min (capped at $5.00 for 10.30pm-7.00am)",
+        "saturdays": "7.00am-10.30pm: 60¢ per 30min (capped at $5.00 for 10.30pm-7.00am)",
+        "sundaysPublicHolidays": "7.00am-10.30pm: 60¢ per 30min (capped at $5.00 for 10.30pm-7.00am)"
+      }
+    },
+    {
+      "id": "east-eastpoint-mall",
+      "name": "Eastpoint Mall",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: $1.30 for 1st hr or part thereof, $0.65 for sub. 30min or part thereof.",
+        "weekdaysAfter5Or6pm": "Daily: $1.30 for 1st hr or part thereof, $0.65 for sub. 30min or part thereof.",
+        "saturdays": "Daily: $1.30 for 1st hr or part thereof, $0.65 for sub. 30min or part thereof.",
+        "sundaysPublicHolidays": "Daily: $1.30 for 1st hr or part thereof, $0.65 for sub. 30min or part thereof."
+      }
+    },
+    {
+      "id": "east-grand-mercure-roxy-hotel",
+      "name": "Grand Mercure Roxy Hotel",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: $1.60 per hr",
+        "weekdaysAfter5Or6pm": "Daily: $1.60 per hr",
+        "saturdays": "Daily: $1.60 per hr",
+        "sundaysPublicHolidays": "Daily: $1.60 per hr"
+      }
+    },
+    {
+      "id": "east-holiday-inn-express-singapore-katong",
+      "name": "Holiday Inn Express Singapore Katong",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.01am-10.00am: $0.50 for 1st hr, $0.25 per 15min; 10.01am-6.00pm: $1.00 for 1st hr; $0.32 for sub. 15min.",
+        "weekdaysAfter5Or6pm": "6.01pm-10.00pm: $2.00 for 1st hr, $0.50 per 15min; 10.01pm-6.00am: $2.80 per entry",
+        "saturdays": "6.01am-10.00am: $0.60 for 1st hr, $0.45 per 15min; 10.01am-9.00pm: $2.50 for 1st hr, $0.60 per 15min. 9.01pm-6.00am: $2.80 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-hotel-indigo-singapore-katong",
+      "name": "Hotel Indigo Singapore Katong",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.01am-10.00am: $0.50 for 1st hr, $0.25 per 15min; 10.01am-6.00pm: $1.00 for 1st hr; $0.32 for sub. 15min.",
+        "weekdaysAfter5Or6pm": "6.01pm-10.00pm: $2.00 for 1st hr, $0.50 per 15min; 10.01pm-6.00am: $2.80 per entry",
+        "saturdays": "6.01am-10.00am: $0.60 for 1st hr, $0.45 per 15min; 10.01am-9.00pm: $2.50 for 1st hr, $0.60 per 15min. 9.01pm-6.00am: $2.80 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-i12-katong",
+      "name": "i12 Katong",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-9:59am: $0.61 for 1st hr; $0.25 for sub. 15min; 10am-5:59pm: $1.09 for 1st hr, $0.32 for sub. 15min",
+        "weekdaysAfter5Or6pm": "6pm-5:59am: $3.08 per entry",
+        "saturdays": "6.00am- 9:59am: $0.71 for 1st hr, $0.45 for sub 15 min; 10am- 5:59pm: $1.50 for 1st 30min; $0.66 for sub. 15min; 6pm-5:59am: $3.20 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-ikea-tampines",
+      "name": "IKEA (Tampines)",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily 7.00am-11.00pm: free",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "-",
+        "sundaysPublicHolidays": "-"
+      }
+    },
+    {
+      "id": "east-katong-shopping-centre",
+      "name": "Katong Shopping Centre",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $1.20/30min",
+        "weekdaysAfter5Or6pm": "Aft 6.00pm: $2.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "$2 per entry"
+      }
+    },
+    {
+      "id": "east-katong-square",
+      "name": "Katong Square",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.01am-10.00am: $0.50 for 1st hr, $0.20 for sub. 15min; 10.01am-6.00pm: $1.00 for 1st hr; $0.30 for sub. 15min.",
+        "weekdaysAfter5Or6pm": "6.01pm-10.00pm: $2.00 for 1st hr; $0.50 for sub. 15 min; 10.01pm-6.00am: $2.50 per entry",
+        "saturdays": "6.01am-10.00am: $0.60 for 1st hr; $0.40 for sub. 15min; 10.01am-9.00pm: $2.00 for 1st hr; $0.50 for sub. 15min; 9.01pm-6.00am: $2.50 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-katong-v",
+      "name": "Katong V",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "$1.64 for the first 1 hour; $0.41 for sub. 15min",
+        "weekdaysAfter5Or6pm": "Per Entry: $2.45 (6.00pm to midnight)",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "east-kinex-mall",
+      "name": "KINEX Mall",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "2.00am-6.00pm:$1.80 for the first hour; $0.50 for sub. 15min",
+        "weekdaysAfter5Or6pm": "6.00pm-2.00am: $2.40 per entry (Grace Period: 10 min)",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "east-lifelong-learning-institute",
+      "name": "Lifelong Learning Institute",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $1.15 per 30min; 12.00am-6.00am next day: $12 per entry",
+        "weekdaysAfter5Or6pm": "6.00pm-12.00am: $2.00 per entry",
+        "saturdays": "6.00am-1.00pm: $1.15 per 30 min block; 1.00pm-12.00am: $3 per entry; 12.00am-6.00am next day: $12 per entry",
+        "sundaysPublicHolidays": "6am-12am: $3 per entry; 12am-6am next day: $12 per entry"
+      }
+    },
+    {
+      "id": "east-ntuc-income-tampines-junction",
+      "name": "NTUC Income Tampines Junction",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $1.00 per 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am next day: $2.50 per entry",
+        "saturdays": "6.00am-6.00am next day: $3.00 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-parkway-parade",
+      "name": "Parkway Parade",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "2.00am-5.59pm: $1.75 first hour; $0.44 for sub. 15min (or part thereof)",
+        "weekdaysAfter5Or6pm": "6.00pm-1.59am: $3.49/entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "east-paya-lebar-green",
+      "name": "Paya Lebar Green",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $2.30 per hr.",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am next day: $3.00 per entry",
+        "saturdays": "6.00am-1.00pm: $2.30 per hr. 1.00pm-6.00am next day: $3.00 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-roxy-square",
+      "name": "Roxy Square",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $0.67 for 1st 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-12.00am: $2.80 per entry. 12.00am-7.00am the following day: $0.79 for sub. 30min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "east-siglap-centre",
+      "name": "Siglap Centre",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-6.00pm: $1.68 for the first 1 hour; $0.42 for sub. 15min",
+        "weekdaysAfter5Or6pm": "Per Entry: $2.45 (6.00pm to midnight)",
+        "saturdays": "12.00am-6.00pm: $1.85 for the first 1 hour; $0.46 for sub. 15min; 6.00pm-12.00am: $2.78 Per Entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-singapore-expo",
+      "name": "Singapore Expo",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: $1.80 for 1st hr, $1.80 for 2nd hr; $1.50 for sub. 30 min or part thereof",
+        "weekdaysAfter5Or6pm": "Daily: $1.80 for 1st hr, $1.80 for 2nd hr; $1.50 for sub. 30 min or part thereof",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "east-singapore-university-of-technology-and-design",
+      "name": "Singapore University of Technology and Design",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: $0.02 per min",
+        "weekdaysAfter5Or6pm": "Daily: $0.02 per min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "east-singpost-centre",
+      "name": "SingPost Centre",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am to 5.59pm: $1.90 for 1st hr, $1.00 for sub ½ hr or part thereof",
+        "weekdaysAfter5Or6pm": "6.00pm to 5.59am (the next day): $3.00 per entry",
+        "saturdays": "6.00am to 12.59pm: $1.90 for 1st hr; 1.00pm to 5.59am (the next day): $3.00 per entry",
+        "sundaysPublicHolidays": "$3.00 per entry"
+      }
+    },
+    {
+      "id": "east-tampines-1",
+      "name": "Tampines 1",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $1.40 for 1st hr; $0.95/30min",
+        "weekdaysAfter5Or6pm": "6.00pm-5.59am: $2.70 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "east-tampines-mall",
+      "name": "Tampines Mall",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm: $1.35 for 1st hr; $0.45 for sub. 15min or part thereof",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm: $2.65 per entry",
+        "saturdays": "3.00am-5.59pm: $2.65 for 1st 2hrs; $0.45 for sub. 15min or part thereof; 6.00pm-11.59pm: $2.65 per entry.12.00am-2.59am: $0.45 for sub. 15min or part thereof",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-tampines-plaza-1-and-2",
+      "name": "Tampines Plaza 1 & 2",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.00pm: $1.05 per 30min",
+        "weekdaysAfter5Or6pm": "5.00pm to 1.00am: $2.60 per entry; 1.00am to 8.00am: $2.10 for 1st 120 min; $1.05 sub. 30min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "8.00am-1.00am: $2.60 per entry; 1.00am to 8.00am: $2.10 for 1st 120 min; $1.05 sub. 30min"
+      }
+    },
+    {
+      "id": "east-tanjong-katong-complex",
+      "name": "Tanjong Katong Complex",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-10.30pm: 60¢ per 30min (capped at $5.00 for 10.30pm-7.00am)",
+        "weekdaysAfter5Or6pm": "7.00am-10.30pm: 60¢ per 30min (capped at $5.00 for 10.30pm-7.00am)",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "east-telepark",
+      "name": "Telepark",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: 7.00am-10.00pm: $1.64 for 1st hr, $1.09 per sub. 30min",
+        "weekdaysAfter5Or6pm": "10.00pm-6.59am next day: $2.18 per hr (additional carpark exit surcharge of $22.00)",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "east-union-food-industrial-centre",
+      "name": "Union Food Industrial Centre",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-6.00pm: $0.49 per 10 min",
+        "weekdaysAfter5Or6pm": "6.00pm-11.00pm: $3.05 per entry. 11.00pm-8.00am next day: $4.36 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "east-village-hotel-katong-ex-paramount-hotel",
+      "name": "Village Hotel Katong (Ex Paramount Hotel)",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.59pm: $1.64 for 1st hr; $0.41 for sub. 15min",
+        "weekdaysAfter5Or6pm": "6.00pm-12.00am: $2.45 per entry",
+        "saturdays": "8.00am-5.59pm: $1.64 for 1st hr; $0.41 for sub. 15min. 6.00pm-12.00am: $2.45 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "east-white-sands-shopping-centre",
+      "name": "White Sands Shopping Centre",
+      "category": "east",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $1.35 for 1st hr; $0.90/30min",
+        "weekdaysAfter5Or6pm": "6.00pm-5.59am: $2.45 per entry",
+        "saturdays": "12.00am-5.59pm: $1.50 for 1st hr or part thereof; $1.10 every 30min or part thereof; 6.00pm-11.59pm: $2.45 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-10-raeburn-park",
+      "name": "10 Raeburn Park",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-4.59pm : $2.57 for 1st hr or part thereof, $1.26 sub. 30 min or part thereof.",
+        "weekdaysAfter5Or6pm": "5.00pm-6.59am next day: $2.57 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7am-6.59am next day: $2.57 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-1557-keppel-road",
+      "name": "1557 Keppel Road",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $5.45 for 1st 2 hrs, $1.26 every sub 30min.",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am (next day): $2.67 per entry.",
+        "saturdays": "7.00am-6.00pm: $2.57 for 1st hr, $1.26 every sub. 30 min. 6.00pm-7.00am next day: $2.67 per entry",
+        "sundaysPublicHolidays": "7am-7am next day: $2.67 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-18-robinson",
+      "name": "18 Robinson",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm: $3.03 half hourly",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm: $3.24 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "12.00am to 11.59pm: $3.24 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-50-armenian-st",
+      "name": "50 Armenian St",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-11.00am: $1.31 per 30 min. 11.00am-5.00pm: $1.53 per 30 min.",
+        "weekdaysAfter5Or6pm": "5.00pm-7.00am:$0.65 per 30 min.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-2.00pm: $0.65 per 30 min. 2.00pm-5.00pm: $0.82 per 30 min. 5.00pm-7.00am:$0.65 per 30 min."
+      }
+    },
+    {
+      "id": "south-cbd-61-robinson",
+      "name": "61 Robinson",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.00pm: $2.40 per 30min",
+        "weekdaysAfter5Or6pm": "5.00pm-12.00am: $3.00 per entry. $20.00 per entry after 12midnight",
+        "saturdays": "Charges same as weekdays, but $2.50 per entry after 1.00pm",
+        "sundaysPublicHolidays": "7.00am-12.00am: $3.00 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-amara-hotel",
+      "name": "Amara Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-4.59pm: $2.20 per 30 min",
+        "weekdaysAfter5Or6pm": "5.00pm-7.59am (next day) : $3.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "8.00am-7.59am the following day: $3.00 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-asia-square",
+      "name": "Asia Square",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $1.10 per 10 min or part thereof.",
+        "weekdaysAfter5Or6pm": "6.00pm-6.59am: $5.50 per entry.",
+        "saturdays": "7.00am-6.59am next day: $5.50 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-bangkok-bank-building",
+      "name": "Bangkok Bank Building",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $2.50 per 30min or part thereof.",
+        "weekdaysAfter5Or6pm": "5.00pm-11.00pm: $3.20 per 30min (Last entry 7.00pm)",
+        "saturdays": "7.00am-3.00pm: $2.50 per 30min. 3.00pm-11.00pm: $3.20 per 30min (Last Entry 3.00pm)",
+        "sundaysPublicHolidays": "Closed"
+      }
+    },
+    {
+      "id": "south-cbd-beach-centre",
+      "name": "Beach Centre",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $2.16 for 1st 30min; $1.62 per sub.30min",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am the following day: $4.32 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-7.00am the following day: $4.32 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-berjaya-hotel",
+      "name": "Berjaya Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.30am-5.00pm: $1.00 per 30min",
+        "weekdaysAfter5Or6pm": "5.00pm-10.00pm: $1.00 per hr; After 10.00pm: Free",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "8.30am-10.00pm: $1.00 per hr; 10.00pm-8.30pm: Free"
+      }
+    },
+    {
+      "id": "south-cbd-bugis-junction",
+      "name": "Bugis Junction",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm: $2.60 for 1st hr; $0.65 for sub. 15min or part thereof",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm:Mon-Thu: $3.30 per entry. Fri: $3.30 for 1st 2 hrs; $0.65 for sub. 15 min or part thereof",
+        "saturdays": "$3.30 for 1st 2 hrs; $0.65 for sub. 15 min or part thereof.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-bugis",
+      "name": "Bugis+",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm: $2.20 for 1st hr; $0.55 for sub. 15 min",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm: Mon-Thu: $3.30 per entry; Fri: $3.30 for 1st 2hrs; $0.55 for sub. 15 min.",
+        "saturdays": "$3.30 for 1st 2hrs; $0.55 for sub. 15 min",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-burlington-square",
+      "name": "Burlington Square",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-4.59pm: $0.04 per min.",
+        "weekdaysAfter5Or6pm": "5.00pm-6.59am: $2.20 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-capitagreen",
+      "name": "CapitaGreen",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $3.20 every 30 min",
+        "weekdaysAfter5Or6pm": "6.00pm-6.59am (next day): $3.80 per entry",
+        "saturdays": "7.00am-12.59pm: $3.20 every 30 min; 1pm-6.59am (next day): $3.80 per entry",
+        "sundaysPublicHolidays": "$3.80 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-capital-square",
+      "name": "Capital Square",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-6.00pm: $2.40 per 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-8.00am: $3.60 per entry",
+        "saturdays": "8.00am to 8.00am next day: $3.60 per entry",
+        "sundaysPublicHolidays": "8.00am to 8.00am next day: $3.60 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-capital-tower",
+      "name": "Capital Tower",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $2.90 every 30 min",
+        "weekdaysAfter5Or6pm": "6.00pm-6.59am next day: $3.80 per entry",
+        "saturdays": "7.00am-12.59pm: $2.90 every 30 min; 1.00pm-6.59am next day: $3.80 per entry",
+        "sundaysPublicHolidays": "7.00am-6.59am next day: $3.80 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-capitol-piazza",
+      "name": "Capitol Piazza",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "11.00am-5.59pm: $2.45 for 1st hr, $0.55 for sub 15 min.",
+        "weekdaysAfter5Or6pm": "6.00pm-10.59pm: $3.45 per entry.",
+        "saturdays": "Sat-Mon 11.00am-10.59am: $2.20 for 1st 2 hr, $0.55 for sub 15 min.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-carlton-hotel",
+      "name": "Carlton Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-10.00pm: $3.50 for 1st hr; $1.50 for for sub. ½ hr or part thereof.",
+        "weekdaysAfter5Or6pm": "10.01pm-6.59am: $6.50 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-centennial-tower",
+      "name": "Centennial Tower",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $3.90 for 1st hr; $1.95 per sub.½ hr",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am: $3.00 per entry. Mon-Thurs (Overnight Parking): 12.00am-6.59am: $3.90 for 1st hr; $1.95 per sub.½ hr",
+        "saturdays": "7.00am-1.59am: $2.80 for 1st 2hrs; $1.40 per sub.½ hr. Fri/Sat-Sun/PH (Overnight Parking): 2am-6.59am: $3.90 for 1st hr; $1.95 per sub.½ hr",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-central-mall",
+      "name": "Central Mall",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.01am-5.00pm: $2.40 for 1st hr; $1.20 for sub. 30min",
+        "weekdaysAfter5Or6pm": "5.01pm-7.00am next day: $3.60 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.01am-7.00am next day: $3.60 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-central",
+      "name": "Central ©",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.00pm: $2.24 for 1st hr or part thereof; $1.12 for sub. ½ hr or part thereof",
+        "weekdaysAfter5Or6pm": "5.00pm-6.00am next day: $3.56 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "6.00am-5.59am the next day: $3.56 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-chijmes",
+      "name": "Chijmes",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.59pm: $0.65 per 15 min.",
+        "weekdaysAfter5Or6pm": "6.00pm-10.59pm: Sun-Thurs: $0.71 per 15 min. Fri: $0.76 per 15 min. 11.00pm-7.59am: Sun-Thurs: $0.50 per 15 min. Fri: $0.55 per 15 min.",
+        "saturdays": "8.00am-5.59pm: $0.71 per 15 min. Fri, Sat, PH Eve, PH: 6.00pm-10.59pm: $0.76 per 15 min. 11.00pm-7.59am: $0.55 per 15 min.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-china-square-central",
+      "name": "China Square Central",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-6.00pm: $1.90 per ½ hr or part thereof.",
+        "weekdaysAfter5Or6pm": "6.00pm-8.00am next day: $3.20 per entry. (12 midnight-6.00am: Closed)",
+        "saturdays": "6.00am-8.00am next day: $3.20 per entry. (12 midnight-6.00am: Closed)",
+        "sundaysPublicHolidays": "8.00am-6.00am next day: $3.20 per entry. (12 midnight-6am: Closed)"
+      }
+    },
+    {
+      "id": "south-cbd-chinatown-point",
+      "name": "Chinatown Point",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.01am-5.00pm: $1.96 (with 9% GST) for every 30min or part thereof.",
+        "weekdaysAfter5Or6pm": "5.01pm-7.00am: $3.82 (with 9% GST) per entry.",
+        "saturdays": "7.01am-5.00pm: $1.96 (with 9% GST) for every 30min or part thereof. 5.01pm-7.00am: $3.82 (with 9% GST) per entry.",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-city-gate",
+      "name": "City Gate",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-4.59pm: $2.00 per hr.",
+        "weekdaysAfter5Or6pm": "5.00pm-11.59pm: $3.00 per entry; 12.00am-6.59am the following day: $4.36 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-11.59pm: $3.00 per entry; 12.00am-6.59am the following day: $4.36 per entry."
+      }
+    },
+    {
+      "id": "south-cbd-clarke-quay",
+      "name": "Clarke Quay",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.59am (next morning): 1st hour @ $1.60, $0.55 for subsequent 15 min or part thereof",
+        "weekdaysAfter5Or6pm": "7.00am-6.59am (next morning): 1st hour @ $1.60, $0.55 for subsequent 15 min or part thereof",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am to 6.59am (next morning): $3.00 per entry."
+      }
+    },
+    {
+      "id": "south-cbd-clarke-quay-central",
+      "name": "Clarke Quay Central",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.00pm: $2.24 for 1st hr or part thereof; $1.12 for sub 30min or part thereof.",
+        "weekdaysAfter5Or6pm": "5.00pm-6.00am the followng day: $3.56 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "6.00am-5.59am the followng day: $3.56 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-conrad-centennial-hotel",
+      "name": "Conrad Centennial Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $3.90 for 1st hr; $1.95 per sub.½ hr (Millenia Singapore - Basement Carpark)",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am: $3 per entry. Mon-Thurs (Overnight Parking): 12.00am-6.59am: $3.90 for 1st hr; $1.95 per sub.½ hr",
+        "saturdays": "7.00am-1.59am: $2.80 for 1st 2hrs; $1.40 per sub. hr. Fri/Sat-Sun/PH (Overnight Parking): 2am-6.59am: $3.90 for 1st hr; $1.95 per sub.½ hr",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-copthorne-king-s-hotel",
+      "name": "Copthorne King's Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-12.00am: $4.00 for 1st hr; $1.50 for sub ½ hr",
+        "weekdaysAfter5Or6pm": "12.00am-7.00am (next day): $4.00 for 1st hr; $2 for sub ½ hr",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-duo-tower",
+      "name": "DUO Tower",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.59pm: $3.05 for 1st hr, $0.81 for sub 15min",
+        "weekdaysAfter5Or6pm": "6.00pm to 11.59pm $3.82/entry; 12.00am-7.59am: $3.82/entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "12.00am-11.59pm: $3.82/entry"
+      }
+    },
+    {
+      "id": "south-cbd-far-east-square",
+      "name": "Far East Square",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $4.36 for 1st hr; $1.09 sub 15 min",
+        "weekdaysAfter5Or6pm": "6.00pm-12.00am: $3.27 per entry.",
+        "saturdays": "$3.27 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-far-eastern-bank-building",
+      "name": "Far Eastern Bank Building",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $2.50 per 30min",
+        "weekdaysAfter5Or6pm": "6.30pm-7.00am: $3.20 per entry",
+        "saturdays": "7.00am-1.00pm: $2.50 per 30min; 1.00pm-7.00am: $3.20 per entry",
+        "sundaysPublicHolidays": "Closed"
+      }
+    },
+    {
+      "id": "south-cbd-fortune-centre",
+      "name": "Fortune Centre",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $3.25 per hr",
+        "weekdaysAfter5Or6pm": "5.00pm-7.00am next day: $5.60 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-fraser-residence-river-promenade",
+      "name": "Fraser Residence River Promenade",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.01am-6.00pm: $4.00 for 1st hr; $2.50 for sub hr or part thereof.",
+        "weekdaysAfter5Or6pm": "6.01pm-7.00am: $4.50 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.01am-6.00pm: $4.50 per entry. 6.01pm-7.00am: $4.50 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-fu-lu-shou-complex",
+      "name": "Fu Lu Shou Complex",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am to 5.00pm: $1.20 per 30min",
+        "weekdaysAfter5Or6pm": "5.00pm-11pm: $2.20 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-fullerton-hotel",
+      "name": "Fullerton Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.01am-6.00pm: $1.30 per 10 min",
+        "weekdaysAfter5Or6pm": "6.01pm-8pm: $6.90 per entry. 8.01am-12.00am: $1.30 per 10 min. 12.01am-7.00am-$8 per entry",
+        "saturdays": "7.01am-12.00am: $6.90 per entry; 12.01am-7.00am-$8 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-funan",
+      "name": "Funan",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm: $2.40 for 1st hr, $0.65 for sub 15min.",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm: $3.30 per entry.",
+        "saturdays": "12.00am-2.59pm: Every 15min of part thereof at $0.65. 3am-5.59pm: $2.60 for 1st 2hr, $0.65 for sub 15min or part thereof . 6.00pm to 11.59pm: $3.30 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-furama-city-centre-singapore",
+      "name": "Furama City Centre Singapore",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "5.59am-6.00pm: $1.70 per 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-5.59am the followng day: $3.21 per entry",
+        "saturdays": "Same as wkdays",
+        "sundaysPublicHolidays": "5.59am-6.00pm: $3.21 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-furama-riverfront-singapore",
+      "name": "Furama Riverfront Singapore",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $1.07 per ½ hr",
+        "weekdaysAfter5Or6pm": "5.00pm-7.00am the followng day: $6.42 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-genting-centre",
+      "name": "Genting Centre",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00pm: $3.00 for 1st hr, $2.00 for sub 30min.",
+        "weekdaysAfter5Or6pm": "7.00pm-7.00am the followng day: $3.00 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-7.00pm: $3.00 per entry. After 7.00pm: $3.00 per entry."
+      }
+    },
+    {
+      "id": "south-cbd-golden-landmark-shopping-complex",
+      "name": "Golden Landmark Shopping Complex",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.00pm: $2.35 for 1st hr $1.07 for sub 30min or part thereof",
+        "weekdaysAfter5Or6pm": "5.00pm-8.00am: $2.68 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "8.00am-8.00am the following day: $2.68 per entry."
+      }
+    },
+    {
+      "id": "south-cbd-golden-mile-tower",
+      "name": "Golden Mile Tower",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00pm: $2.82 per hr",
+        "weekdaysAfter5Or6pm": "7.00pm-7.00am the following day: $2.31 per hr",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-gr-id",
+      "name": "GR.iD",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $3.20 for 1st hr, $1.80 sub 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-10.59pm: $4.50 per entry. 11pm-6.59am: $5.50 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7am-11.59pm: $4.50 per entry. 12.00am-6.59am: $5.50 per entry."
+      }
+    },
+    {
+      "id": "south-cbd-grand-copthorne-waterfront-hotel",
+      "name": "Grand Copthorne Waterfront Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $3.75 for 1st hr; $2.14 for sub. hr",
+        "weekdaysAfter5Or6pm": "5.00pm-7.00am next day: $4.28 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7am to 7am next day: $5.00 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-grand-park-city-hall-hotel",
+      "name": "Grand Park City Hall Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.00pm: $3.28 for 1st hr; $1.55 for sub. 30 min",
+        "weekdaysAfter5Or6pm": "5.00pm-8.00am next day: $5.35 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-great-eastern-centre",
+      "name": "Great Eastern Centre",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.00pm: $2.30 per 30min (Car park at China square central; B2 closed from 12.00am-6.00am daily)",
+        "weekdaysAfter5Or6pm": "5.00pm-8.00am the following day: $3.30 per entry",
+        "saturdays": "8.00am-8.00am the following day: $3.30 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-great-world-city",
+      "name": "Great World City",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.01am-5.00pm: $1.80 per hr + GST; $0.90 + GST every sub 30min",
+        "weekdaysAfter5Or6pm": "5.01pm-6.00am: $3.50 per entry + GST",
+        "saturdays": "6.01am to 6.00am next day: $1.80 per hr + GST; $0.90 + GST every sub 30min. (Max. of $6 per entry + GST)",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-guoco-midtown",
+      "name": "Guoco Midtown",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Car Park A: 7.00am-4.59pm: $2.80 for 1st hr; $1.40 for sub. 30 min. Car Park B: 7.00am-4.59pm: $2.40 for 1st hr; $1.20 for sub. 30 min.",
+        "weekdaysAfter5Or6pm": "Car Park A: 5.00pm-6.59am: $3.20 per entry. Car Park B: 5.00pm-6.59am: $3.60 per entry.",
+        "saturdays": "Car Park A & B: 7.00am-6.59am (next day): $1.20 per 30 min; capped at $3.20 per day.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-guoco-midtown-ii",
+      "name": "Guoco Midtown II",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.59am: $2.80 for 1st hr; $1.40 for every sub. 30 min.",
+        "weekdaysAfter5Or6pm": "7.00am-6.59am: $2.80 for 1st hr; $1.40 for every sub. 30 min.",
+        "saturdays": "7.00am-6.59am: $1.40 per 30 min.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-guoco-tower",
+      "name": "Guoco Tower",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-4.59pm: $4.10 per 30 min for Carpark A. $2.50 per 30 min for Carpark B.",
+        "weekdaysAfter5Or6pm": "5.00pm-6.59am: $3.50 per entry.",
+        "saturdays": "7.00am-6.59am (the next day): $3.50 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-harbourfront-centre",
+      "name": "Harbourfront Centre",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $1.60 for 1st hr; $0.80 for sub. 30 min",
+        "weekdaysAfter5Or6pm": "6.00pm-4.00am: $3.20 per entry; 4.00am-7.00am: $2.50 per hr",
+        "saturdays": "7.00am-6.00pm: $1.80 for 1st hr; $0.90 for sub. 30 min. 6.00pm-4.00am: $3.50 per entry; 4.00am-7.00am: $2.50 per hr.",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-havelock-2",
+      "name": "Havelock 2",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $1.60 per 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-6.59am: $3.20 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-6.59am next day: $3.20 per entry."
+      }
+    },
+    {
+      "id": "south-cbd-holiday-inn-singapore-atrium",
+      "name": "Holiday Inn Singapore Atrium",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00pm: S$2.00 per hr",
+        "weekdaysAfter5Or6pm": "7.00am-7.00pm: S$2.00 per hr",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-hong-leong-building",
+      "name": "Hong Leong Building",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $3.00 per 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-6.59am next day: $2.00 per hr",
+        "saturdays": "7.00am-12.59pm: $3.00 per 30min; 1.00pm-6.59am: $2.00 per hr",
+        "sundaysPublicHolidays": "7.00am-6.59am next day: $2.00 per hr"
+      }
+    },
+    {
+      "id": "south-cbd-hotel-grand-pacific",
+      "name": "Hotel Grand Pacific",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $1.50 per 30 min.",
+        "weekdaysAfter5Or6pm": "5.00pm-7.00am next day: $4.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am to 7.00am next day: $4.00 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-hub-synergy-point",
+      "name": "Hub Synergy Point",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $2.60 per hr",
+        "weekdaysAfter5Or6pm": "6.00pm-12.00am: $1.00 per hr",
+        "saturdays": "7.00am-6.00pm: $2.60 per hr; 6.00pm-12.00am: $1.00 per hr",
+        "sundaysPublicHolidays": "7.00am-12.00am next day: $1.00 per hr"
+      }
+    },
+    {
+      "id": "south-cbd-ibis-singapore-on-bencoolen-hotel",
+      "name": "Ibis Singapore On Bencoolen Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $1.64 per 30min.",
+        "weekdaysAfter5Or6pm": "5.00pm-7.00am next day: $4.58 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-icon-village",
+      "name": "Icon Village",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $1.64 per ½ hr or part thereof.",
+        "weekdaysAfter5Or6pm": "5.00pm-7.00am next day: $3.27 per entry",
+        "saturdays": "7.00am-1.00pm:$1.64 per ½ hr or part thereof. 1.00pm-7.00am next day: $3.27 per entry",
+        "sundaysPublicHolidays": "7.00am-7.00am next day: $3.27 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-income-at-raffles",
+      "name": "Income At Raffles",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "2.00am-6.30pm: $3.20 per 30min",
+        "weekdaysAfter5Or6pm": "6.30pm-2.00am the following day: $3.70 per entry",
+        "saturdays": "2.00am-2.00pm: $3.20 per 30min; 2.00pm-2.00am the following day: $3.70 per entry.",
+        "sundaysPublicHolidays": "2.00am-6.29am: $3.20 per 30min; 6.30am-2.00am the following day: $3.70 per entry."
+      }
+    },
+    {
+      "id": "south-cbd-inter-continental-singapore-hotel",
+      "name": "Inter-continental Singapore Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm: $2.60 for 1st hr; $0.43 for sub. 10min",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm:Mon-Thu: $3.30 per entry. Fri: $3.30 for 1st 2 hrs; $0.35 for sub. 10 min or part thereof",
+        "saturdays": "12.00am-11.59pm:$3.30 for 1st 2 hrs; $0.35 for sub. 10 min or part thereof.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-intercontinental-singapore-robertson-quay",
+      "name": "InterContinental Singapore Robertson Quay",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $3.50 for 1st hr, $2.00 for next sub hr.",
+        "weekdaysAfter5Or6pm": "6.00pm-10.00pm: $5.00 per entry. 10.00pm-7.00am the following day: $2.00 for next sub 30 min.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-international-plaza",
+      "name": "International Plaza",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $2.20 per 30 min",
+        "weekdaysAfter5Or6pm": "5.00pm-7.00am the following day: $3 per entry",
+        "saturdays": "7.00am-3pm: $2.20 per 30 min; 3pm-7.00am the following day: $3 per entry",
+        "sundaysPublicHolidays": "7am-7am the following day: $3 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-keck-seng-tower",
+      "name": "Keck Seng Tower",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-6.00pm: $2.50 per ½ hr",
+        "weekdaysAfter5Or6pm": "6.00pm-10pm: $2.50 per entry",
+        "saturdays": "8.00am-2pm: $2.50 per ½ hr; 2pm-10pm: $2.50 per entry",
+        "sundaysPublicHolidays": "Closed"
+      }
+    },
+    {
+      "id": "south-cbd-keppel-bay-tower-harbourfront-tower-one",
+      "name": "Keppel Bay Tower / Harbourfront Tower One",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00pm: $1.03 per ½ hr",
+        "weekdaysAfter5Or6pm": "7.00pm-1am: $3.10 per entry; 1am-7.00am: $3.10 per hr",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-klapsons-the-boutique-hotel",
+      "name": "klapsons, The Boutique Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.30am-6.30pm: $3 for 1st 3hr, $1.50 for next sub 30min",
+        "weekdaysAfter5Or6pm": "6.30pm to 6.30am - $ 4.00",
+        "saturdays": "After 2pm - $4.00",
+        "sundaysPublicHolidays": "$4.00"
+      }
+    },
+    {
+      "id": "south-cbd-landmark-village-hotel",
+      "name": "Landmark Village Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.00pm:$2.35 for 1st hr; $1.07 for sub 30min.",
+        "weekdaysAfter5Or6pm": "5.00pm-8.00am the following day: $2.68 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "8.00am to 8.00am next day: $2.68 per entry."
+      }
+    },
+    {
+      "id": "south-cbd-m-hotel",
+      "name": "M Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $2.80 per 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am next day: $5.80 per entry",
+        "saturdays": "7.00am-1.00pm: $2.80 per 30min; after 1.00pm-7.00am next day: $5.80 per entry",
+        "sundaysPublicHolidays": "7.00am to 7.00am next day: $5.80 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-mandarin-oriental-hotel",
+      "name": "Mandarin Oriental Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Mon-Thu: 7.00am-5.00pm: $3.27 for 1st 2hrs; $1.64 per ½ hr for sub. ½ hr (Car Park at Marina Square)",
+        "weekdaysAfter5Or6pm": "Mon-Thu: 5.00pm-11.00pm: $2.25 per entry; 11.00pm-7.00am: $1.12 per ½ hr",
+        "saturdays": "Fri/Sat-Sun/PH: 7.00am-2.00am :$2.44 for 1st 2 hrs; $1.22 per hr for sub. 2hrs; $1.43 per ½ hr for sub. ½ hr after 4 hrs of parking. 2.00am-7.00am: $1.12 per ½ hr",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-manulife-tower",
+      "name": "Manulife Tower",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $2.60 per 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am next day: $3.20 per entry",
+        "saturdays": "6.00am-8.00pm: $3.20 per entry car park closed at 8.00pm",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-marina-barrage",
+      "name": "Marina Barrage",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "5.00am-6.00pm: $0.025 per min for the 1st 5hr, $0.05 per min for next sub. hr",
+        "weekdaysAfter5Or6pm": "6.01pm-12.00am: $0.02 per min; 12.01am-4.59am: $0.05 per min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-marina-bay-financial-centre-tower-1",
+      "name": "Marina Bay Financial Centre Tower 1",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $1.20 per 10 min block or part thereof",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am the next day: $3.27 for 1st 4hrs; $0.31 for sub. 10 min block or part thereof.",
+        "saturdays": "6.00am-6.00am the next day: $3.27 for 1st 4hrs; $0.31 for sub. 10 min block or part thereof",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-marina-bay-financial-centre-tower-2",
+      "name": "Marina Bay Financial Centre Tower 2",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $1.20 per 10 min block or part thereof",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am the next day: $3.27 for 1st 4hrs; $0.31 for sub. 10 min block or part thereof.",
+        "saturdays": "6.00am-6.00am the next day: $3.27 for 1st 4hrs; $0.31 for sub. 10 min block or part thereof",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-marina-bay-financial-centre-tower-3",
+      "name": "Marina Bay Financial Centre Tower 3",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $1.20 per 10 min block or part thereof",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am the next day: $3.27 for 1st 4hrs; $0.31 for sub. 10 min block or part thereof.",
+        "saturdays": "6.00am-6.00am the next day: $3.27 for 1st 4hrs; $0.31 for sub. 10 min block or part thereof",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-marina-bay-link-mall",
+      "name": "Marina Bay Link Mall",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $1.18 per 10 min block or part thereof",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am the next day: $3.21 for 1st 4hrs; $0.30 for sub. 10 min block or part thereof.",
+        "saturdays": "6.00pm-6.00am the next day: $3.21 for 1st 4hrs; $0.30 for sub. 10 min block or part thereof",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-marina-bay-sands",
+      "name": "Marina Bay Sands",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "$14 for 1st hr, $1.50 for every sub ½ hr. Max charge: $32 per 24 hours",
+        "weekdaysAfter5Or6pm": "$14 for 1st hr, $1.50 for every sub ½ hr. Max charge: $32 per 24 hours",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-marina-mandarin-hotel",
+      "name": "Marina Mandarin Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Mon-Thu: 7.00am-5.00pm: $3.27 for 1st 2hrs; $1.64 per ½ hr for sub. ½ hr (Car Park at Marina Square)",
+        "weekdaysAfter5Or6pm": "Mon-Thu: 5.00pm-11.00pm: $2.25 per entry; 11.00pm-7.00am: $1.12 per ½ hr",
+        "saturdays": "Fri/Sat-Sun/PH: 7.00am-2.00am :$2.44 for 1st 2 hrs; $1.22 per hr for sub. 2hrs; $1.43 per ½ hr for sub. ½ hr after 4 hrs of parking. 2.00am-7.00am: $1.12 per ½ hr",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-marina-one",
+      "name": "Marina One",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $3.00 per 30 min",
+        "weekdaysAfter5Or6pm": "6.00pm-5.590am (next day): $3.50 per entry.",
+        "saturdays": "6.00pm-5.590am (next day): $3.50 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-marina-square",
+      "name": "Marina Square",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Mon-Thu: 7.00am-5.00pm: $3.27 for 1st 2hrs; $1.64 per ½ hr for sub. ½ hr",
+        "weekdaysAfter5Or6pm": "Mon-Thu: 5.00pm-11.00pm: $2.25 per entry; 11.00pm-7.00am: $1.12 per ½ hr",
+        "saturdays": "Fri/Sat-Sun/PH: 7.00am-2am :$2.44 for 1st 2 hrs; $1.22 per hr for sub. 2hrs; $1.43 per ½ hr for sub. ½ hr after 4 hrs of parking. 2am-7.00am: $1.12 per ½ hr",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-millenia-singapore-basement-car-park",
+      "name": "Millenia Singapore (Basement Car Park)",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $3.90 for 1st hr; $1.95 per sub.½ hr",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am: $3 per entry. Mon-Thurs (Overnight Parking): 12.00am-6.59am: $3.90 for 1st hr; $1.95 per sub.½ hr",
+        "saturdays": "7.00am-1.59am: $2.80 for 1st 2hrs; $1.40 per sub.½ hr. Fri/Sat-Sun/PH (Overnight Parking): 2am-6.59am: $3.90 for 1st hr; $1.95 per sub.½ hr",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-millenia-walk-basement-car-park",
+      "name": "Millenia Walk (Basement Car Park)",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $3.90 for 1st hr; $1.95 per sub.½ hr",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am: $3 per entry. Mon-Thurs (Overnight Parking): 12.00am-6.59am: $3.90 for 1st hr; $1.95 per sub.½ hr",
+        "saturdays": "7.00am-1.59am: $2.80 for 1st 2hrs; $1.40 per sub.½ hr. Fri/Sat-Sun/PH (Overnight Parking): 2am-6.59am: $3.90 for 1st hr; $1.95 per sub.½ hr",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-millenia-walk-surface-parking-l1",
+      "name": "Millenia Walk (Surface parking @ L1)",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $7.40 for 1st ½ hr; $2.80 every sub. ½ hr.",
+        "weekdaysAfter5Or6pm": "6.00pm-6.59am: $7.40 for 1st 2hrs; $2.80 every sub. ½ hr.",
+        "saturdays": "7.00am-7.00am (next day): $7.40 for 1st 2hrs; $2.80 every sub. ½ hr",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-national-gallery",
+      "name": "National Gallery",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $1.40 per 30min.",
+        "weekdaysAfter5Or6pm": "6.00pm-1.00am: $3.30 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-neil-road-off-street",
+      "name": "Neil Road Off-Street",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $1.20 per 30 min",
+        "weekdaysAfter5Or6pm": "5.00pm-7.00am the next day: $0.60 per 30 min. Charges capped at $5.60 for parking from 10.30pm-7.00am the next day",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-7.00am the next day: $0.60 per 30 min. Charges capped at $5.60 for parking from 10.30pm-7.00am the next day"
+      }
+    },
+    {
+      "id": "south-cbd-north-bridge-centre",
+      "name": "North Bridge Centre",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-4.59pm: $3.34 per hr",
+        "weekdaysAfter5Or6pm": "5.00pm-7.59am the following day: $4.45 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "8.00am-7.59am the following day: $4.45 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-novotel-clarke-quay",
+      "name": "Novotel Clarke Quay",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $1.07 per hr",
+        "weekdaysAfter5Or6pm": "5.00pm-7.00am: $3.21 per entry",
+        "saturdays": "7.00am-1pm: $1.07 per hr; 1pm-7.00am next day: $3.21 per entry",
+        "sundaysPublicHolidays": "$3.21 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-ntuc-income-centre",
+      "name": "NTUC Income Centre",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.30am-5.00pm: $1.10 per every 30min",
+        "weekdaysAfter5Or6pm": "5.00pm-11.00pm: $3.00 per entry. After 11.00pm - closed",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "12.00am-12.00am the following day: $3.00 per 4 hr block."
+      }
+    },
+    {
+      "id": "south-cbd-ntuc-prinsep-house",
+      "name": "NTUC Prinsep House",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00pm: $1.25 per 30min",
+        "weekdaysAfter5Or6pm": "7.01pm-6.59am: $3.50 per entry",
+        "saturdays": "7.00am-5.00pm: $1.25 per 30min; 5.01pm-6.59am: $3.50 per entry",
+        "sundaysPublicHolidays": "7.00am-6.59am: $3.50 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-ocbc-centre",
+      "name": "OCBC Centre",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $2.60 per 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-12.00am: $3.30 per entry; 12.00am-6.00am the followng day: $3.30 per hr.",
+        "saturdays": "6.00pm-12.00am: $3.30 per entry; 12.00am-6.00am: $3.30 per hr.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-odeon-331-333",
+      "name": "Odeon 331/333",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $2.50 for 1st hr; $1.25 for every sub ½ hr",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am: $5 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-one-fullerton",
+      "name": "One Fullerton",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.01am-6.00pm: $1.30 per 10 min",
+        "weekdaysAfter5Or6pm": "6.01pm-8.00pm: $6.90 per entry. 8.01pm-12.00am: $1.30 per 10min. 12.01am-7.00am: $8 per entry",
+        "saturdays": "7.01am-12.00am: $6.90 per entry; 12.01am-7.00am-$8 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-one-george-street",
+      "name": "One George Street",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $2.50 per 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am: $3.60 per entry",
+        "saturdays": "7.00am-1.00pm: $2.50 per 30min; 1.00pm-7.00am the following day: $3.60 per entry.",
+        "sundaysPublicHolidays": "7.00am-7.00am the following day: $3.60 per entry."
+      }
+    },
+    {
+      "id": "south-cbd-one-raffles-place",
+      "name": "One Raffles Place",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm : $3.27 per ½ hr",
+        "weekdaysAfter5Or6pm": "5.00pm-6.59am next day: $3.82 per entry",
+        "saturdays": "7.00am-6.59am next day: $3.82 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-one-raffles-quay",
+      "name": "One Raffles Quay",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $1.18 per 10min",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am next day: $3.21 for 1st 4hrs; $0.30 for sub.10min",
+        "saturdays": "6.00pm-6.00am next day: $3.21 for 1st 4hrs; $0.30 for sub.10min",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-one-shenton",
+      "name": "One Shenton",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.59pm: $5.00 for 1st hr; $0.10 for next sub. min.",
+        "weekdaysAfter5Or6pm": "7.00pm-6.59am the following day: $3.50 per entry.",
+        "saturdays": "7.00am-6.59am the following day: $3.50 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-oue-bayfront",
+      "name": "OUE Bayfront",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $1.09 per 10min block or part thereof (S$6.54 per hour).",
+        "weekdaysAfter5Or6pm": "6.00pm-6.59am next day: $3.84 per entry. 6.00pm to 11.59pm (if next day is PH) - S$3.84 per entry",
+        "saturdays": "7.00am-2.59pm: $1.09/10min block. 3.00pm-11.59am next day: $3.84 per entry.",
+        "sundaysPublicHolidays": "$3.84 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-oue-downtown-1",
+      "name": "OUE Downtown 1",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-4.59pm: $2.70 per 30 min",
+        "weekdaysAfter5Or6pm": "5.00pm-6.59am the following day: $2.70 per entry",
+        "saturdays": "7.00am-6.59am the following day: $2.70 per entry",
+        "sundaysPublicHolidays": "7.00am-6.59am the following day: $2.70 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-oue-downtown-2",
+      "name": "OUE Downtown 2",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-4.59pm: $2.70 per 30 min",
+        "weekdaysAfter5Or6pm": "5.00pm-6.59am the following day: $2.70 per entry",
+        "saturdays": "7.00am-6.59am the following day: $2.70 per entry",
+        "sundaysPublicHolidays": "7.00am-6.59am the following day: $2.70 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-pan-pacific-hotel",
+      "name": "Pan Pacific Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Mon-Thu: 7.00am-5.00pm: $3.27 for 1st 2hrs; $1.64 per ½ hr for sub. ½ hr (Car Park at Marina Square)",
+        "weekdaysAfter5Or6pm": "Mon-Thu: 5.00pm-11.00pm: $2.25 per entry; 11.00pm-7.00am: $1.12 per ½ hr",
+        "saturdays": "Fri/Sat-Sun/PH: 7.00am-2.00am :$2.44 for 1st 2 hrs; $1.22 per hr for sub. 2hrs; $1.43 per ½ hr for sub. ½ hr after 4 hrs of parking. 2.00am-7.00am: $1.12 per ½ hr",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-parklane-shopping-mall",
+      "name": "Parklane Shopping Mall",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00pm: $3.30 for 1st hr; $1.80 for sub. 30min.",
+        "weekdaysAfter5Or6pm": "7.00pm-7.00am the followng day: $3.30 for 1st hr; $1.80 for sub. 30min.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Carpark Closed"
+      }
+    },
+    {
+      "id": "south-cbd-parkroyal-on-beach-road",
+      "name": "PARKROYAL On Beach Road",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-4.59pm: Multi Storey Carpark - $2.50 for 1st hr; $1.50 for sub. 30min. Hotel Driveway - $6.00 for 1st hr; $2.00 for sub. 30min.",
+        "weekdaysAfter5Or6pm": "5.00pm-6.59am the followng day: Multi Storey Carpark - $2.50 per entry. Hotel Driveway - $6.00 per entry.",
+        "saturdays": "7am-12.59pm: Multi-Storey Carpark-$2.50 for 1st hr; $1.50 for sub. 30min. Hotel Driveway-$6 for 1st hr; $2 for sub. 30min. 1pm-7am: Multi-Storey Carpark-$2.50 per entry; Hotel Driveway-$6 per entry.",
+        "sundaysPublicHolidays": "Multi-Storey Carpark - $2.50 per entry. Hotel Driveway - $6.00 per entry."
+      }
+    },
+    {
+      "id": "south-cbd-parkroyal-on-pickering",
+      "name": "PARKROYAL On Pickering",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.00pm: $5.00 for 1st hr; $2.50 for sub. 30min.",
+        "weekdaysAfter5Or6pm": "5.00pm-8.00am the following day: $5.00 for 1st hr; $2.50 for sub. 30min.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-peninsula-excelsior-hotel",
+      "name": "Peninsula Excelsior Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $3.50 for 1st hr; $2.00 for sub 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-5.59am next day: $6.00 per entry",
+        "saturdays": "6.00am-5.59pm: $4.00 for 1st hr; $2.50 for sub 30min. 6.00pm-5.59am next day: $6.00 per entry",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-people-s-park-centre",
+      "name": "People's Park Centre",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00pm: $3.80 per hr",
+        "weekdaysAfter5Or6pm": "7.00pm-7.00am next day: $5.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-people-s-park-complex",
+      "name": "People's Park Complex",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12am-6pm: $3.38 for 1st hr; $0.84 for sub. 30min.",
+        "weekdaysAfter5Or6pm": "6.00pm-12am: $5.07 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-raffles-city-shopping-centre",
+      "name": "Raffles City Shopping Centre",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.59pm: $2.60 for 1st hr; $0.65 for sub. 15min",
+        "weekdaysAfter5Or6pm": "6.00pm-7.59am next day: $3.25 per entry",
+        "saturdays": "8.00am-7.59am (the next day): $2.60 for 1st 2 hr; $0.65 for sub. 15min",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-raffles-hotel",
+      "name": "Raffles Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-10.59pm: $5 per 1st hr; $2 for sub. 30min",
+        "weekdaysAfter5Or6pm": "11.00pm-5.59am: $4 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-rendezvous-hotel",
+      "name": "Rendezvous Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00am the following day: $3.70 for 1st hr; $1.90 for sub.30min",
+        "weekdaysAfter5Or6pm": "7.00am-7.00am the following day: $3.70 for 1st hr; $1.90 for sub.30min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-republic-plaza",
+      "name": "Republic Plaza",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $3.33 per ½ hr or part thereof.",
+        "weekdaysAfter5Or6pm": "Aft 5.00pm: $3.63 per entry",
+        "saturdays": "7.00am-7.00am next day: $3.63 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-resorts-world-sentosa-rws",
+      "name": "Resorts World Sentosa (RWS)",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Monday to Thursday (excluding PH): 12.00am-11:59pm: $6.50 for 1st hr; $1.10 for ½ hr or part thereof. Capped at $13.10 per day.",
+        "weekdaysAfter5Or6pm": "Monday to Thursday (excluding PH): 12.00am-11:59pm: $6.50 for 1st hr; $1.10 for ½ hr or part thereof. Capped at $13.10 per day.",
+        "saturdays": "Friday to Sunday and Public Holiday: 12.00am-11:59pm: $9.70 for 1st hr; $1.10 for ½ hr or part thereof. Capped at $16.30 per day.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-riverside-point",
+      "name": "Riverside Point",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $2.51 for 1st hr; $0.63 for sub. 15min.",
+        "weekdaysAfter5Or6pm": "6.00pm-12.00am: $3.82 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-robertson-walk",
+      "name": "Robertson Walk",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $1.65 for 1st hr; $0.65 for sub. 30min.",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am next day: $4.35 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-robinson-77",
+      "name": "Robinson 77",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $2.50 per 30min",
+        "weekdaysAfter5Or6pm": "5.00pm-11.00pm: $3.00 per entry",
+        "saturdays": "7.00am-2.00pm: $2.50 per 30min; 2.00pm-11.00pm: $3.00 per entry",
+        "sundaysPublicHolidays": "7.00am-7.00am next day: $3.00 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-school-of-the-arts-singapore-sota",
+      "name": "School of the Arts, Singapore (SOTA)",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $0.04 per min.",
+        "weekdaysAfter5Or6pm": "6.00pm-2.00am next day: $5.00 per entry. 2.01am-5.59am: $5 additional fee for overnight parking",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-sgx-centre",
+      "name": "SGX Centre",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $3.05 per 30 min",
+        "weekdaysAfter5Or6pm": "6.00pm-10.00pm: $3.76 per entry (Car Park closes at 10.00pm daily)",
+        "saturdays": "7.00am-10.00pm: $3.76 per entry",
+        "sundaysPublicHolidays": "Same s Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-shenton-house",
+      "name": "Shenton House",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.00pm: $3.21 per 30min",
+        "weekdaysAfter5Or6pm": "5.00pm-8.00am: $3.21 per entry",
+        "saturdays": "8.00am-2.00pm: $3.21 per 30min; 2.00pm-8.00am the following day: $3.00 per entry.",
+        "sundaysPublicHolidays": "8.00am-8.00am the following day: $3.21 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-sim-lim-square",
+      "name": "Sim Lim Square",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-8.00am the following day: $1.80 per 30min for 1st hr; $0.06 per min.",
+        "weekdaysAfter5Or6pm": "8.00am-8.00am the following day: $1.80 per 30min for 1st hr; $0.06 per min.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-sim-lim-tower",
+      "name": "Sim Lim Tower",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "$1.90 per 30 min all day",
+        "weekdaysAfter5Or6pm": "$1.90 per 30 min all day",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-singapore-chinese-cultural-centre",
+      "name": "Singapore Chinese Cultural Centre",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $2.45 per 30 min block",
+        "weekdaysAfter5Or6pm": "Aft 5.00pm: $3.82 per entry",
+        "saturdays": "$3.82 per entry",
+        "sundaysPublicHolidays": "Same s Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-singapore-general-hospital-carpark-g",
+      "name": "Singapore General Hospital (Carpark G)",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: No Entry (Staff Parking Only)",
+        "weekdaysAfter5Or6pm": "5.30pm-9.59pm: $0.036 per min, $2.18 per hr. 10pm-6.59am: $2.16 per entry.",
+        "saturdays": "7.00am-9.59pm: $0.036 per min, $2.18 per hr. 10.00pm-6.59am: $2.16 per entry.",
+        "sundaysPublicHolidays": "7.00am-9.59pm: $0.018 per min, $1.09 per hr. 10.00pm-6.59am: $2.16 per entry."
+      }
+    },
+    {
+      "id": "south-cbd-singapore-general-hospital-multi-storey-carpark-h",
+      "name": "Singapore General Hospital (Multi-Storey Carpark H)",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-9.59pm: $0.019 per min, $1.14 per hr",
+        "weekdaysAfter5Or6pm": "10.00pm-6.59am: $2.16 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-6.59am: $2.16 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-singapore-general-hospital-national-heart-centre-singapore",
+      "name": "Singapore General Hospital (National Heart Centre Singapore)",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-9.59pm: $0.037 per min, $2.22 per hr",
+        "weekdaysAfter5Or6pm": "10.00pm-6.59am: $2.16 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-9.59pm: $0.019 per min, $1.14 per hr; 10.00pm-6.59am: $2.16 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-singapore-land-tower",
+      "name": "Singapore Land Tower",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $3.20 per 30min",
+        "weekdaysAfter5Or6pm": "6.01pm-6.59am the following day: $5.45 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-6.59am the following day: $5.45 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-six-battery-road",
+      "name": "Six Battery Road",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $3.20 per 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-6.59am the following day: $3.80 per entry",
+        "saturdays": "7.00am-12.59pm: $3.20 per 30min; 1.00pm-6.59am the following day: $3.80 per entry",
+        "sundaysPublicHolidays": "7.00am-6.59am the following day: $3.80 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-south-beach-tower",
+      "name": "South Beach Tower",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $2.80 for 1st hr; $1.40 per 30 min",
+        "weekdaysAfter5Or6pm": "6.00pm-6.59am: $3.20 per entry.",
+        "saturdays": "6.59am-6.59am the following day:$5.50 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-st-joseph-s-church-victoria-street",
+      "name": "St Joseph's Church (Victoria Street)",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.30am-7.30pm: $1.74 per hr. 7.30am-5.30pm: $6.96 (Capped)",
+        "weekdaysAfter5Or6pm": "7.30pm-10.00pm: $2.73 per hr.",
+        "saturdays": "7.30am-7.30pm: Strictly for church members only. 7.30pm-10pm: $2.73 per hr.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-stamford-court",
+      "name": "Stamford Court",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-6.00pm: $2.64 for 1st hr, $2.04 for sub. 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-8.00am: $2.52 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "8.00am-6.00pm: $1.32 per hr, 6.00pm-8,00am the following day: $2.52 per entry."
+      }
+    },
+    {
+      "id": "south-cbd-sunshine-plaza",
+      "name": "Sunshine Plaza",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "(Mon to Thurs) 7.00am-9.59pm: $2.00 for 1st hr; $0.04 for next sub. min.",
+        "weekdaysAfter5Or6pm": "(Mon to Thurs) 10.00pm-6.59am the following day: $5.00 per entry",
+        "saturdays": "(Fri to Sat) 7.00am-9.59pm: $2.20 for 1st hr; $0.04 for next sub. min. 10.00pm-6.59am the following day: $5.40 per entry",
+        "sundaysPublicHolidays": "7.00am-9.59pm: $2.20 for 1st hr; $0.04 for next sub. min. 10.00pm-6.59am the following day: $5.40 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-suntec-city",
+      "name": "Suntec City",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $2.60 for 1st hr; $1.30 per 30 min or part thereof",
+        "weekdaysAfter5Or6pm": "5.00pm-4.00am :$3.00 per entry; 4.00am-7.00am: $2.60 for 1st hr; $1.30 per 30 min or part thereof",
+        "saturdays": "7.00am-4.00am: $2.60 for 1st hr; $1.30 for the next 3 hrs; $1.30 per 30 min or part thereof after the 4th hr; 4.00am-7.00am: $2.60 for 1st hr; $1.30 per 30 min or part thereof",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-swissotel-merchant-court-hotel",
+      "name": "Swissotel Merchant Court Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.00pm: $4.50 for 1st hr; $1.50 for next sub 30min",
+        "weekdaysAfter5Or6pm": "5.00pm-8.00am the following day: $4.50 for 1st hr; $1.50 for next sub 30min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-swissotel-stamford-hotel",
+      "name": "Swissotel Stamford Hotel",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-6.00pm: $2.20 for 1st hr; $0.55 for sub. 15min",
+        "weekdaysAfter5Or6pm": "6.00pm-8.00am next day: $3.00 per entry",
+        "saturdays": "8.00am-8.00am next day: $2.20 for 1st 2hr, $0.40 for sub. 15min",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-the-adelphi",
+      "name": "The Adelphi",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.00pm: $2.44 per hr; $1.22 per sub. ½ hr",
+        "weekdaysAfter5Or6pm": "5.00pm-6.00am next day: $3.27 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "6.00am-6.00am next day: $2.10 1st 2 hr; $1.20 per sub. hr"
+      }
+    },
+    {
+      "id": "south-cbd-the-concourse",
+      "name": "The Concourse",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $3.21 for 1st hr; $1.605 for sub. 30min.",
+        "weekdaysAfter5Or6pm": "5.00pm-7.00am the following day: $4.28 per entry",
+        "saturdays": "7.00am-12.00pm: $3.20 for 1st hr; $1.50 for sub. 30min. 12.00pm-7.00am: $4.28 per entry.",
+        "sundaysPublicHolidays": "$4.00 per entry after 5.00pm"
+      }
+    },
+    {
+      "id": "south-cbd-the-corporate-office",
+      "name": "The Corporate Office",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.01am-5.00pm: $4 per hr",
+        "weekdaysAfter5Or6pm": "5.00pm-7.01am: $2.50 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Closed"
+      }
+    },
+    {
+      "id": "south-cbd-the-esplanade",
+      "name": "The Esplanade",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "$2.30 per hour or part thereof.",
+        "weekdaysAfter5Or6pm": "$2.30 per hour or part thereof.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-the-gateway",
+      "name": "The Gateway",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $2.80 for 1st hr; $1.50 for sub. 30 min.",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am the following day:: $3.05 per entry.",
+        "saturdays": "7.00am-1.00pm: $2.80 for 1st hr; $1.50 for sub. 30 min. 1.00pm-7.00am the following day: $3.05 per entry.",
+        "sundaysPublicHolidays": "7.00am-7.00am the following day: $3.05 per entry."
+      }
+    },
+    {
+      "id": "south-cbd-the-ritz-carlton-millenia-singapore",
+      "name": "The Ritz-Carlton Millenia Singapore",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: $3.90 for 1st hr; $1.95 per sub.½ hr (Millenia Singapore - Basement Carpark)",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am: $3 per entry. Mon-Thurs (Overnight Parking): 12.00am-6.59am: $3.90 for 1st hr; $1.95 per sub.½ hr",
+        "saturdays": "7.00am-1.59am: $2.80 for 1st 2hrs; $1.40 per sub.½ hr. Fri/Sat-Sun/PH (Overnight Parking): 2am-6.59am: $3.90 for 1st hr; $1.95 per sub.½ hr",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-the-sail-marina-bay",
+      "name": "The Sail@Marina Bay",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-5.59pm: $4.50 per hr",
+        "weekdaysAfter5Or6pm": "6.00pm-5.59am the following day: $1.50 per hr",
+        "saturdays": "6.00am-12.59pm: $4.50 per hr; 1.00pm onwards: $1.50 per hr",
+        "sundaysPublicHolidays": "6.00am-5.59am the following day:$1.50 per hr"
+      }
+    },
+    {
+      "id": "south-cbd-tiong-bahru-plaza",
+      "name": "Tiong Bahru Plaza",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: For 1st hr or part thereof $1.40; $1.00 sub. 30min or part thereof",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am: Per entry $3.30",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-tong-eng-building",
+      "name": "Tong Eng Building",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $2.60 per 30min.",
+        "weekdaysAfter5Or6pm": "5.00pm-11.00pm: $3.00 per entry.",
+        "saturdays": "7.00am-12.00pm: $2.60 per 30min. 12.00pm-11.00pm: $3.00 per entry.",
+        "sundaysPublicHolidays": "10.00am-11.00pm: $3.00 per entry."
+      }
+    },
+    {
+      "id": "south-cbd-ue-square",
+      "name": "UE Square",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.00pm: $2.18 for 1st hr; $1.09 for sub. hr",
+        "weekdaysAfter5Or6pm": "5.00pm-8.00am next day: $3.27 per entry",
+        "saturdays": "8.00am-1pm: $2.18 for 1st hr; $1.09 for sub. hr; 1pm-8.00am: $3.27 per entry",
+        "sundaysPublicHolidays": "$3.27 per entry"
+      }
+    },
+    {
+      "id": "south-cbd-uob-plaza-1-and-2",
+      "name": "UOB Plaza (1 & 2)",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: Plaza 1 - $3.90 per ½ hr or part thereof. Plaza 2 - $3.60 per ½ hr or part thereof.",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm: $4.00 per entry. Past Midnight Additional $4.00.",
+        "saturdays": "7.00am-11.59pm: $4.00 per entry. Past Midnight Additional $4.00.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "south-cbd-up-robertson-quay",
+      "name": "UP@Robertson Quay",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $1.50 for 1st hr; $0.50 for sub. 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am: $4.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "south-cbd-vivocity",
+      "name": "Vivocity",
+      "category": "south-cbd",
+      "rates": {
+        "weekdaysBefore5Or6pm": "4.00am-12.00am: $1.60 for 1st hr; $0.80 for sub. 30 min or part thereof.",
+        "weekdaysAfter5Or6pm": "4.00am-12.00am: $1.60 for 1st hr; $0.80 for sub. 30 min or part thereof; 12.00am-4.00am: $3.20 per entry.",
+        "saturdays": "4.00am-12.00am: $2.20 for 1st hr; $1.10 for sub. 30 min or part thereof; 12.00am-4.00am: $4.80 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-100-pasir-panjang",
+      "name": "100 Pasir Panjang",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00pm: $1.80 for 1st hr or part thereof; $0.80 for sub. 1 per 2 hr or part thereof",
+        "weekdaysAfter5Or6pm": "7.00pm-7.00am (next day): $3.50 per entry.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-7.00am (next day): $3.50 per entry."
+      }
+    },
+    {
+      "id": "west-34-boon-leat-terrace",
+      "name": "34 Boon Leat Terrace",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $2.20 for 1st hr; $1.10 for sub. 30min",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am: $2.50 per entry.",
+        "saturdays": "7.00am-1.00pm: $1.60 for 1st hr; $0.80 for sub. 30min; 1.00pm-7.00am: $2.50 per entry",
+        "sundaysPublicHolidays": "7.00am-7.00am: $2.50 per entry"
+      }
+    },
+    {
+      "id": "west-8-duke-s-road",
+      "name": "8 Duke's Road",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00am: $2.18 per hour (Capped at $10.68),",
+        "weekdaysAfter5Or6pm": "7.00am-7.00am: $2.18 per hour (Capped at $10.68),",
+        "saturdays": "7.00am-7.00am: $2.18 per hour",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-alexandra-retail-centre",
+      "name": "Alexandra Retail Centre",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7:00am-6:30pm: $2.50 per hr or part thereof",
+        "weekdaysAfter5Or6pm": "6.30pm-10.00pm: Free; 10.00pm-7.00am: $2.70/hr or part thereof",
+        "saturdays": "7.00am-10.00pm: Free; 10.00pm-7.00am: $2.70/hr or part thereof",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-anchorpoint-shopping-centre",
+      "name": "Anchorpoint Shopping Centre",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.59pm: 1st hour: $1.98/hr or part thereof; 2nd hour: $1.40/hr or part thereof; After 3 hours: $1.00/hr or part thereof",
+        "weekdaysAfter5Or6pm": "After 6.00pm: $2.98 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-ayer-rajah-industrial-estate",
+      "name": "Ayer Rajah Industrial Estate",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am to 6.00pm: $1.00 per 30min or part thereof (per min. charging)",
+        "weekdaysAfter5Or6pm": "After 6.00pm: $1.00 per entry",
+        "saturdays": "7.00am to 7.00am: $1.00 per entry",
+        "sundaysPublicHolidays": "7.00am to 7.00am: $1.00 per entry"
+      }
+    },
+    {
+      "id": "west-bijou",
+      "name": "Bijou",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $1.28 for 1st hr; $0.32 for sub. 15min or part thereof",
+        "weekdaysAfter5Or6pm": "6.01pm-6.59am next day: $2.14 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-6.59am next day: $2.14 per entry"
+      }
+    },
+    {
+      "id": "west-biopolis-1",
+      "name": "Biopolis 1",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $1.20 per hr",
+        "weekdaysAfter5Or6pm": "5.00pm-7.00am: Free parking",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-bukit-panjang-plaza",
+      "name": "Bukit Panjang Plaza",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm: $2.75 for 1st 2 hrs; $0.45 for sub. 15 min or part thereof",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm: $2.75 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-bukit-timah-plaza-multi-storey-car-park",
+      "name": "Bukit Timah Plaza (Multi-Storey Car Park)",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.30am-5.00pm: $1.65 per hr",
+        "weekdaysAfter5Or6pm": "5.01pm-7.29.00am: $2.85 per entry",
+        "saturdays": "7.30am-5.00pm: $1.80 per hr; 5.01pm-7.29.00am: $2.85 per entry",
+        "sundaysPublicHolidays": "7.30am-5.00pm: $2.85 for first (3) hours or part thereof; $1.65 for each subsequent 1 hour or part thereof; 5.01pm-7.29.00am: $2.85 per entry"
+      }
+    },
+    {
+      "id": "west-bukit-timah-shopping-centre",
+      "name": "Bukit Timah Shopping Centre",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $1.93 per hr",
+        "weekdaysAfter5Or6pm": "5.01pm-7.00am: $3.64 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-coliwoo-hotel-pasir-panjang",
+      "name": "Coliwoo Hotel Pasir Panjang",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-5.00pm: $1.10 per hr",
+        "weekdaysAfter5Or6pm": "5.00pm-7.00am: $1.10 per hr (Capped at $3.03)",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-coronation-shopping-plaza",
+      "name": "Coronation Shopping Plaza",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily(7.00am-7.00am): $2.83 per hr",
+        "weekdaysAfter5Or6pm": "Daily(7.00am-7.00am): $2.83 per hr",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-devan-nair-institute-for-employment-and-employability",
+      "name": "Devan Nair Institute for Employment and Employability",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-12 midnight: $0.45 per 15min. No parking after 12 midnight.",
+        "weekdaysAfter5Or6pm": "6.00am-12 midnight: $0.45 per 15min. No parking after 12 midnight.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-dunearn-village-formerly-link-896",
+      "name": "Dunearn Village (Formerly Link@896)",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily 6.30am-6.29pm: $2.80 for the 1st hour, $1.40 sub. 30min or part thereof",
+        "weekdaysAfter5Or6pm": "Daily 6.30pm-6.29am: $2.80 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-fusionopolis-1-and-2",
+      "name": "Fusionopolis 1 & 2",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $1.00 per 30 min",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am : $1.00 per entry",
+        "saturdays": "7.00am-7.00am: $1.00 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-genting-hotel-jurong",
+      "name": "Genting Hotel Jurong",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Mon-Thus: $3.00 per hr or part thereof.",
+        "weekdaysAfter5Or6pm": "Mon-Thus: $3.00 per hr or part thereof.",
+        "saturdays": "Fri-Sun: $4.00 per hr.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-gillman-barracks",
+      "name": "Gillman Barracks",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.30am-5.00pm: $0.60 per 30min for 1st 2hr, $3.00 per hr from the 3rd hr",
+        "weekdaysAfter5Or6pm": "5.00pm-8.30am: Free parking",
+        "saturdays": "Free Parking",
+        "sundaysPublicHolidays": "Free Parking"
+      }
+    },
+    {
+      "id": "west-hillv2",
+      "name": "hillV2",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: $1.53 for 1st hr; $0.92 for every sub. 30min",
+        "weekdaysAfter5Or6pm": "Daily: $1.53 for 1st hr; $0.92 for every sub. 30min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-holland-road-shopping-centre",
+      "name": "Holland Road Shopping Centre",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Mon-Thurs: 12.00am-9.00pm: $2.40 per 30min or part thereof",
+        "weekdaysAfter5Or6pm": "Mon-Thurs: 9.00pm-12.00am: $5.00 per entry",
+        "saturdays": "Friday/Saturday & eve of PH: 12.00am-9.00pm: $2.40 per 30min or part thereof; 9.00pm-12.00am: $6.00 per entry.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-ikea-alexandra",
+      "name": "IKEA (Alexandra)",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: $0.06 per minute",
+        "weekdaysAfter5Or6pm": "Daily: $0.06 per minute",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-imm-building",
+      "name": "IMM Building",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "First hour - Free (first entry only, excluding public holidays) Second hour of first entry or first hour of subsequent same-day entry - $1.20 sub. 15min - $0.40",
+        "weekdaysAfter5Or6pm": "First hour - Free (first entry only, excluding public holidays) Second hour of first entry or first hour of subsequent same-day entry - $1.20 sub. 15min - $0.41",
+        "saturdays": "First 1 hour - $1.20 (first entry only) sub. 15min - $0.40",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-jem",
+      "name": "Jem",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Mon-Thurs: 12.00am - 5.59pm: $2.18 1st hr; $0.55 sub. 15min",
+        "weekdaysAfter5Or6pm": "Mon-Thurs: After 6.00pm: $3.27 per entry",
+        "saturdays": "Friday/Saturday & eve of PH: 12.00am-5.59pm: $2.73 1st hr; $0.65 sub. 15min; After 6.00pm: $3.27 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-junction-10",
+      "name": "Junction 10",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "$1.31 for 1st hr or part thereof; $0.38 for every sub. 15min or part thereof",
+        "weekdaysAfter5Or6pm": "$1.31 for 1st hr or part thereof; $0.38 for every sub. 15min or part thereof",
+        "saturdays": "$2.83 for 1st 2 hr or part thereof; $0.38 for every sub. 15min or part thereof",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-jurong-point-shopping-centre",
+      "name": "Jurong Point Shopping Centre",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am -10.00pm: 1st hr at $1.60; $0.80 every sub. 30min or part thereof",
+        "weekdaysAfter5Or6pm": "10.00pm-7.00am: 1st hr at $1.30; $0.65 every sub. 30min or part thereof",
+        "saturdays": "7.00am -10.00pm: 1st hr at $1.80; $0.90 every sub. 30min or part thereof; 10.00pm-7.00am: 1st hr at $1.30; $0.65 every sub. 30min or part thereof",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-liner-tuas",
+      "name": "Liner @ Tuas",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am -6.00pm: $0.76 per 30min.",
+        "weekdaysAfter5Or6pm": "6.01pm-12.00am: $3.27 per parking session. 12.00am- 6.59am-:$5.45 per parking session.",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-lot-one",
+      "name": "Lot One",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59pm: $1.35 for 1st hr; $0.45 for sub. 15min",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm: $2.65 per entry;",
+        "saturdays": "3.00am-5.59pm: $2.65 for 1st 2-hrs; $0.45 for sub. 15 min; 6.00pm-11.59pm: $2.65 per entry; 12.00am-2.59am: Sub. 15min or part thereof at $0.45",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-mediapolis",
+      "name": "Mediapolis",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Mon-Thurs: $0.60 per 30min",
+        "weekdaysAfter5Or6pm": "Mon-Thurs: $0.60 per 30min",
+        "saturdays": "Fri/Sat/Sun/PH: 10.00pm-6.00pm: $0.60 per 30min; 6.00pm-10.00pm: $4.00 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-nuh",
+      "name": "NUH",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: $0.0375 per min",
+        "weekdaysAfter5Or6pm": "Daily: $0.0375 per min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-one-holland-village",
+      "name": "One Holland Village",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $2.18 for the first 1 hour; $0.55 for sub. 15min",
+        "weekdaysAfter5Or6pm": "6.00pm-7.00am: $3.27 per entry",
+        "saturdays": "6.00pm-7.00am: $3.43 per entry; 7.00am-6.00pm: $2.29 for the first 1 hour; $0.57 for sub. 15min",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-perennial-business-city-formerly-known-as-big-box",
+      "name": "Perennial Business City (formerly known as Big Box)",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.01am-5.00pm: $1.63 1st hr; $0.82 sub. 30min",
+        "weekdaysAfter5Or6pm": "5.01pm-12.00am: $2.73 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-queensway-shopping-centre",
+      "name": "Queensway Shopping Centre",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "8.00am-5.59pm: $1.92 for 1st hr; $1.71 for sub. 30min",
+        "weekdaysAfter5Or6pm": "After 6.00pm: $3.53 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-raffles-holland-v-mall",
+      "name": "Raffles Holland V Mall",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "9.00am-6.00pm: $$2.40 per 30min.",
+        "weekdaysAfter5Or6pm": "Sun to Wed - 6.00pm-9.00am: $2.90 per entry. Thurs to Sat and Public Holiday - $4.50 per entry.",
+        "saturdays": "9.00am-6.00pm: $$2.40 per 30min. Sun to Wed - 6.00pm-9.00am: $2.90 per entry. Thurs to Sat and Public Holiday - $4.50 per entry.",
+        "sundaysPublicHolidays": "9.00am-6.00pm: $$2.40 per 30min. Sun to Wed - 6.00pm-9.00am: $2.90 per entry. Thurs to Sat and Public Holiday - $4.50 per entry."
+      }
+    },
+    {
+      "id": "west-rochester-mall",
+      "name": "Rochester Mall",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: $1.70 for 1st hr; $0.85 sub. 30min",
+        "weekdaysAfter5Or6pm": "Daily: $1.70 for 1st hr; $0.85 sub. 30min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-serene-centre",
+      "name": "Serene Centre",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: $2.51 for 1st hr, $2.18 for next sub. 30min or part thereof",
+        "weekdaysAfter5Or6pm": "Daily: $2.51 for 1st hr, $2.18 for next sub. 30min or part thereof",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-sj-campus",
+      "name": "SJ Campus",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-8pm: $0.70 per 30min",
+        "weekdaysAfter5Or6pm": "8pm-7.00am: $3 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "7.00am-7.00am: $3 per entry"
+      }
+    },
+    {
+      "id": "west-the-clementi-mall",
+      "name": "The Clementi Mall",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: $1.70 for 1st hr or part thereof; $0.85 for sub. ½ hr",
+        "weekdaysAfter5Or6pm": "Daily: $1.70 for 1st hr or part thereof; $0.85 for sub. ½ hr",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-the-metropolis",
+      "name": "The Metropolis",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-6.00am: $2.50 for 1st hr, $1.25 for next sub. 30min or part thereof.",
+        "weekdaysAfter5Or6pm": "6.00pm-12.00am: $2.50 per entry",
+        "saturdays": "6.00am-6.00pm: $1.00 per hr or part thereof; 6.00pm-12.00am: $2.50 per entry; 12.00am-6.00am: $2.50 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-the-mill",
+      "name": "The Mill",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-12.00am: $1.53 for 1st hr; $0.76 sub. 30min",
+        "weekdaysAfter5Or6pm": "12.00am-7.00am next day: $3.82 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-the-star-vista",
+      "name": "The Star Vista",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-5.59am: $2 per entry; 6.00am-11.59pm: $1.90 for 1st hr; $0.95 per sub 30min",
+        "weekdaysAfter5Or6pm": "12.00am-5.59am: $2 per entry; 6.00am-11.59pm: $1.90 for 1st hr; $0.95 per sub 30min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "12.00am-5.59am: $2 per entry; 6.00am-11.59pm: $2.30 for 1st hr; $1.15 per sub 30min"
+      }
+    },
+    {
+      "id": "west-valley-point",
+      "name": "Valley Point",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: $1.57 for 1st hr; $0.82 for sub. ½ hr",
+        "weekdaysAfter5Or6pm": "Daily: $1.57 for 1st hr; $0.82 for sub. ½ hr",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-west-coast-plaza",
+      "name": "West Coast Plaza",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-6.00pm: $1.53 for the first 1 hour; $0.38 for sub. 15min",
+        "weekdaysAfter5Or6pm": "6.00pm-12.00am: $2.29 per entry",
+        "saturdays": "6.00pm-7.00am: $2.45 per entry; 7.00am-6.00pm: $1.64 for the first 1 hour; $0.41 for sub. 15min",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "west-west-mall",
+      "name": "West Mall",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-4.59pm: $2.20 for 1st 2hrs or part thereof; $0.70 for sub. ½ hr or part thereof",
+        "weekdaysAfter5Or6pm": "5.00pm-6.00am: $2.95 per entry",
+        "saturdays": "6.00am-4.59pm: $1.40 for 1st hr or part thereof; $0.70 for sub. ½ hr or part thereof; 5.00pm-6.00am: $2.95 per entry",
+        "sundaysPublicHolidays": "6.00am-6.00am next day: $2.95 per entry"
+      }
+    },
+    {
+      "id": "west-westgate",
+      "name": "Westgate",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "12.00am-6.00pm: $1.60 for 1st hr; $0.55 for sub. 15min",
+        "weekdaysAfter5Or6pm": "6.00pm-11.59pm: $3.25 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "west-woods-square",
+      "name": "Woods Square",
+      "category": "west",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: 12.00am-11.59pm: $1.31 for 1st hr; $0.65 for sub. 30min",
+        "weekdaysAfter5Or6pm": "Daily: 12.00am-11.59pm: $1.31 for 1st hr; $0.65 for sub. 30min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "singapore-attractions-bird-paradise-formerly-jurong-bird-park",
+      "name": "Bird Paradise (Formerly Jurong Bird Park)",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00pm: $3 for 1st hour; sub. $2/hour (capped at $10/entry)",
+        "weekdaysAfter5Or6pm": "7.00am-7.00pm: $3 for 1st hour; sub. $2/hour (capped at $10/entry)",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "singapore-attractions-changi-chapel-and-museum",
+      "name": "Changi Chapel and Museum",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily (6.00am-5.59pm): $1.20 per hr (or part thereof, capped at $12 per day)",
+        "weekdaysAfter5Or6pm": "6.00pm onwards: $3 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "singapore-attractions-children-s-museum-singapore-formerly-singapore-philatelic-museum",
+      "name": "Children's Museum Singapore (formerly Singapore Philatelic Museum)",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Nearby Parking Spaces: Peranakan Museum, Grand Park City Hall, Capitol Piazza, Peninsula Excelsior Hotel, Funan.",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "-",
+        "sundaysPublicHolidays": "-"
+      }
+    },
+    {
+      "id": "singapore-attractions-chinatown-heritage-centre",
+      "name": "Chinatown Heritage Centre",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Street Parking is available along Mosque Street and Temple Street. Alternatively, you can park at Chinatown Point or Hong Lim Complex, both within walking distance of the Centre.",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "-",
+        "sundaysPublicHolidays": "-"
+      }
+    },
+    {
+      "id": "singapore-attractions-haw-par-villa",
+      "name": "Haw Par Villa",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Parking is available at ORTO (27 West Coast Highway, Singapore 117 867)",
+        "weekdaysAfter5Or6pm": "Parking is available at ORTO (27 West Coast Highway, Singapore 117 867)",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "singapore-attractions-hay-dairies-goat-farm",
+      "name": "Hay Dairies Goat Farm",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily free: 7.00am-7.00pm (Sungei Buloh Wetland Reserve Neo Tiew Crescent Entrance carpark)",
+        "weekdaysAfter5Or6pm": "Daily free: 7.00am-7.00pm (Sungei Buloh Wetland Reserve Neo Tiew Crescent Entrance carpark)",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": ""
+      }
+    },
+    {
+      "id": "singapore-attractions-labrador-secret-tunnel-labrador-park",
+      "name": "Labrador Secret Tunnel (Labrador Park)",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Free daily",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "-",
+        "sundaysPublicHolidays": "-"
+      }
+    },
+    {
+      "id": "singapore-attractions-memories-at-old-ford-factory",
+      "name": "Memories at Old Ford Factory",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Free daily",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "-",
+        "sundaysPublicHolidays": "-"
+      }
+    },
+    {
+      "id": "singapore-attractions-national-museum-of-singapore",
+      "name": "National Museum of Singapore",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Car park is currently closed - Alternate parking facilities are available at Singapore Management University, the Lazada One building, Fort Canning Park and YMCA.",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "-",
+        "sundaysPublicHolidays": "-"
+      }
+    },
+    {
+      "id": "singapore-attractions-reflections-at-bukit-chandu",
+      "name": "Reflections at Bukit Chandu",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Free parking is available at the nearest public carpark at Carpark ‘C’ of Kent Ridge Park",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "-",
+        "sundaysPublicHolidays": "-"
+      }
+    },
+    {
+      "id": "singapore-attractions-resorts-world-sentosa-rws",
+      "name": "Resorts World Sentosa (RWS)",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Monday to Thursday (excluding PH): 12.00am-11:59pm: $6.50 for 1st hr; $1.10 for ½ hr or part thereof. Capped at $13.10 per day.",
+        "weekdaysAfter5Or6pm": "Monday to Thursday (excluding PH): 12.00am-11:59pm: $6.50 for 1st hr; $1.10 for ½ hr or part thereof. Capped at $13.10 per day.",
+        "saturdays": "Friday to Sunday and Public Holiday: 12.00am-11:59pm: $9.70 for 1st hr; $1.10 for ½ hr or part thereof. Capped at $16.30 per day.",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "singapore-attractions-sentosa-beach-and-imbiah-car-park",
+      "name": "Sentosa (Beach and Imbiah car park)",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am - 5.00pm: $2.20 per hr based on per-15 minute charging or part thereof. *Fees will be capped at $10.00 per day",
+        "weekdaysAfter5Or6pm": "5.01pm - 6.59am: $4.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "singapore-attractions-sentosa-tanjong-and-palawan-car-park",
+      "name": "Sentosa (Tanjong & Palawan car park)",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am - 5.00pm: $2.20 per hr based on per-15 minute charging or part thereof. *Fees will be capped at $10.00 per day",
+        "weekdaysAfter5Or6pm": "5.01pm - 6.59am: $4.00 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "singapore-attractions-singapore-art-museum",
+      "name": "Singapore Art Museum",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Parking is available at: 39 Tanjong Pagar Distripark. 7:00am-04:59pm: $2 per hour or part thereof",
+        "weekdaysAfter5Or6pm": "5:00pm-6:59pm: $2.50 per entry",
+        "saturdays": "7:00am-12:59pm: $2 per hour or part thereof; 1:00pm-6:59am: $2.50 per entry",
+        "sundaysPublicHolidays": "$2.50 per entry"
+      }
+    },
+    {
+      "id": "singapore-attractions-singapore-botanic-gardens",
+      "name": "Singapore Botanic Gardens",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-10.30pm: $0.02 per min",
+        "weekdaysAfter5Or6pm": "7.00pm-10.30pm: $2 maximum; No overnight parking is allowed",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "singapore-attractions-singapore-city-gallery-ura-centre",
+      "name": "Singapore City Gallery (URA Centre)",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "6.00am-6.00pm: $1.40 per 30min; Public parking is also available at the Erskine Road Off-Street Carpark next to Maxwell Road Food Centre.",
+        "weekdaysAfter5Or6pm": "6.00pm-6.00am: $0.70 per 30min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "6.00am-6.00am: $0.70 per 30min"
+      }
+    },
+    {
+      "id": "singapore-attractions-singapore-flyer",
+      "name": "Singapore Flyer",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "9.00am-10.59pm: $2.50 per hour or part thereof",
+        "weekdaysAfter5Or6pm": "11pm - 8.59am: $2.50 per entry",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "singapore-attractions-singapore-mint-coin-gallery",
+      "name": "Singapore Mint Coin Gallery",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Parking is available at many shopping malls and buildings within a few min’ walk away: 9 Penang Road, Plaza Singapura, The Cathay, Singapore Shopping Centre, and Haw Par Centre.",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "-",
+        "sundaysPublicHolidays": "-"
+      }
+    },
+    {
+      "id": "singapore-attractions-singapore-science-centre-singapore-discovery-centre-snow-city",
+      "name": "Singapore Science Centre/ Singapore Discovery Centre/ Snow City",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily: $0.72 per 30min",
+        "weekdaysAfter5Or6pm": "Daily: $0.72 per 30min",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "singapore-attractions-singapore-turf-club-stc-carpark-will-close-on-1-sep-2026",
+      "name": "Singapore Turf Club (STC) (Carpark will close on 1 Sep 2026)",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "9.00am-11.00pm: $3 per entry",
+        "weekdaysAfter5Or6pm": "9.00am-11.00pm: $3 per entry",
+        "saturdays": "9.00am-11.00pm: $6 per entry",
+        "sundaysPublicHolidays": "Same as Saturday"
+      }
+    },
+    {
+      "id": "singapore-attractions-singapore-zoo-night-safari",
+      "name": "Singapore Zoo/Night Safari",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "7.00am-7.00pm : $3 for 1st hour; sub. $2/hour (capped at $10/entry)",
+        "weekdaysAfter5Or6pm": "7.00am-7.00pm : $3 for 1st hour; sub. $2/hour (capped at $10/entry)",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "singapore-attractions-sungei-buloh-wetland-reserve",
+      "name": "Sungei Buloh Wetland Reserve",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "Daily free: 7.00am-7.00pm",
+        "weekdaysAfter5Or6pm": "Daily free: 7.00am-7.00pm",
+        "saturdays": "Same as weekdays",
+        "sundaysPublicHolidays": "Same as weekdays"
+      }
+    },
+    {
+      "id": "singapore-attractions-the-arts-house-park-at-new-parliament-house",
+      "name": "The Arts House (Park at New Parliament House)",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "The Arts House does not offer public parking facilities, but paid parking is available at nearby carparks including: Parliament House, The Adelphi, National Gallery Singapore, The Fullerton Hotel",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "-",
+        "sundaysPublicHolidays": "-"
+      }
+    },
+    {
+      "id": "singapore-attractions-the-battle-box-park-at-fort-canning",
+      "name": "The Battle Box (Park at Fort Canning)",
+      "category": "singapore-attractions",
+      "rates": {
+        "weekdaysBefore5Or6pm": "HDB / URA parking rates",
+        "weekdaysAfter5Or6pm": "-",
+        "saturdays": "-",
+        "sundaysPublicHolidays": "-"
+      }
+    }
+  ]
+}

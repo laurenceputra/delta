@@ -21,3 +21,25 @@ Cross-ref `rampGraph.paths` transfers are also exposed in `routeNextRoadIds`, in
 The `entries` collection has 219 mapped on-ramp/mainline attachments. Each is an exact shared OSM node where a directed motorway_link ends on a mainline way, with the ramp and mainline way IDs, coordinate, and geometry-derived bearings. `headingGateDeg` is an application matching heuristic, not a source tag or legal direction rule. The Upper Cross Street approach to CTE follows link ways 480919517 → 480919516 → 121882988, then joins CTE mainline way 174552486 at OSM node 158094620 ([103.8421353, 1.2895016]). An unmapped or disconnected ramp has no entry record.
 
 `rampGraph` contains directed endpoint topology for 1,966 motorway_link edges, including a reverse edge for one explicitly two-way link. Its `links` carry exact start/end OSM node IDs, endpoint coordinates, next link IDs, and adjacent mainline/local road IDs. Local adjacency requires a directed local way to end at the ramp start or start at the ramp end; `oneway=-1` geometry and node order are reversed together. Geometry stays in `connectors` and `local-roads.json` keyed by the same way ID; the reverse edge has a `-reverse` suffix. Its `paths` classify 441 local-to-mainline joins, 499 mainline-to-local leaves, and 154 mainline-to-mainline transfers (including same-ref paths). Searches stop at a mapped mainline attachment and are bounded to 5 km/64 links with cycle guards. No searches hit those bounds in the pinned extract; 62 traversals ended without a mapped mainline, local continuation, or next ramp and remain unresolved. Multiple paths remain alternatives; map connectivity alone does not establish the vehicle's actual route. A real TPE leave is way 756847962 → ramp 139718132 → local way 628738331. A real ECP-to-KPE transfer is ECP way 670121242 → ramps 32605139, 140562826, 528189241 → KPE way 633601611. No direct KPE-to-CTE ramp-only transfer was found within these bounds.
+
+## OneMotoring parking rates
+
+`dist/data/parking-rates.json` is sourced from the [OneMotoring (LTA) parking page](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking.html). It includes only these six regional tables:
+
+| Table | Rows |
+| --- | ---: |
+| [Orchard](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.1.html) | 66 |
+| [Central, North & North East](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.2.html) | 44 |
+| [East](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.3.html) | 39 |
+| [South & CBD](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.4.html) | 143 |
+| [West](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.5.html) | 45 |
+| [Singapore Attractions](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.8.html) | 24 |
+
+The Hotels cross-listing is excluded. There are 361 rows and 359 unique names: Resorts World Sentosa (RWS) and Singapore Turf Club (STC) intentionally appear in two categories each.
+
+```sh
+node scripts/build-parking-rates.mjs
+node --test scripts/parking-rates.test.mjs
+```
+
+Rate strings retain LTA's wording, not normalized prices. Rates may exclude GST and can change without notice.
