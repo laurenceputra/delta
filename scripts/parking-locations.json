@@ -1,0 +1,2660 @@
+[
+  {
+    "name": "22 Bideford Road",
+    "lat": 1.303807,
+    "lng": 103.83659,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/425038471"
+  },
+  {
+    "name": "313@Somerset",
+    "lat": 1.30084,
+    "lng": 103.83872,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "313@Somerset (DataMall car park 24)"
+  },
+  {
+    "name": "51 Cuppage Road (Formerly Starhub Centre)",
+    "lat": 1.302697,
+    "lng": 103.840347,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/191651625"
+  },
+  {
+    "name": "Angullia Park Off-Street",
+    "lat": 1.305328,
+    "lng": 103.829571,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "ANGULLIA PARK OFF STREET (DataMall car park A0007)"
+  },
+  {
+    "name": "Cathay Cineleisure Orchard",
+    "lat": 1.30151,
+    "lng": 103.83641,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Cineleisure (DataMall car park 11)"
+  },
+  {
+    "name": "Claymore Connect",
+    "lat": 1.307448,
+    "lng": 103.827987,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/154493308"
+  },
+  {
+    "name": "Concorde Hotel",
+    "lat": 1.3006,
+    "lng": 103.84191,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Concorde Hotel (DataMall car park 22)"
+  },
+  {
+    "name": "Delfi Orchard",
+    "lat": 1.307068,
+    "lng": 103.828524,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/154493306"
+  },
+  {
+    "name": "Elizabeth Hotel",
+    "lat": 1.308024,
+    "lng": 103.835712,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=228518",
+    "note": "THE ELIZABETH (postal code 228518)"
+  },
+  {
+    "name": "Far East Plaza",
+    "lat": 1.3071,
+    "lng": 103.83359,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Far East Plaza (DataMall car park 20)"
+  },
+  {
+    "name": "Far East Shopping Centre",
+    "lat": 1.305637,
+    "lng": 103.830091,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172518481"
+  },
+  {
+    "name": "Forum The Shopping Mall",
+    "lat": 1.306135,
+    "lng": 103.828542,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172518487"
+  },
+  {
+    "name": "Four Seasons Hotel",
+    "lat": 1.30521,
+    "lng": 103.828653,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302903888"
+  },
+  {
+    "name": "Goodwood Park Hotel",
+    "lat": 1.308222,
+    "lng": 103.834109,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302906018"
+  },
+  {
+    "name": "Grand Hyatt Singapore",
+    "lat": 1.306345,
+    "lng": 103.833283,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302906020"
+  },
+  {
+    "name": "Hilton Singapore Orchard",
+    "lat": 1.30216,
+    "lng": 103.83601,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Hilton Orchard (DataMall car park 12)"
+  },
+  {
+    "name": "Holiday Inn Express Singapore",
+    "lat": 1.303153,
+    "lng": 103.836655,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/252077340"
+  },
+  {
+    "name": "Holiday Inn Singapore Orchard City Centre",
+    "lat": 1.302279,
+    "lng": 103.841102,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302905958"
+  },
+  {
+    "name": "International Building",
+    "lat": 1.306059,
+    "lng": 103.830991,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/46518819"
+  },
+  {
+    "name": "ION Orchard",
+    "lat": 1.30403,
+    "lng": 103.83206,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "ION Orchard (DataMall car park 23)"
+  },
+  {
+    "name": "LANDMARK Orchard",
+    "lat": 1.30475,
+    "lng": 103.830834,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/4748443071",
+    "note": "Mapped parking entrance"
+  },
+  {
+    "name": "Liat Towers",
+    "lat": 1.305073,
+    "lng": 103.830758,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172518491"
+  },
+  {
+    "name": "Lucky Plaza",
+    "lat": 1.304787,
+    "lng": 103.833623,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/595110585",
+    "note": "Mapped parking entrance"
+  },
+  {
+    "name": "Mandarin Gallery",
+    "lat": 1.302063,
+    "lng": 103.836362,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/728368561"
+  },
+  {
+    "name": "Mount Elizabeth Hospital",
+    "lat": 1.305013,
+    "lng": 103.835361,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/751064398"
+  },
+  {
+    "name": "Ngee Ann City",
+    "lat": 1.30236,
+    "lng": 103.8349,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Ngee Ann City (DataMall car park 13)"
+  },
+  {
+    "name": "Orchard Building",
+    "lat": 1.301445,
+    "lng": 103.837346,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/155096524"
+  },
+  {
+    "name": "Orchard Central",
+    "lat": 1.30072,
+    "lng": 103.83979,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Orchard Central (DataMall car park 27)"
+  },
+  {
+    "name": "Orchard Grand Court",
+    "lat": 1.297429,
+    "lng": 103.838544,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172524616"
+  },
+  {
+    "name": "Orchard Hotel Singapore",
+    "lat": 1.307669,
+    "lng": 103.828164,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302905876"
+  },
+  {
+    "name": "Orchard Plaza",
+    "lat": 1.30121,
+    "lng": 103.84112,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/45107961"
+  },
+  {
+    "name": "Orchard Rendezvous Hotel (Formerly known as Orchard Parade Hotel)",
+    "lat": 1.306552,
+    "lng": 103.82781,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302905877"
+  },
+  {
+    "name": "Orchard Towers",
+    "lat": 1.307017,
+    "lng": 103.829189,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/41890235"
+  },
+  {
+    "name": "orchardgateway",
+    "lat": 1.30048,
+    "lng": 103.83931,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Orchard Gateway (DataMall car park 52)"
+  },
+  {
+    "name": "Pacific Plaza",
+    "lat": 1.30656,
+    "lng": 103.832124,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/46518144"
+  },
+  {
+    "name": "Palais Renaissance",
+    "lat": 1.30672,
+    "lng": 103.829652,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/41890217"
+  },
+  {
+    "name": "Pan Pacific Orchard",
+    "lat": 1.307438,
+    "lng": 103.829979,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/154099754"
+  },
+  {
+    "name": "Pan Pacific Serviced Suites Orchard",
+    "lat": 1.300866,
+    "lng": 103.837902,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/256974371"
+  },
+  {
+    "name": "Paragon Shopping Centre",
+    "lat": 1.3038,
+    "lng": 103.83585,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Paragon (DataMall car park 55)"
+  },
+  {
+    "name": "Penang Road Off-Street",
+    "lat": 1.299809,
+    "lng": 103.842125,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "PENANG ROAD OFF STREET (DataMall car park P0096)"
+  },
+  {
+    "name": "Plaza Singapura",
+    "lat": 1.30103,
+    "lng": 103.84503,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Plaza Singapura (DataMall car park 9)"
+  },
+  {
+    "name": "Pullman Singapore Orchard",
+    "lat": 1.303122,
+    "lng": 103.836428,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/728027960"
+  },
+  {
+    "name": "Regent Hotel",
+    "lat": 1.304542,
+    "lng": 103.824807,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/320467194",
+    "note": "Conrad Singapore Orchard, formerly Regent Singapore"
+  },
+  {
+    "name": "RELC International Hotel",
+    "lat": 1.312839,
+    "lng": 103.826032,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302906124"
+  },
+  {
+    "name": "Royal Plaza On Scotts",
+    "lat": 1.306928,
+    "lng": 103.832141,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/111498046"
+  },
+  {
+    "name": "Scape",
+    "lat": 1.301064,
+    "lng": 103.835752,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/42010529"
+  },
+  {
+    "name": "Scotts Square",
+    "lat": 1.305666,
+    "lng": 103.833286,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/1548787688"
+  },
+  {
+    "name": "Shangri-la Hotel",
+    "lat": 1.311467,
+    "lng": 103.826146,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/1177637812"
+  },
+  {
+    "name": "Shaw Centre",
+    "lat": 1.306362,
+    "lng": 103.831961,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/1834268996"
+  },
+  {
+    "name": "Shaw House",
+    "lat": 1.305647,
+    "lng": 103.831539,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/41889431"
+  },
+  {
+    "name": "Sheraton Towers Singapore",
+    "lat": 1.311958,
+    "lng": 103.836405,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/1557849803"
+  },
+  {
+    "name": "Singapore Marriott Tang Plaza Hotel",
+    "lat": 1.305109,
+    "lng": 103.832877,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302906089"
+  },
+  {
+    "name": "Singapore Shopping Centre",
+    "lat": 1.298199,
+    "lng": 103.844083,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/46522844"
+  },
+  {
+    "name": "Tang Plaza",
+    "lat": 1.30491,
+    "lng": 103.83312,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Tang Plaza (DataMall car park 18)"
+  },
+  {
+    "name": "Tanglin Mall",
+    "lat": 1.304787,
+    "lng": 103.82383,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/46612311"
+  },
+  {
+    "name": "Tanglin Shopping Centre",
+    "lat": 1.306373,
+    "lng": 103.827037,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=247909",
+    "note": "TANGLIN SHOPPING CENTRE (postal code 247909)"
+  },
+  {
+    "name": "The Atrium @ Orchard",
+    "lat": 1.299781,
+    "lng": 103.84552,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "The Atrium@Orchard (DataMall car park 57)"
+  },
+  {
+    "name": "The Cathay",
+    "lat": 1.2995,
+    "lng": 103.84762,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "The Cathay (DataMall car park 10)"
+  },
+  {
+    "name": "The Centrepoint",
+    "lat": 1.302,
+    "lng": 103.83975,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Centrepoint (DataMall car park 21)"
+  },
+  {
+    "name": "The Heeren",
+    "lat": 1.30255,
+    "lng": 103.83739,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "The Heeren (DataMall car park 8)"
+  },
+  {
+    "name": "TripleOne Somerset",
+    "lat": 1.300217,
+    "lng": 103.837162,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/52238208"
+  },
+  {
+    "name": "Visioncrest Commercial",
+    "lat": 1.299108,
+    "lng": 103.8427,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=238467",
+    "note": "VISIONCREST (postal code 238467)"
+  },
+  {
+    "name": "Winsland House",
+    "lat": 1.299529,
+    "lng": 103.840113,
+    "kind": "representative",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=239519",
+    "note": "Winsland House I represents the Winsland House listing"
+  },
+  {
+    "name": "Wisma Atria",
+    "lat": 1.30366,
+    "lng": 103.83327,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Wisma Atria (DataMall car park 14)"
+  },
+  {
+    "name": "York Hotel",
+    "lat": 1.307208,
+    "lng": 103.835219,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/154433536"
+  },
+  {
+    "name": "Yotel Singapore (shared carpark with International Building)",
+    "lat": 1.306059,
+    "lng": 103.830991,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/46518819",
+    "note": "YOTEL shares the parking facility with International Building"
+  },
+  {
+    "name": "745 Lor. 5 Toa Payoh",
+    "lat": 1.333065,
+    "lng": 103.852902,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/169842944"
+  },
+  {
+    "name": "Ang Mo Kio Hub",
+    "lat": 1.369322,
+    "lng": 103.848523,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/153136696"
+  },
+  {
+    "name": "Balestier Plaza",
+    "lat": 1.325765,
+    "lng": 103.850392,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/328531477"
+  },
+  {
+    "name": "Balestier Point",
+    "lat": 1.322851,
+    "lng": 103.852095,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/10036347310"
+  },
+  {
+    "name": "Bras Basah Complex",
+    "lat": 1.296521,
+    "lng": 103.853456,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/611689072",
+    "note": "Mapped parking entrance"
+  },
+  {
+    "name": "Burghley Lifestyle Hub",
+    "lat": 1.360055,
+    "lng": 103.859867,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=559022",
+    "note": "LIFESTYLE HUB @ BURGHLEY (postal code 559022)"
+  },
+  {
+    "name": "Causeway Point",
+    "lat": 1.435934,
+    "lng": 103.785918,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/1395633020"
+  },
+  {
+    "name": "City Square Mall",
+    "lat": 1.310976,
+    "lng": 103.85672,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4583783513"
+  },
+  {
+    "name": "Compass One",
+    "lat": 1.392189,
+    "lng": 103.894978,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/32774292"
+  },
+  {
+    "name": "Connexion",
+    "lat": 1.31253,
+    "lng": 103.853908,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/435471152"
+  },
+  {
+    "name": "Goldhill Plaza (1 Goldhill Plaza & 51 Goldhill Plaza)",
+    "lat": 1.317829,
+    "lng": 103.842889,
+    "kind": "representative",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=308899",
+    "note": "Goldhill Plaza Tower 1 represents the two-address listing"
+  },
+  {
+    "name": "Greenwich V",
+    "lat": 1.387613,
+    "lng": 103.869273,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/127548081"
+  },
+  {
+    "name": "Heartland Mall",
+    "lat": 1.359402,
+    "lng": 103.885088,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/33444529"
+  },
+  {
+    "name": "Hougang Green Shopping Mall",
+    "lat": 1.37943,
+    "lng": 103.887903,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/32774612"
+  },
+  {
+    "name": "Hougang Mall",
+    "lat": 1.372258,
+    "lng": 103.893669,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/3106549816"
+  },
+  {
+    "name": "Hougang1",
+    "lat": 1.375667,
+    "lng": 103.87945,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=538692",
+    "note": "DBS HOUGANG 1 (postal code 538692)"
+  },
+  {
+    "name": "Junction 8",
+    "lat": 1.350521,
+    "lng": 103.84859,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Junction 8 (DataMall car park 64)"
+  },
+  {
+    "name": "Kranji Green",
+    "lat": 1.436449,
+    "lng": 103.759293,
+    "kind": "parking",
+    "source": "https://www.sgcarmart.com/carpark",
+    "note": "Kranji Green (directory ID 1201); JTC lists 28 Kranji Loop, Singapore 739571"
+  },
+  {
+    "name": "Lentor Modern mall",
+    "lat": 1.385843,
+    "lng": 103.834525,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/1224044152"
+  },
+  {
+    "name": "Mapex Building",
+    "lat": 1.348906,
+    "lng": 103.840987,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=577177",
+    "note": "MAPEX (postal code 577177)"
+  },
+  {
+    "name": "Mustafa Centre",
+    "lat": 1.310117,
+    "lng": 103.855323,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4419690490"
+  },
+  {
+    "name": "NAFA",
+    "lat": 1.299117,
+    "lng": 103.850947,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/380508304",
+    "note": "NAFA Campus 1 tower"
+  },
+  {
+    "name": "Nex Mall",
+    "lat": 1.35061,
+    "lng": 103.872058,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/174035941"
+  },
+  {
+    "name": "Northpoint City",
+    "lat": 1.428272,
+    "lng": 103.83615,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/707600485"
+  },
+  {
+    "name": "Oasia Hotel Novena",
+    "lat": 1.320034,
+    "lng": 103.844826,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=307470",
+    "note": "OASIA HOTEL NOVENA, SINGAPORE (postal code 307470)"
+  },
+  {
+    "name": "PARKROYAL On Kitchener Road",
+    "lat": 1.31053,
+    "lng": 103.855657,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=208533",
+    "note": "PARKROYAL ON KITCHENER ROAD (postal code 208533)"
+  },
+  {
+    "name": "Parliament House",
+    "lat": 1.28881,
+    "lng": 103.850349,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=178880",
+    "note": "New Parliament House at 1 Parliament Place"
+  },
+  {
+    "name": "Prosper Industrial Building",
+    "lat": 1.315811,
+    "lng": 103.880653,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/454254344"
+  },
+  {
+    "name": "Ramada by Wyndham Singapore",
+    "lat": 1.327032,
+    "lng": 103.846494,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=329982",
+    "note": "RAMADA SINGAPORE AT ZHONGSHAN PARK (postal code 329982)"
+  },
+  {
+    "name": "Rivervale Mall",
+    "lat": 1.392091,
+    "lng": 103.904578,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/32774374"
+  },
+  {
+    "name": "Sembawang Shopping Centre",
+    "lat": 1.441951,
+    "lng": 103.824821,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/775915345"
+  },
+  {
+    "name": "Shaw Plaza",
+    "lat": 1.324497,
+    "lng": 103.85164,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/1796770850"
+  },
+  {
+    "name": "Singapore Turf Club (STC) (Carpark will close on 1 Sep 2026)",
+    "lat": 1.421851,
+    "lng": 103.759541,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/way/108542294",
+    "note": "Multi-storey car park at Singapore Turf Club, Kranji"
+  },
+  {
+    "name": "Square 2",
+    "lat": 1.320794,
+    "lng": 103.844079,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172529121"
+  },
+  {
+    "name": "Sun Plaza",
+    "lat": 1.448201,
+    "lng": 103.819545,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/48581160"
+  },
+  {
+    "name": "Tekka Place",
+    "lat": 1.304542,
+    "lng": 103.85246,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/way/155991343"
+  },
+  {
+    "name": "Thomson Plaza",
+    "lat": 1.354628,
+    "lng": 103.830661,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/117035196"
+  },
+  {
+    "name": "TimMac @ Kranji",
+    "lat": 1.43767,
+    "lng": 103.756744,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=739570",
+    "note": "TIMMAC @ KRANJI (postal code 739570)"
+  },
+  {
+    "name": "Toa Payoh HDB Hub",
+    "lat": 1.332025,
+    "lng": 103.848335,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=310480",
+    "note": "BRITISH COUNCIL (TOA PAYOH CENTRE) (postal code 310480)"
+  },
+  {
+    "name": "United Square Shopping Mall",
+    "lat": 1.316875,
+    "lng": 103.843722,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172529122"
+  },
+  {
+    "name": "Uptown@Farrer",
+    "lat": 1.313124,
+    "lng": 103.855432,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/823292534"
+  },
+  {
+    "name": "Velocity @ Novena Square",
+    "lat": 1.319581,
+    "lng": 103.844021,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172529118"
+  },
+  {
+    "name": "Waterway Point",
+    "lat": 1.40664,
+    "lng": 103.902132,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/301736937"
+  },
+  {
+    "name": "YewTee Point",
+    "lat": 1.397099,
+    "lng": 103.746614,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/224318439"
+  },
+  {
+    "name": "Aperia",
+    "lat": 1.310589,
+    "lng": 103.864113,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/1077928866"
+  },
+  {
+    "name": "Bedok Mall",
+    "lat": 1.3248,
+    "lng": 103.92939,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Bedok Mall (DataMall car park 65)"
+  },
+  {
+    "name": "Century Square",
+    "lat": 1.352696,
+    "lng": 103.943753,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/1776776987",
+    "note": "Mapped parking entrance"
+  },
+  {
+    "name": "Changi Airport Hub & Spoke Car Park (Open-air car park between T2 and JetQuay)",
+    "lat": 1.351163,
+    "lng": 103.986911,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/way/738819179",
+    "note": "Hub & Spoke open-air car park"
+  },
+  {
+    "name": "Changi Airport T1/Jewel Car Park",
+    "lat": 1.360239,
+    "lng": 103.989699,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/744520551",
+    "note": "Jewel Changi Airport property"
+  },
+  {
+    "name": "Changi Airport T2, T3, T4 Car Parks A & B",
+    "lat": 1.352118,
+    "lng": 103.987651,
+    "kind": "representative",
+    "source": "https://www.openstreetmap.org/way/172317488",
+    "note": "Terminal 2 Car Park 2A represents the Terminal 2/3/4 listing"
+  },
+  {
+    "name": "Changi City Point",
+    "lat": 1.334149,
+    "lng": 103.963098,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/830592799"
+  },
+  {
+    "name": "Changi Village Hotel",
+    "lat": 1.390319,
+    "lng": 103.986045,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/173713400"
+  },
+  {
+    "name": "City Plaza",
+    "lat": 1.314635,
+    "lng": 103.893565,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/46919233"
+  },
+  {
+    "name": "D'Resort",
+    "lat": 1.379414,
+    "lng": 103.9551,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/10218226646",
+    "note": "Mapped D'Resort guest parking entrance/exit"
+  },
+  {
+    "name": "Downtown East",
+    "lat": 1.376732,
+    "lng": 103.955772,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/way/544845816",
+    "note": "Downtown East customer parking"
+  },
+  {
+    "name": "East Coast Park E1/E2/E3 Off-Street",
+    "lat": 1.307348,
+    "lng": 103.935822,
+    "kind": "representative",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "E2 is the midpoint lot in the listed East Coast Park E1/E2/E3 group (DataMall E0024)"
+  },
+  {
+    "name": "Eastpoint Mall",
+    "lat": 1.342586,
+    "lng": 103.953072,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=528833",
+    "note": "EASTPOINT MALL (postal code 528833)"
+  },
+  {
+    "name": "Grand Mercure Roxy Hotel",
+    "lat": 1.303117,
+    "lng": 103.9046,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302906022"
+  },
+  {
+    "name": "Holiday Inn Express Singapore Katong",
+    "lat": 1.304745,
+    "lng": 103.904699,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/561552024"
+  },
+  {
+    "name": "Hotel Indigo Singapore Katong",
+    "lat": 1.305148,
+    "lng": 103.904359,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=428788",
+    "note": "HOTEL INDIGO SINGAPORE KATONG (postal code 428788)"
+  },
+  {
+    "name": "i12 Katong",
+    "lat": 1.305293,
+    "lng": 103.904935,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/44121574"
+  },
+  {
+    "name": "IKEA (Tampines)",
+    "lat": 1.374027,
+    "lng": 103.932494,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=528764",
+    "note": "IKEA (postal code 528764)"
+  },
+  {
+    "name": "Katong Shopping Centre",
+    "lat": 1.303848,
+    "lng": 103.901053,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/44348592"
+  },
+  {
+    "name": "Katong Square",
+    "lat": 1.304745,
+    "lng": 103.904699,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/561552023"
+  },
+  {
+    "name": "Katong V",
+    "lat": 1.303133,
+    "lng": 103.903231,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4682788852"
+  },
+  {
+    "name": "KINEX Mall",
+    "lat": 1.314609,
+    "lng": 103.894704,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/334111739"
+  },
+  {
+    "name": "Lifelong Learning Institute",
+    "lat": 1.319626,
+    "lng": 103.892812,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4696055721"
+  },
+  {
+    "name": "NTUC Income Tampines Junction",
+    "lat": 1.352323,
+    "lng": 103.941954,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/166195834"
+  },
+  {
+    "name": "Parkway Parade",
+    "lat": 1.300872,
+    "lng": 103.906138,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/600332606",
+    "note": "Mapped parking entrance"
+  },
+  {
+    "name": "Paya Lebar Green",
+    "lat": 1.321349,
+    "lng": 103.892202,
+    "kind": "representative",
+    "source": "https://www.openstreetmap.org/way/1082460092",
+    "note": "Paya Lebar Green South building"
+  },
+  {
+    "name": "Roxy Square",
+    "lat": 1.303403,
+    "lng": 103.904713,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/45066510"
+  },
+  {
+    "name": "Siglap Centre",
+    "lat": 1.312485,
+    "lng": 103.923273,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/306119929"
+  },
+  {
+    "name": "Singapore Expo",
+    "lat": 1.334304,
+    "lng": 103.959403,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=486150",
+    "note": "DBS SINGAPORE EXPO (postal code 486150)"
+  },
+  {
+    "name": "Singapore University of Technology and Design",
+    "lat": 1.340636,
+    "lng": 103.963144,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/223860465",
+    "note": "SUTD campus at 8 Somapah Road"
+  },
+  {
+    "name": "SingPost Centre",
+    "lat": 1.318981,
+    "lng": 103.894442,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/463063306"
+  },
+  {
+    "name": "Tampines 1",
+    "lat": 1.354109,
+    "lng": 103.945126,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/166194476"
+  },
+  {
+    "name": "Tampines Mall",
+    "lat": 1.352524,
+    "lng": 103.9447,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Tampines Mall (DataMall car park 63)"
+  },
+  {
+    "name": "Tampines Plaza 1 & 2",
+    "lat": 1.352668,
+    "lng": 103.942874,
+    "kind": "representative",
+    "source": "https://www.openstreetmap.org/way/166194000",
+    "note": "Tampines Plaza 1 represents the Plaza 1/2 listing"
+  },
+  {
+    "name": "Tanjong Katong Complex",
+    "lat": 1.31689,
+    "lng": 103.895229,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "TANJONG KATONG COMPLEX (DataMall car park T0129)"
+  },
+  {
+    "name": "Telepark",
+    "lat": 1.353516,
+    "lng": 103.942027,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/166195579"
+  },
+  {
+    "name": "Union Food Industrial Centre",
+    "lat": 1.315158,
+    "lng": 103.880308,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/541941378"
+  },
+  {
+    "name": "Village Hotel Katong (Ex Paramount Hotel)",
+    "lat": 1.303573,
+    "lng": 103.903033,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/224055971"
+  },
+  {
+    "name": "White Sands Shopping Centre",
+    "lat": 1.372288,
+    "lng": 103.949734,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=518457",
+    "note": "DBS NTUC WHITE SANDS (postal code 518457)"
+  },
+  {
+    "name": "10 Raeburn Park",
+    "lat": 1.273244,
+    "lng": 103.833375,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4513077589"
+  },
+  {
+    "name": "1557 Keppel Road",
+    "lat": 1.273156,
+    "lng": 103.84063,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/47415363"
+  },
+  {
+    "name": "18 Robinson",
+    "lat": 1.28187,
+    "lng": 103.850589,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/424896147"
+  },
+  {
+    "name": "50 Armenian St",
+    "lat": 1.294365,
+    "lng": 103.849678,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/127348525"
+  },
+  {
+    "name": "61 Robinson",
+    "lat": 1.279262,
+    "lng": 103.849337,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/47345026"
+  },
+  {
+    "name": "Amara Hotel",
+    "lat": 1.275017,
+    "lng": 103.843636,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/182819152"
+  },
+  {
+    "name": "Asia Square",
+    "lat": 1.278692,
+    "lng": 103.851352,
+    "kind": "representative",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=018960",
+    "note": "Asia Square Tower 1 represents the development"
+  },
+  {
+    "name": "Bangkok Bank Building",
+    "lat": 1.279201,
+    "lng": 103.847739,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/171995559"
+  },
+  {
+    "name": "Beach Centre",
+    "lat": 1.295796,
+    "lng": 103.855495,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=189677",
+    "note": "BEACH CENTRE (postal code 189677)"
+  },
+  {
+    "name": "Berjaya Hotel",
+    "lat": 1.278737,
+    "lng": 103.84321,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172814074",
+    "note": "Former Berjaya Hotel property, now Duxton Reserve"
+  },
+  {
+    "name": "Bugis Junction",
+    "lat": 1.299696,
+    "lng": 103.8558,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172364977"
+  },
+  {
+    "name": "Bugis+",
+    "lat": 1.299748,
+    "lng": 103.85414,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Bugis+ (DataMall car park 61)"
+  },
+  {
+    "name": "Burlington Square",
+    "lat": 1.302275,
+    "lng": 103.852582,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/46539540"
+  },
+  {
+    "name": "CapitaGreen",
+    "lat": 1.281693,
+    "lng": 103.850242,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/13302769543",
+    "note": "Mapped CapitaGreen basement parking entrance"
+  },
+  {
+    "name": "Capital Square",
+    "lat": 1.284317,
+    "lng": 103.848334,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=049480",
+    "note": "CAPITAL SQUARE (postal code 049480)"
+  },
+  {
+    "name": "Capital Tower",
+    "lat": 1.277674,
+    "lng": 103.847654,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/47345009"
+  },
+  {
+    "name": "Capitol Piazza",
+    "lat": 1.293063,
+    "lng": 103.851293,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=178905",
+    "note": "CAPITOL PIAZZA (postal code 178905)"
+  },
+  {
+    "name": "Carlton Hotel",
+    "lat": 1.295959,
+    "lng": 103.852771,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/44414529"
+  },
+  {
+    "name": "Centennial Tower",
+    "lat": 1.293437,
+    "lng": 103.860286,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/155988210"
+  },
+  {
+    "name": "Central Mall",
+    "lat": 1.289047,
+    "lng": 103.842893,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/372165964"
+  },
+  {
+    "name": "Central ©",
+    "lat": 1.288733,
+    "lng": 103.846506,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/147104300",
+    "note": "OneMotoring lists the same hours and rates for Clarke Quay Central"
+  },
+  {
+    "name": "Chijmes",
+    "lat": 1.294982,
+    "lng": 103.852091,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172999759"
+  },
+  {
+    "name": "China Square Central",
+    "lat": 1.284157,
+    "lng": 103.846703,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=048421",
+    "note": "CHINA SQUARE CENTRAL (postal code 048421)"
+  },
+  {
+    "name": "Chinatown Point",
+    "lat": 1.285315,
+    "lng": 103.844849,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/125836966"
+  },
+  {
+    "name": "City Gate",
+    "lat": 1.302348,
+    "lng": 103.86226,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=199597",
+    "note": "CITY GATE (postal code 199597)"
+  },
+  {
+    "name": "Clarke Quay",
+    "lat": 1.290678,
+    "lng": 103.84648,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Clarke Quay (DataMall car park 59)"
+  },
+  {
+    "name": "Clarke Quay Central",
+    "lat": 1.288733,
+    "lng": 103.846506,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/147104300"
+  },
+  {
+    "name": "Conrad Centennial Hotel",
+    "lat": 1.29251,
+    "lng": 103.86009,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "OneMotoring identifies Conrad's facility as Millenia Singapore Basement Car Park (DataMall 5)"
+  },
+  {
+    "name": "Copthorne King's Hotel",
+    "lat": 1.288321,
+    "lng": 103.836664,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172021055"
+  },
+  {
+    "name": "DUO Tower",
+    "lat": 1.299081,
+    "lng": 103.857767,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/7233157330"
+  },
+  {
+    "name": "Far East Square",
+    "lat": 1.282983,
+    "lng": 103.8478,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/125836771"
+  },
+  {
+    "name": "Far Eastern Bank Building",
+    "lat": 1.280017,
+    "lng": 103.848135,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/171995552"
+  },
+  {
+    "name": "Fortune Centre",
+    "lat": 1.300328,
+    "lng": 103.852231,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/46529046"
+  },
+  {
+    "name": "Fraser Residence River Promenade",
+    "lat": 1.291503,
+    "lng": 103.835409,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/257183865"
+  },
+  {
+    "name": "Fu Lu Shou Complex",
+    "lat": 1.301586,
+    "lng": 103.854499,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/115313012"
+  },
+  {
+    "name": "Fullerton Hotel",
+    "lat": 1.285478,
+    "lng": 103.85281,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/1989925714",
+    "note": "Mapped parking entrance"
+  },
+  {
+    "name": "Funan",
+    "lat": 1.2911,
+    "lng": 103.8502,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Funan Mall (DataMall car park 66)"
+  },
+  {
+    "name": "Furama City Centre Singapore",
+    "lat": 1.286485,
+    "lng": 103.844646,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/468206082"
+  },
+  {
+    "name": "Furama Riverfront Singapore",
+    "lat": 1.287629,
+    "lng": 103.835976,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302906010"
+  },
+  {
+    "name": "Genting Centre",
+    "lat": 1.273308,
+    "lng": 103.842303,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/47415360"
+  },
+  {
+    "name": "Golden Landmark Shopping Complex",
+    "lat": 1.301958,
+    "lng": 103.857884,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/47134068"
+  },
+  {
+    "name": "Golden Mile Tower",
+    "lat": 1.30197,
+    "lng": 103.863939,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/1077992859"
+  },
+  {
+    "name": "GR.iD",
+    "lat": 1.300087,
+    "lng": 103.849176,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/46522843"
+  },
+  {
+    "name": "Grand Copthorne Waterfront Hotel",
+    "lat": 1.290507,
+    "lng": 103.834998,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302906019"
+  },
+  {
+    "name": "Grand Park City Hall Hotel",
+    "lat": 1.292753,
+    "lng": 103.850275,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/612174812"
+  },
+  {
+    "name": "Great Eastern Centre",
+    "lat": 1.284157,
+    "lng": 103.846703,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=048421",
+    "note": "OneMotoring directs drivers to China Square Central"
+  },
+  {
+    "name": "Great World City",
+    "lat": 1.293856,
+    "lng": 103.831838,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/161136289"
+  },
+  {
+    "name": "Guoco Midtown",
+    "lat": 1.297383,
+    "lng": 103.85796,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/725743263",
+    "note": "Guoco Midtown Office Tower at 128 Beach Road"
+  },
+  {
+    "name": "Guoco Midtown II",
+    "lat": 1.298658,
+    "lng": 103.857024,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/736992406"
+  },
+  {
+    "name": "Guoco Tower",
+    "lat": 1.277038,
+    "lng": 103.845688,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/393100845"
+  },
+  {
+    "name": "Harbourfront Centre",
+    "lat": 1.26426,
+    "lng": 103.82011,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Harbourfront Centre (DataMall car park 19)"
+  },
+  {
+    "name": "Havelock 2",
+    "lat": 1.286978,
+    "lng": 103.845129,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/44414594"
+  },
+  {
+    "name": "Holiday Inn Singapore Atrium",
+    "lat": 1.288777,
+    "lng": 103.834463,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302905957"
+  },
+  {
+    "name": "Hong Leong Building",
+    "lat": 1.281379,
+    "lng": 103.850923,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/47345013"
+  },
+  {
+    "name": "Hotel Grand Pacific",
+    "lat": 1.297383,
+    "lng": 103.852561,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172596704"
+  },
+  {
+    "name": "Hub Synergy Point",
+    "lat": 1.274109,
+    "lng": 103.844782,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172023452"
+  },
+  {
+    "name": "Ibis Singapore On Bencoolen Hotel",
+    "lat": 1.300963,
+    "lng": 103.852423,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=189657",
+    "note": "IBIS SINGAPORE ON BENCOOLEN (postal code 189657)"
+  },
+  {
+    "name": "Icon Village",
+    "lat": 1.275113,
+    "lng": 103.844509,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/152598430"
+  },
+  {
+    "name": "Income At Raffles",
+    "lat": 1.284133,
+    "lng": 103.852449,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=049318",
+    "note": "INCOME AT RAFFLES (postal code 049318)"
+  },
+  {
+    "name": "Inter-continental Singapore Hotel",
+    "lat": 1.29845,
+    "lng": 103.854897,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=188966",
+    "note": "INTERCONTINENTAL SINGAPORE (postal code 188966)"
+  },
+  {
+    "name": "InterContinental Singapore Robertson Quay",
+    "lat": 1.290078,
+    "lng": 103.838587,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/535506624"
+  },
+  {
+    "name": "International Plaza",
+    "lat": 1.275999,
+    "lng": 103.846149,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/117041257"
+  },
+  {
+    "name": "Keck Seng Tower",
+    "lat": 1.280155,
+    "lng": 103.848955,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172024973"
+  },
+  {
+    "name": "Keppel Bay Tower / Harbourfront Tower One",
+    "lat": 1.264998,
+    "lng": 103.819027,
+    "kind": "representative",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=098633",
+    "note": "HarbourFront Tower One represents the combined listing"
+  },
+  {
+    "name": "klapsons, The Boutique Hotel",
+    "lat": 1.273775,
+    "lng": 103.842181,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=089316",
+    "note": "KLAPSTAR BOUTIQUE HOTEL (postal code 089316)"
+  },
+  {
+    "name": "Landmark Village Hotel",
+    "lat": 1.302168,
+    "lng": 103.857795,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/190945731",
+    "note": "Village Hotel Bugis, formerly Landmark Village Hotel"
+  },
+  {
+    "name": "M Hotel",
+    "lat": 1.273625,
+    "lng": 103.845012,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/47345219"
+  },
+  {
+    "name": "Mandarin Oriental Hotel",
+    "lat": 1.29115,
+    "lng": 103.85728,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "OneMotoring directs drivers to Marina Square (DataMall 2)"
+  },
+  {
+    "name": "Manulife Tower",
+    "lat": 1.282356,
+    "lng": 103.849013,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/171999340"
+  },
+  {
+    "name": "Marina Barrage",
+    "lat": 1.279423,
+    "lng": 103.870975,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/way/150007603"
+  },
+  {
+    "name": "Marina Bay Financial Centre Tower 1",
+    "lat": 1.280218,
+    "lng": 103.854199,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/116905040"
+  },
+  {
+    "name": "Marina Bay Financial Centre Tower 2",
+    "lat": 1.279539,
+    "lng": 103.853841,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/116905042"
+  },
+  {
+    "name": "Marina Bay Financial Centre Tower 3",
+    "lat": 1.278925,
+    "lng": 103.854453,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/116905041"
+  },
+  {
+    "name": "Marina Bay Link Mall",
+    "lat": 1.280635,
+    "lng": 103.853292,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/1316838495",
+    "note": "Mapped parking entrance"
+  },
+  {
+    "name": "Marina Bay Sands",
+    "lat": 1.281772,
+    "lng": 103.857468,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/1832237963",
+    "note": "Marina Bay Sands underground parking entrance"
+  },
+  {
+    "name": "Marina Mandarin Hotel",
+    "lat": 1.29115,
+    "lng": 103.85728,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "OneMotoring directs drivers to Marina Square (DataMall 2)"
+  },
+  {
+    "name": "Marina One",
+    "lat": 1.277261,
+    "lng": 103.85296,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/424896140"
+  },
+  {
+    "name": "Marina Square",
+    "lat": 1.29115,
+    "lng": 103.85728,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Marina Square (DataMall car park 2)"
+  },
+  {
+    "name": "Millenia Singapore (Basement Car Park)",
+    "lat": 1.29251,
+    "lng": 103.86009,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Millenia Singapore (DataMall car park 5)"
+  },
+  {
+    "name": "Millenia Walk (Basement Car Park)",
+    "lat": 1.292667,
+    "lng": 103.859456,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/747734200",
+    "note": "Millenia Walk property for its basement parking"
+  },
+  {
+    "name": "Millenia Walk (Surface parking @ L1)",
+    "lat": 1.293192,
+    "lng": 103.859274,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/way/687994235",
+    "note": "Millenia Walk surface Park & Dine parking aisle"
+  },
+  {
+    "name": "National Gallery",
+    "lat": 1.29027,
+    "lng": 103.85167,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "National Gallery (DataMall car park 56)"
+  },
+  {
+    "name": "Neil Road Off-Street",
+    "lat": 1.279338,
+    "lng": 103.841913,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "NEIL ROAD OFF STREET (DataMall car park N0006)"
+  },
+  {
+    "name": "North Bridge Centre",
+    "lat": 1.297227,
+    "lng": 103.854908,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/159679951"
+  },
+  {
+    "name": "Novotel Clarke Quay",
+    "lat": 1.291515,
+    "lng": 103.844586,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=179031",
+    "note": "NOVOTEL SINGAPORE CLARKE QUAY (postal code 179031)"
+  },
+  {
+    "name": "NTUC Income Centre",
+    "lat": 1.296554,
+    "lng": 103.851704,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=189557",
+    "note": "INCOME CENTRE (postal code 189557)"
+  },
+  {
+    "name": "NTUC Prinsep House",
+    "lat": 1.299038,
+    "lng": 103.849442,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172596730",
+    "note": "Income Centre at 30 Prinsep Street"
+  },
+  {
+    "name": "OCBC Centre",
+    "lat": 1.285051,
+    "lng": 103.849224,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/171999325",
+    "note": "OCBC Centre at 65 Chulia Street"
+  },
+  {
+    "name": "Odeon 331/333",
+    "lat": 1.296228,
+    "lng": 103.853278,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/48126413"
+  },
+  {
+    "name": "One Fullerton",
+    "lat": 1.285725,
+    "lng": 103.85395,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/46595394"
+  },
+  {
+    "name": "One George Street",
+    "lat": 1.285753,
+    "lng": 103.847765,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/47300930"
+  },
+  {
+    "name": "One Raffles Place",
+    "lat": 1.28453,
+    "lng": 103.850971,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/171999293"
+  },
+  {
+    "name": "One Raffles Quay",
+    "lat": 1.281133,
+    "lng": 103.851937,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/47345006"
+  },
+  {
+    "name": "One Shenton",
+    "lat": 1.279166,
+    "lng": 103.850516,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/47345021"
+  },
+  {
+    "name": "OUE Bayfront",
+    "lat": 1.282867,
+    "lng": 103.852878,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/679032154"
+  },
+  {
+    "name": "OUE Downtown 1",
+    "lat": 1.277265,
+    "lng": 103.848555,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=068809",
+    "note": "OUE DOWNTOWN 1 (postal code 068809)"
+  },
+  {
+    "name": "OUE Downtown 2",
+    "lat": 1.277924,
+    "lng": 103.848972,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=068809",
+    "note": "OUE DOWNTOWN 2 (postal code 068809)"
+  },
+  {
+    "name": "Pan Pacific Hotel",
+    "lat": 1.29115,
+    "lng": 103.85728,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "OneMotoring directs drivers to Marina Square (DataMall 2)"
+  },
+  {
+    "name": "Parklane Shopping Mall",
+    "lat": 1.300648,
+    "lng": 103.849548,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/46522833"
+  },
+  {
+    "name": "PARKROYAL On Beach Road",
+    "lat": 1.300148,
+    "lng": 103.860558,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/47134224"
+  },
+  {
+    "name": "PARKROYAL On Pickering",
+    "lat": 1.285583,
+    "lng": 103.846388,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=058289",
+    "note": "PARKROYAL ON PICKERING (postal code 058289)"
+  },
+  {
+    "name": "Peninsula Excelsior Hotel",
+    "lat": 1.291946,
+    "lng": 103.84982,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302906114"
+  },
+  {
+    "name": "People's Park Centre",
+    "lat": 1.285792,
+    "lng": 103.843868,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=058357",
+    "note": "PEOPLE'S PARK CENTRE (postal code 058357)"
+  },
+  {
+    "name": "People's Park Complex",
+    "lat": 1.284162,
+    "lng": 103.842444,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/44414589"
+  },
+  {
+    "name": "Raffles City Shopping Centre",
+    "lat": 1.29382,
+    "lng": 103.85319,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Raffles City (DataMall car park 3)"
+  },
+  {
+    "name": "Raffles Hotel",
+    "lat": 1.294682,
+    "lng": 103.854641,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/11517501222"
+  },
+  {
+    "name": "Rendezvous Hotel",
+    "lat": 1.298583,
+    "lng": 103.849316,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302906064"
+  },
+  {
+    "name": "Republic Plaza",
+    "lat": 1.283259,
+    "lng": 103.850863,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/171999304"
+  },
+  {
+    "name": "Resorts World Sentosa (RWS)",
+    "lat": 1.25667,
+    "lng": 103.82012,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Resorts World Sentosa (DataMall car park 26)"
+  },
+  {
+    "name": "Riverside Point",
+    "lat": 1.289303,
+    "lng": 103.844205,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/45070916"
+  },
+  {
+    "name": "Robertson Walk",
+    "lat": 1.291869,
+    "lng": 103.841455,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=237995",
+    "note": "ROBERTSON WALK (postal code 237995)"
+  },
+  {
+    "name": "Robinson 77",
+    "lat": 1.27773,
+    "lng": 103.848439,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/47345028"
+  },
+  {
+    "name": "School of the Arts, Singapore (SOTA)",
+    "lat": 1.299241,
+    "lng": 103.848638,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/107937797"
+  },
+  {
+    "name": "SGX Centre",
+    "lat": 1.279137,
+    "lng": 103.849767,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/45098518"
+  },
+  {
+    "name": "Shenton House",
+    "lat": 1.278573,
+    "lng": 103.850093,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/611285861"
+  },
+  {
+    "name": "Sim Lim Square",
+    "lat": 1.303102,
+    "lng": 103.852933,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/2604593472"
+  },
+  {
+    "name": "Sim Lim Tower",
+    "lat": 1.303768,
+    "lng": 103.854746,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/47037254"
+  },
+  {
+    "name": "Singapore Chinese Cultural Centre",
+    "lat": 1.275829,
+    "lng": 103.849516,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/1080516770"
+  },
+  {
+    "name": "Singapore General Hospital (Carpark G)",
+    "lat": 1.282205,
+    "lng": 103.834973,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/way/1065816896",
+    "note": "SGH Car Park G"
+  },
+  {
+    "name": "Singapore General Hospital (Multi-Storey Carpark H)",
+    "lat": 1.280163,
+    "lng": 103.830958,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/way/172092321",
+    "note": "Macalister Road multi-storey beside the labelled H surface parking"
+  },
+  {
+    "name": "Singapore General Hospital (National Heart Centre Singapore)",
+    "lat": 1.277895,
+    "lng": 103.834981,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/9157743420",
+    "note": "National Heart Centre Singapore west parking entrance"
+  },
+  {
+    "name": "Singapore Land Tower",
+    "lat": 1.284741,
+    "lng": 103.851994,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/46595418"
+  },
+  {
+    "name": "Six Battery Road",
+    "lat": 1.28539,
+    "lng": 103.851745,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172916311"
+  },
+  {
+    "name": "South Beach Tower",
+    "lat": 1.295543,
+    "lng": 103.856382,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/427064886"
+  },
+  {
+    "name": "St Joseph's Church (Victoria Street)",
+    "lat": 1.298344,
+    "lng": 103.853162,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/155986465",
+    "note": "Saint Joseph's Church at 143 Victoria Street"
+  },
+  {
+    "name": "Stamford Court",
+    "lat": 1.293917,
+    "lng": 103.850007,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=178892",
+    "note": "STAMFORD COURT (postal code 178892)"
+  },
+  {
+    "name": "Sunshine Plaza",
+    "lat": 1.300357,
+    "lng": 103.851022,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/46529040"
+  },
+  {
+    "name": "Suntec City",
+    "lat": 1.29375,
+    "lng": 103.85718,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Suntec City (DataMall car park 1)"
+  },
+  {
+    "name": "Swissotel Merchant Court Hotel",
+    "lat": 1.288218,
+    "lng": 103.845692,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=058281",
+    "note": "SWISSOTEL MERCHANT COURT, SINGAPORE (postal code 058281)"
+  },
+  {
+    "name": "Swissotel Stamford Hotel",
+    "lat": 1.293258,
+    "lng": 103.853383,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172364975"
+  },
+  {
+    "name": "The Adelphi",
+    "lat": 1.291157,
+    "lng": 103.851044,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=179803",
+    "note": "THE ADELPHI (postal code 179803)"
+  },
+  {
+    "name": "The Concourse",
+    "lat": 1.300877,
+    "lng": 103.861811,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/1077992827"
+  },
+  {
+    "name": "The Esplanade",
+    "lat": 1.29011,
+    "lng": 103.85561,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "The Esplanade (DataMall car park 4)"
+  },
+  {
+    "name": "The Gateway",
+    "lat": 1.298273,
+    "lng": 103.858939,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/47126589",
+    "note": "The Gateway at 150 Beach Road"
+  },
+  {
+    "name": "The Ritz-Carlton Millenia Singapore",
+    "lat": 1.290534,
+    "lng": 103.860074,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302906141"
+  },
+  {
+    "name": "The Sail@Marina Bay",
+    "lat": 1.281031,
+    "lng": 103.852668,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/325793782"
+  },
+  {
+    "name": "Tiong Bahru Plaza",
+    "lat": 1.286433,
+    "lng": 103.827644,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172117296"
+  },
+  {
+    "name": "Tong Eng Building",
+    "lat": 1.28115,
+    "lng": 103.849372,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/2668408006"
+  },
+  {
+    "name": "UE Square",
+    "lat": 1.292074,
+    "lng": 103.842635,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172749016"
+  },
+  {
+    "name": "UOB Plaza (1 & 2)",
+    "lat": 1.285371,
+    "lng": 103.850843,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/106193385"
+  },
+  {
+    "name": "UP@Robertson Quay",
+    "lat": 1.290787,
+    "lng": 103.83753,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/594698420"
+  },
+  {
+    "name": "Vivocity",
+    "lat": 1.26426,
+    "lng": 103.82164,
+    "kind": "representative",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "VivoCity P2 is one of the property's car parks (DataMall 50)"
+  },
+  {
+    "name": "100 Pasir Panjang",
+    "lat": 1.275545,
+    "lng": 103.795839,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/415286825"
+  },
+  {
+    "name": "34 Boon Leat Terrace",
+    "lat": 1.276225,
+    "lng": 103.797,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/815670593"
+  },
+  {
+    "name": "8 Duke's Road",
+    "lat": 1.322898,
+    "lng": 103.811998,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=268888",
+    "note": "8 DUKE'S ROAD SINGAPORE 268888 (postal code 268888)"
+  },
+  {
+    "name": "Alexandra Retail Centre",
+    "lat": 1.273913,
+    "lng": 103.80157,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/775267642"
+  },
+  {
+    "name": "Anchorpoint Shopping Centre",
+    "lat": 1.288935,
+    "lng": 103.805608,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=159952",
+    "note": "ANCHORPOINT SHOPPING CENTRE (postal code 159952)"
+  },
+  {
+    "name": "Ayer Rajah Industrial Estate",
+    "lat": 1.29442,
+    "lng": 103.787081,
+    "kind": "representative",
+    "source": "https://www.openstreetmap.org/way/46699689",
+    "note": "Industrial estate property"
+  },
+  {
+    "name": "Bijou",
+    "lat": 1.276847,
+    "lng": 103.79159,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/425241721"
+  },
+  {
+    "name": "Biopolis 1",
+    "lat": 1.302745,
+    "lng": 103.792004,
+    "kind": "representative",
+    "source": "https://www.openstreetmap.org/way/173033561",
+    "note": "Biopolis campus"
+  },
+  {
+    "name": "Bukit Panjang Plaza",
+    "lat": 1.37974,
+    "lng": 103.7644,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Bukit Panjang Plaza (DataMall car park 58)"
+  },
+  {
+    "name": "Bukit Timah Plaza (Multi-Storey Car Park)",
+    "lat": 1.338241,
+    "lng": 103.778318,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/1932207202"
+  },
+  {
+    "name": "Bukit Timah Shopping Centre",
+    "lat": 1.343267,
+    "lng": 103.776021,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/117450953"
+  },
+  {
+    "name": "Coliwoo Hotel Pasir Panjang",
+    "lat": 1.292078,
+    "lng": 103.770168,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/4302906113"
+  },
+  {
+    "name": "Coronation Shopping Plaza",
+    "lat": 1.323835,
+    "lng": 103.810003,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/159940901"
+  },
+  {
+    "name": "Devan Nair Institute for Employment and Employability",
+    "lat": 1.335664,
+    "lng": 103.744678,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=609607",
+    "note": "DEVAN NAIR INSTITUTE FOR EMPLOYMENT AND EMPLOYABILITY (postal code 609607)"
+  },
+  {
+    "name": "Dunearn Village (Formerly Link@896)",
+    "lat": 1.336651,
+    "lng": 103.783588,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/111346952"
+  },
+  {
+    "name": "Fusionopolis 1 & 2",
+    "lat": 1.299251,
+    "lng": 103.78763,
+    "kind": "representative",
+    "source": "https://www.openstreetmap.org/way/175841411",
+    "note": "Fusionopolis 1 represents the Fusionopolis 1/2 listing"
+  },
+  {
+    "name": "Genting Hotel Jurong",
+    "lat": 1.331506,
+    "lng": 103.739393,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/350351315"
+  },
+  {
+    "name": "Gillman Barracks",
+    "lat": 1.278322,
+    "lng": 103.804284,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/7142188656"
+  },
+  {
+    "name": "hillV2",
+    "lat": 1.363327,
+    "lng": 103.76427,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/12208675300"
+  },
+  {
+    "name": "Holland Road Shopping Centre",
+    "lat": 1.310298,
+    "lng": 103.79538,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/152638469"
+  },
+  {
+    "name": "IKEA (Alexandra)",
+    "lat": 1.287966,
+    "lng": 103.806035,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=159965",
+    "note": "DBS IKEA BUILDING (postal code 159965)"
+  },
+  {
+    "name": "IMM Building",
+    "lat": 1.334847,
+    "lng": 103.746815,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "IMM Building (DataMall car park 53)"
+  },
+  {
+    "name": "Jem",
+    "lat": 1.3332,
+    "lng": 103.74317,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=608549",
+    "note": "JEM (postal code 608549)"
+  },
+  {
+    "name": "Junction 10",
+    "lat": 1.380141,
+    "lng": 103.760317,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/3941631342"
+  },
+  {
+    "name": "Jurong Point Shopping Centre",
+    "lat": 1.340287,
+    "lng": 103.706232,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/1029132197"
+  },
+  {
+    "name": "Liner @ Tuas",
+    "lat": 1.313271,
+    "lng": 103.632243,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=636997",
+    "note": "LINER (postal code 636997)"
+  },
+  {
+    "name": "Lot One",
+    "lat": 1.385126,
+    "lng": 103.74494,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Lot One (DataMall car park 62)"
+  },
+  {
+    "name": "Mediapolis",
+    "lat": 1.294373,
+    "lng": 103.793386,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/886635733"
+  },
+  {
+    "name": "NUH",
+    "lat": 1.293513,
+    "lng": 103.784686,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=119082",
+    "note": "DBS NTUC NUH (postal code 119082)"
+  },
+  {
+    "name": "One Holland Village",
+    "lat": 1.311132,
+    "lng": 103.79416,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/672641683"
+  },
+  {
+    "name": "Perennial Business City (formerly known as Big Box)",
+    "lat": 1.331727,
+    "lng": 103.74486,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/173029751"
+  },
+  {
+    "name": "Queensway Shopping Centre",
+    "lat": 1.287509,
+    "lng": 103.803362,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/41913930"
+  },
+  {
+    "name": "Raffles Holland V Mall",
+    "lat": 1.310535,
+    "lng": 103.796117,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/167145635"
+  },
+  {
+    "name": "Rochester Mall",
+    "lat": 1.305607,
+    "lng": 103.788051,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/167472305"
+  },
+  {
+    "name": "Serene Centre",
+    "lat": 1.322612,
+    "lng": 103.813678,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/152771400"
+  },
+  {
+    "name": "SJ Campus",
+    "lat": 1.353376,
+    "lng": 103.691703,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/1228269602",
+    "note": "SJ Campus, 38 Cleantech Loop"
+  },
+  {
+    "name": "The Clementi Mall",
+    "lat": 1.314676,
+    "lng": 103.764022,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/2990751466"
+  },
+  {
+    "name": "The Metropolis",
+    "lat": 1.305844,
+    "lng": 103.791585,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/159814821"
+  },
+  {
+    "name": "The Mill",
+    "lat": 1.285295,
+    "lng": 103.809773,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/8849754619"
+  },
+  {
+    "name": "The Star Vista",
+    "lat": 1.30706,
+    "lng": 103.787985,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/1932320742"
+  },
+  {
+    "name": "Valley Point",
+    "lat": 1.293036,
+    "lng": 103.827069,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=248371",
+    "note": "VALLEY POINT (postal code 248371)"
+  },
+  {
+    "name": "West Coast Plaza",
+    "lat": 1.303708,
+    "lng": 103.766401,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/2689229140"
+  },
+  {
+    "name": "West Mall",
+    "lat": 1.35026,
+    "lng": 103.749041,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/1743938501"
+  },
+  {
+    "name": "Westgate",
+    "lat": 1.3343,
+    "lng": 103.74282,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Westgate (DataMall car park 43)"
+  },
+  {
+    "name": "Woods Square",
+    "lat": 1.435044,
+    "lng": 103.785019,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/251582198"
+  },
+  {
+    "name": "Bird Paradise (Formerly Jurong Bird Park)",
+    "lat": 1.406775,
+    "lng": 103.779641,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/way/1158969177",
+    "note": "Mandai Wildlife West Car Park 1 serving Bird Paradise"
+  },
+  {
+    "name": "Changi Chapel and Museum",
+    "lat": 1.362204,
+    "lng": 103.973915,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=507707",
+    "note": "CHANGI CHAPEL & MUSEUM (postal code 507707)"
+  },
+  {
+    "name": "Children's Museum Singapore (formerly Singapore Philatelic Museum)",
+    "lat": 1.292849,
+    "lng": 103.848775,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/172368089"
+  },
+  {
+    "name": "Chinatown Heritage Centre",
+    "lat": 1.285315,
+    "lng": 103.844849,
+    "kind": "representative",
+    "source": "https://www.openstreetmap.org/way/125836966",
+    "note": "OneMotoring lists Chinatown Point as one of the available parking options"
+  },
+  {
+    "name": "Haw Par Villa",
+    "lat": 1.284228,
+    "lng": 103.781163,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/way/54519181",
+    "note": "Surface parking at Haw Par Villa"
+  },
+  {
+    "name": "Hay Dairies Goat Farm",
+    "lat": 1.445085,
+    "lng": 103.730521,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/way/502808079",
+    "note": "OneMotoring directs drivers to the Sungei Buloh Wetland Reserve Neo Tiew Crescent entrance car park"
+  },
+  {
+    "name": "Labrador Secret Tunnel (Labrador Park)",
+    "lat": 1.265744,
+    "lng": 103.804659,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/way/767525212",
+    "note": "Labrador Nature Reserve Car Park 1 serving the Secret Tunnel"
+  },
+  {
+    "name": "Memories at Old Ford Factory",
+    "lat": 1.352826,
+    "lng": 103.76884,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=588192",
+    "note": "MEMORIES AT OLD FORD FACTORY (postal code 588192)"
+  },
+  {
+    "name": "National Museum of Singapore",
+    "lat": 1.296584,
+    "lng": 103.848494,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/way/32342169"
+  },
+  {
+    "name": "Reflections at Bukit Chandu",
+    "lat": 1.279096,
+    "lng": 103.794379,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/way/54517803",
+    "note": "OneMotoring directs drivers to Kent Ridge Park Car Park C"
+  },
+  {
+    "name": "Sentosa (Beach and Imbiah car park)",
+    "lat": 1.250457,
+    "lng": 103.817837,
+    "kind": "representative",
+    "source": "https://www.openstreetmap.org/way/116818057",
+    "note": "Beach Car Park represents the Beach/Imbiah listing"
+  },
+  {
+    "name": "Sentosa (Tanjong & Palawan car park)",
+    "lat": 1.246102,
+    "lng": 103.825373,
+    "kind": "representative",
+    "source": "https://www.openstreetmap.org/way/176839447",
+    "note": "Palawan Beach parking represents the Tanjong/Palawan listing"
+  },
+  {
+    "name": "Singapore Art Museum",
+    "lat": 1.297229,
+    "lng": 103.850895,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=189555",
+    "note": "SINGAPORE ART MUSEUM (postal code 189555)"
+  },
+  {
+    "name": "Singapore Botanic Gardens",
+    "lat": 1.308699,
+    "lng": 103.818177,
+    "kind": "representative",
+    "source": "https://www.openstreetmap.org/node/1844016087",
+    "note": "Botanic Gardens parking near Tanglin Gate"
+  },
+  {
+    "name": "Singapore City Gallery (URA Centre)",
+    "lat": 1.279502,
+    "lng": 103.84519,
+    "kind": "property",
+    "source": "https://www.openstreetmap.org/node/5003225021"
+  },
+  {
+    "name": "Singapore Flyer",
+    "lat": 1.28944,
+    "lng": 103.86311,
+    "kind": "parking",
+    "source": "https://github.com/Maddiezheng/LTA_CarParkAvailability_DE_Project/blob/d1f6111639b48256016ed5d49f670a67da24bc34/data/carpark_data_20250328_224932.json",
+    "note": "Singapore Flyer (DataMall car park 6)"
+  },
+  {
+    "name": "Singapore Mint Coin Gallery",
+    "lat": 1.325561,
+    "lng": 103.739674,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=608928",
+    "note": "SINGAPORE MINT COIN GALLERY (postal code 608928)"
+  },
+  {
+    "name": "Singapore Science Centre/ Singapore Discovery Centre/ Snow City",
+    "lat": 1.330755,
+    "lng": 103.678745,
+    "kind": "representative",
+    "source": "https://www.openstreetmap.org/way/260177730",
+    "note": "Surface parking serving Singapore Discovery Centre in the combined listing"
+  },
+  {
+    "name": "Singapore Zoo/Night Safari",
+    "lat": 1.405112,
+    "lng": 103.78857,
+    "kind": "representative",
+    "source": "https://www.openstreetmap.org/way/177625322",
+    "note": "Mandai Lake Road multi-storey parking serves the Zoo and Night Safari"
+  },
+  {
+    "name": "Sungei Buloh Wetland Reserve",
+    "lat": 1.445085,
+    "lng": 103.730521,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/way/502808079",
+    "note": "Neo Tiew car park serving Sungei Buloh Wetland Reserve"
+  },
+  {
+    "name": "The Arts House (Park at New Parliament House)",
+    "lat": 1.28881,
+    "lng": 103.850349,
+    "kind": "property",
+    "source": "https://github.com/xkjyeah/singapore-postal-codes/blob/7730c57d77c851b51fddbf2a259cf5564f42997a/buildings.json#:~:text=178880",
+    "note": "OneMotoring specifies New Parliament House as the parking location for The Arts House"
+  },
+  {
+    "name": "The Battle Box (Park at Fort Canning)",
+    "lat": 1.296409,
+    "lng": 103.847477,
+    "kind": "parking",
+    "source": "https://www.openstreetmap.org/node/518486691",
+    "note": "Mapped Fort Canning Park parking near Battlebox"
+  }
+]

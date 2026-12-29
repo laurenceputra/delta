@@ -1139,6 +1139,19 @@ body:has(.drive-panel:not([hidden])) #erpStrip {
 .familiar-drive select {max-width:100%;min-height:44px}
 .familiar-drive .lookup-actions {margin-top:.2rem}
 #driveView:has(.familiar-drive:not([hidden])) {overflow-y:auto}
+#driveView:has(.parking-card:not([hidden])) {overflow-y:auto;overscroll-behavior-y:contain}
+body:has(.parking-card:not([hidden])) .lower-grid {flex:none;min-height:max-content}
+body:has(.drive-panel:not([hidden])) .parking-card.exits-card {height:auto;min-height:min-content}
+.parking-rows {list-style:none;padding:0;margin:0}
+.parking-rows li {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;
+  border-top:1px solid var(--destination-rule);padding:5px 0;
+  font-size:.8rem;line-height:1.2;
+}
+.parking-rows :is(.parking-label,.parking-rate,.parking-after) {grid-column:1/-1}
+.parking-rows .parking-name {overflow-wrap:anywhere;min-width:0}
+.parking-rows .parking-distance {white-space:nowrap;font-variant-numeric:tabular-nums}
+.parking-note {font-size:.68rem;line-height:1.2;margin:3px 0}
 .history-insights {display:grid;gap:.35rem;padding:1rem;margin-bottom:.7rem;border:1px solid var(--destination-rule);border-radius:5px}
 .history-insights h3 {margin:0}
 #settingsButton[aria-expanded="true"] {background:var(--destination-active)}

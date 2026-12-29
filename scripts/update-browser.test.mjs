@@ -72,6 +72,14 @@ async function workerState(page) {
   });
 }
 
+async function installWaitingWorker(page) {
+  await page.evaluate(async () => {
+    window.qaRegistration = await navigator.serviceWorker.ready;
+    await window.qaRegistration.update();
+  });
+  await page.waitForFunction(() => window.qaRegistration?.waiting?.state === 'installed', null, { timeout: 12000 });
+}
+
 test('parked update lifecycle', { timeout: 120000 }, async () => {
   const { http, url, setGeneration } = await preview();
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
@@ -110,8 +118,7 @@ test('active session and other Delta window block automatic activation; sole-win
     const unknown = await context.newPage();
     await unknown.goto(`${url}unknown-client`);
     setGeneration('b');
-    await active.evaluate(async () => (await navigator.serviceWorker.ready).update());
-    await active.waitForFunction(async () => !!(await navigator.serviceWorker.ready).waiting);
+    await installWaitingWorker(active);
     await active.waitForTimeout(400);
     assert.match((await workerState(active)).version, /qa-a/, 'active drive stays on installed code');
     assert.equal((await workerState(active)).gate, false, 'drive gate stays closed');
@@ -195,8 +202,7 @@ test('offline startup releases gate; timed-out activation cannot reload later', 
     const stalled = await activeContext.newPage();
     await controlled(stalled, url);
     setGeneration('b'); stall(true);
-    await stalled.evaluate(async () => (await navigator.serviceWorker.ready).update());
-    await stalled.waitForFunction(async () => !!(await navigator.serviceWorker.ready).waiting, null, { timeout: 12000 });
+    await installWaitingWorker(stalled);
     await stalled.reload();
     await stalled.waitForFunction(() => !document.querySelector('#parkedButton').disabled, null, { timeout: 12000 });
     const loads = await stalled.evaluate(() => Number(sessionStorage.getItem('qa-loads')));
@@ -205,8 +211,11 @@ test('offline startup releases gate; timed-out activation cannot reload later', 
     assert.equal(before.waiting, 'installed', `stalled worker must remain waiting: ${JSON.stringify(before)}`);
     await stalled.locator('#parkedButton').click();
     await stalled.waitForFunction(() => document.querySelector('#modeBadge')?.textContent.includes('LIVE'));
-    await stalled.evaluate(async () => (await navigator.serviceWorker.ready).waiting.postMessage({ type: 'QA_FORCE_ACTIVATE' }));
-    await stalled.waitForFunction(async () => !(await navigator.serviceWorker.ready).waiting, null, { timeout: 5000 });
+    await stalled.evaluate(async () => {
+      window.qaRegistration = await navigator.serviceWorker.ready;
+      window.qaRegistration.waiting.postMessage({ type: 'QA_FORCE_ACTIVATE' });
+    });
+    await stalled.waitForFunction(() => window.qaRegistration && !window.qaRegistration.waiting, null, { timeout: 5000 });
     await stalled.waitForTimeout(800);
     assert.equal(await stalled.evaluate(() => Number(sessionStorage.getItem('qa-loads'))), loads,
       'late activation after timeout must not reload the page');

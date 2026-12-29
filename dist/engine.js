@@ -943,6 +943,9 @@ export class Tracker {
 
   update(fix) {
     const time = timestampMs(fix?.timestamp);
+    // Advisory features need the latest selected surface, not a road label
+    // that can be retained while a ramp, tunnel or mainline match takes over.
+    this.localSurfaceFix = null;
     const latitude = fix?.latitude == null ? NaN : Number(fix.latitude);
     const longitude = fix?.longitude == null ? NaN : Number(fix.longitude);
     const accuracy = fix?.accuracy == null ? NaN : Number(fix.accuracy);
@@ -1026,6 +1029,10 @@ export class Tracker {
     }
 
     this.updateVisual(selected, time, accuracy, speedKmh);
+    if (!selectedMainline && !['motorway','motorway_link'].includes(selected.road.highway) &&
+        !this.rampLinks.has(selected.road.id) && !isTunnel(selected.road,selected.match.alongM) &&
+        this.visualRoad?.kind === 'local' && selected.match.distanceM <= 30 && selected.turn <= 45)
+      this.localSurfaceFix = { time, roadId:selected.road.id };
     const localEvidenceComplete = this.updateLocalEvidence(selected, time, accuracy);
     if (!this.isMainline(selected.road) && selected.road.highway !== 'motorway_link' &&
         this.visualRoad?.kind === 'local' && accuracy <= 30 &&
