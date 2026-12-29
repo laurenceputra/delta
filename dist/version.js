@@ -1,4 +1,4 @@
 // Generated from package.json. Run npm run build:version after bumping the version.
-export const APP_VERSION = '2.0.2';
-export const BUILD_ID = '30917096e490';
+export const APP_VERSION = '2.0.3';
+export const BUILD_ID = '18529542b01b';
 export const ROAD_DATA_VERSION = 'bf8ed7b7a9243c681dfa70905f894fb7cbf1bd39e02880ec360a23d93d87570b';

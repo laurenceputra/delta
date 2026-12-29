@@ -889,7 +889,7 @@ test('parked ERP lookup uses SGT schedules, saves gantries and compares chosen c
     await page.locator('#erpLookup input[type=date]').fill('2027-01-04');
     assert.equal(await page.locator('.lookup-total-amount').innerText(),'$5.00');
     await page.getByLabel('Crossing time for CTE before PIE exit').fill('17:30');
-    assert.equal(await page.locator('.lookup-total-amount').innerText(),'Unavailable');
+    assert.equal(await page.locator('.lookup-total-amount').innerText(),'$5.00');
     await page.getByLabel('Crossing time for CTE before PIE exit').fill('17:10');
     assert.equal(await page.locator('.lookup-total-amount').innerText(),'$5.00');
     await page.locator('#erpLookup input[type=date]').fill('2027-03-01');

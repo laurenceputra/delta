@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 DOCUMENTS = {
+    "january": "72afee1da8279d46cb0648c51c27a29cdb0a48e45961a40166c4538fed2872d3",
     "september": "698957274233ce7ffb22dae2a66129fb0b8b3fca1866176eb0c31fd192e29098",
     "datamall": "a7b8bb19b5d272e0554a9eb88097742a66bd3390ba46421a1bff10ff65497312",
     "onemotoring": "6c19e77d6e0b4cc12beb235349576d51248e88d9aa1e36567c7cc3389f211d78",
@@ -33,13 +34,14 @@ def cells(path, source):
     pages = ET.fromstring(xml).findall(".//{*}page")
     if len(pages) != 5:
         raise ValueError("Expected five pages")
+    header_y = 162.9 if source == "january" else 174.9
     result = {}
     last = None
     for page in pages[2:4]:
         words = [(w.text, (float(w.get("xMin")) + float(w.get("xMax"))) / 2,
                   float(w.get("yMin"))) for w in page.findall(".//{*}word")]
         for label, center in EXPRESSWAY.items():
-            if sum(t == label and abs(x - center) < 4 and abs(y - 174.9) < .2
+            if sum(t == label and abs(x - center) < 4 and abs(y - header_y) < .2
                    for t, x, y in words) != 1:
                 raise ValueError(f"Missing or shifted header {label}")
         rows = sorted((y, t) for t, x, y in words if 40 < x < 51 and re.fullmatch(r"\d\d:\d\d", t))
@@ -66,14 +68,18 @@ def cells(path, source):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--september", type=Path)
+    period = parser.add_mutually_exclusive_group()
+    period.add_argument("--september", type=Path)
+    period.add_argument("--january", type=Path)
     parser.add_argument("november", type=Path, nargs="*")
     args = parser.parse_args()
-    if args.september and not args.november:
-        print(json.dumps(cells(args.september, "september"), indent=2))
+    source = "january" if args.january else "september"
+    dated_pdf = args.january or args.september
+    if dated_pdf and not args.november:
+        print(json.dumps(cells(dated_pdf, source), indent=2))
         raise SystemExit(0)
-    if args.september or len(args.november) != 2:
-        parser.error("Supply --september PDF or the November DataMall and OneMotoring PDFs")
+    if dated_pdf or len(args.november) != 2:
+        parser.error("Supply --january PDF, --september PDF, or the November DataMall and OneMotoring PDFs")
     datamall, onemotoring = args.november
     left, right = cells(datamall, "datamall"), cells(onemotoring, "onemotoring")
     if left != right:

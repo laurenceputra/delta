@@ -26,9 +26,9 @@ test('recorded crossing times preserve November prices and apply the January rev
   ]},ERP_SNAPSHOT.gantries,ERP_SNAPSHOT);
   assert.equal(drive('2026-12-21','17:55:00').total,350);
   assert.equal(drive('2027-01-04','17:55:00').total,500);
-  const unknown=drive('2027-01-04','17:30:00');
-  assert.equal(unknown.total,null);
-  assert.deepEqual(unknown.crossings.map(crossing=>crossing.charge),[null,400]);
+  const edge=drive('2027-01-04','17:30:00');
+  assert.equal(edge.total,500);
+  assert.deepEqual(edge.crossings.map(crossing=>crossing.charge),[100,400]);
 });
 
 test('editing a checkpoint preserves unrelated intervals and requires new adjacent timing when the gantry changes',()=>{

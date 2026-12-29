@@ -95,12 +95,12 @@ export const ERP_SNAPSHOT = {
   },
 };
 
-// LTA’s 16 November 2026 notice restores September rates on 4 January with
-// two changes. The half-hour notice leaves the five-minute edges unconfirmed.
+// OneMotoring’s detailed 4 January 2027 table confirms the restored rates and the
+// exact bands for the two changed locations.
 ERP_SNAPSHOT.weekdayRevisions = [{
   from: '2027-01-04',
   weekday: withTariffChanges(withTariffChanges(ERP_SNAPSHOT.weekday, SEPTEMBER_RESTORATIONS), {
-    '32,45': [[510, 515, null], [515, 535, 500], [535, 540, null]],
-    '51': [[1020, 1025, null], [1025, 1045, 100], [1045, 1050, null], [1050, 1055, null]],
+    '32,45': [[510, 515, 350], [515, 535, 500], [535, 540, 350]],
+    '51': [[1020, 1025, 50], [1025, 1045, 100], [1045, 1050, 100], [1050, 1055, 100]],
   }),
 }];

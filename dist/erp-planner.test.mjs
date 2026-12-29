@@ -62,12 +62,11 @@ test('weekend zero rates and unverified proposed schedules never imply savings',
   }
 });
 
-test('January plans reprice restored bands and leave the CTE transition unresolved',()=>{
+test('January plans use restored bands and the priced CTE transition',()=>{
   const [january]=request({start:at('17:51','2027-01-04')});
   assert.deepEqual(january.baseline.totals,[500,500,500]);
   const [edge]=request({start:at('17:29','2027-01-04')});
-  assert.equal(edge.baseline.price,null);
-  assert.equal(edge.firstCheaper,null);
+  assert.deepEqual(edge.baseline.totals,[300,300,300]);
 });
 
 test('first-crossing plans use the shared observed gantry independently of missing departure',()=>{
