@@ -12,6 +12,7 @@ runtimeAssets.push('dist/motion.js', 'dist/motion-controller.js', 'dist/readings
 const roadDataVersion = createHash('sha256').update(readFileSync(resolve(root, 'dist/data/roads.json')))
   .update(readFileSync(resolve(root, 'dist/data/local-roads.json'))).digest('hex');
 const digest = createHash('sha256').update(version).update(template);
+runtimeAssets.push('dist/nearby-parking.js', 'dist/data/nearby-parking.json');
 for (const name of runtimeAssets) digest.update(name).update(readFileSync(resolve(root, name)));
 const buildId = digest.digest('hex').slice(0, 12);
 const outputs = {
