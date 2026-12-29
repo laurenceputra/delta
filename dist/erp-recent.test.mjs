@@ -691,3 +691,146 @@ test('non-ERP saving needs continuous consent from the initial drive start',()=>
     if (original!=='continuous') assert.deepEqual(JSON.parse(memory.getItem(KEY) ?? '[]'),[]);
   }
 });
+
+test('a moving drive retains its first eligible approximate fix outside departure and route evidence',()=>{
+  const {memory,observer,send}=fixture();
+  const point={latitude:1.31149,longitude:103.81234};
+  const later={...point,latitude:1.31151};
+  observer.configure({origins:true});
+  observer.start(clock);
+  send(-1,15,5,{},10,{latitude:1.4,longitude:103.9});
+  send(0,20,5,{acceptedFix:false},10,{latitude:1.4,longitude:103.9});
+  send(1,25,13,{},10,{latitude:1.4,longitude:103.9});
+  send(2,30,12,{},10,point);
+  send(3,42,5,{},10,later);
+  send(4,55,5,{},10,later);
+  send(5,66,5,{},10,later);
+  observer.end({at:clock+5000,reason:'manual'});
+
+  const legacy={id:'legacy-start-unknown',endedAt:clock,endReason:'manual',events:[],
+    destination:approximateOrigin({...point,accuracy:5})};
+  memory.setItem(KEY,JSON.stringify([legacy,...JSON.parse(memory.getItem(KEY))]));
+  const reloaded=createRecentErp([],memory);
+  const [drive,older]=reloaded.history(clock+5000);
+  assert.deepEqual(drive.firstFixOrigin,approximateOrigin({...point,accuracy:12}));
+  assert.equal(drive.startedAt,null);
+  assert.equal(drive.departureSource,null);
+  assert.equal(drive.origin,null);
+  assert.equal(drive.zoneId,null);
+  assert.equal(older.firstFixOrigin,undefined);
+  assert.equal(reloaded.suggestions([],clock+5000)[0].timing.mode,'first');
+  assert.deepEqual(departurePlaces([drive]),[]);
+  assert.equal(observedTimings([drive],[7])[0].departure,null);
+});
+
+test('first-fix location consent is decided at live start and reset separately from drive segments',()=>{
+  for (const initial of [
+    {origins:false},
+    {origins:true,selected:'none'},
+    {origins:true,disabled:true},
+    {origins:true,withdrawn:true},
+  ]) {
+    const {observer,send}=fixture();
+    const point={latitude:1.31123,longitude:103.81234};
+    observer.configure({origins:initial.origins,selected:initial.selected ?? 'auto'});
+    if (initial.disabled) observer.setEnabled(false);
+    observer.start(clock);
+    if (initial.withdrawn) {
+      send(0,20,5,{},10,point);
+      observer.configure({origins:false});
+    }
+    observer.configure({origins:true,selected:'auto'});
+    observer.setEnabled(true);
+    send(1,35,5,{},10,point);
+    send(2,46,5,{},10,point);
+    send(3,57,5,{},10,point);
+    const drive=observer.end({at:clock+3000,reason:'manual'});
+    assert.ok(drive.events.length);
+    assert.equal(drive.firstFixOrigin,undefined);
+  }
+
+  const {observer,send}=fixture();
+  const first={latitude:1.31123,longitude:103.81234};
+  const next={latitude:1.32123,longitude:103.82234};
+  observer.configure({origins:true});
+  observer.start(clock);
+  send(0,35,5,{},10,first);send(1,46,5,{},10,first);send(2,57,5,{},10,first);
+  const before=observer.end({at:clock+2000,reason:'gps-gap'});
+  observer.start(clock+1800_050,'car','returning');
+  send(1800,35,5,{},10,next);send(1801,46,5,{},10,next);send(1802,57,5,{},10,next);
+  const after=observer.end({at:clock+1802_000,reason:'manual'});
+  assert.deepEqual(before.firstFixOrigin,approximateOrigin({...first,accuracy:5}));
+  assert.deepEqual(after.firstFixOrigin,approximateOrigin({...next,accuracy:5}));
+  assert.equal(after.startedAt,null);
+});
+
+test('named first fixes respect selection, overlaps and erasure without changing real departures',()=>{
+  const {observer,send}=fixture();
+  const point={latitude:1.31123,longitude:103.81234};
+  const outside={latitude:1.32,longitude:103.82};
+  observer.configure({origins:true});
+  observer.saveZone({name:'Home',radius:300,fix:{...point,accuracy:5}});
+  const [zone]=observer.settings().zones;
+  observer.configure({selected:zone.id});
+  observer.start(clock);
+  send(0,0,5,{},0,point);send(1,0,5,{},0,point);send(2,9,5,{},10,point);
+  send(3,20,5,{},10,point);send(4,35,5,{},10,point);send(5,46,5,{},10,point);send(6,57,5,{},10,point);
+  const departure=observer.end({at:clock+6000,reason:'manual'});
+  assert.equal(departure.firstFixZoneId,undefined);
+  assert.equal(departure.zoneId,zone.id);
+  assert.equal(departure.departureSource,'observed');
+
+  observer.start(clock+10000);
+  send(10,35,5,{},10,outside);send(11,46,5,{},10,point);send(12,57,5,{},10,point);
+  const unmatched=observer.end({at:clock+12000,reason:'manual'});
+  assert.equal(unmatched.firstFixOrigin,undefined);
+  assert.equal(unmatched.firstFixZoneId,undefined);
+
+  observer.configure({selected:'auto'});
+  observer.saveZone({name:'Overlap',radius:300,fix:{...point,accuracy:5}});
+  observer.start(clock+20000);
+  send(20,35,5,{},10,point);send(21,46,5,{},10,outside);send(22,57,5,{},10,outside);
+  const overlap=observer.end({at:clock+22000,reason:'manual'});
+  assert.equal(overlap.firstFixZoneId,undefined);
+  assert.equal(overlap.firstFixOrigin,undefined);
+
+  observer.deleteZone(zone.id);
+  const deleted=observer.history(clock+22000).find(drive=>drive.id===departure.id);
+  assert.equal(deleted.firstFixZoneId,undefined);
+  assert.equal(deleted.departureSource,'observed');
+  assert.equal(deleted.startedAt,departure.startedAt);
+
+  observer.start(clock+30000);
+  send(30,35,5,{},10,outside);send(31,46,5,{},10,outside);send(32,57,5,{},10,outside);
+  const recorded=observer.end({at:clock+32000,reason:'manual'});
+  assert.ok(recorded.firstFixOrigin);
+  observer.eraseOrigins();
+  const erased=observer.history(clock+32000).find(drive=>drive.id===recorded.id);
+  assert.equal(erased.firstFixOrigin,undefined);
+  assert.deepEqual(erased.events,recorded.events);
+});
+
+test('moving a saved place clears its fallback and deleting the selected place ends capture eligibility',()=>{
+  const {observer,send}=fixture();
+  const point={latitude:1.31123,longitude:103.81234};
+  observer.configure({origins:true});
+  observer.saveZone({name:'Home',radius:300,fix:{...point,accuracy:5}});
+  const [zone]=observer.settings().zones;
+  observer.configure({selected:zone.id});
+  observer.start(clock);
+  send(0,35,5,{},10,point);send(1,46,5,{},10,point);send(2,57,5,{},10,point);
+  const drive=observer.end({at:clock+2000,reason:'manual'});
+  assert.equal(drive.firstFixZoneId,zone.id);
+  assert.ok(observer.saveZone({id:zone.id,name:'Home',radius:300,
+    center:{latitude:1.32,longitude:103.82,accuracy:5}}));
+  const moved=observer.history(clock+2000)[0];
+  assert.equal(moved.firstFixZoneId,undefined);
+  assert.deepEqual(moved.events,drive.events);
+
+  observer.start(clock+10000);
+  assert.ok(observer.deleteZone(zone.id));
+  observer.configure({selected:'auto'});
+  send(10,35,5,{},10,point);send(11,46,5,{},10,point);send(12,57,5,{},10,point);
+  const subsequent=observer.end({at:clock+12000,reason:'manual'});
+  assert.equal(subsequent.firstFixOrigin,undefined);
+});

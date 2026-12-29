@@ -133,6 +133,11 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
   function recordedPlaceLabel(point,id,zones=recentErp.settings().zones) {
     return zones.find(zone=>zone.id===id)?.name ?? placeRoads.label(point);
   }
+  function firstFixPlaceLabel(drive,data) {
+    if (data.observedDeparture || drive.origin || drive.zoneId) return null;
+    return recordedPlaceLabel(drive.firstFixOrigin,drive.firstFixZoneId) ??
+      (drive.firstFixOrigin ? 'Approximate starting area' : null);
+  }
   function recordedPlaceButton(drive,endpoint) {
     const center=drive[endpoint];
     const id=drive[endpoint==='origin'?'zoneId':'destinationZoneId'];
@@ -2030,6 +2035,8 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
         el('small',!drive.events.length?'No ERP crossings recorded':data.total==null?'Estimated ERP unavailable':'Estimated ERP · '+plannerRate(data.total)));
       if (data.total!=null && erpNeedsReview(ERP_SNAPSHOT,data.last)) card.append(el('small',ERP_REVIEW_MESSAGE));
       if (place || ending.title) card.append(el('small',[place,ending.title].filter(Boolean).join(place && ending.title?' → ':'')));
+      const firstFixPlace=firstFixPlaceLabel(drive,data);
+      if (firstFixPlace) card.append(el('small','First reliable GPS location · '+firstFixPlace));
       if (drive.activity) card.append(el('small',movementLabel(drive.activity)));
       if (finish) card.append(el('small',finish));
       if (!finishedDrive(drive) || drive.excluded) card.append(el('small',learning.title));
@@ -2074,6 +2081,8 @@ export function createErpLookup(root, getRoads, recentErp, getRouteData=getRoads
     };
     step(place ?? (drive.originRemoved?'Starting place removed':drive.origin?'Approximate starting area':'Starting place'),data.departure==null?'Departure unobserved':
       (data.observedDeparture?'Observed departure · ':'Earlier departure estimate · ')+stamp(data.departure));
+    const firstFixPlace=firstFixPlaceLabel(drive,data);
+    if (firstFixPlace) step('First reliable GPS location',firstFixPlace);
     if (!data.entry) step('Expressway entry','Entrance timing unobserved');
     for (const item of data.ordered) {
       if (item.kind==='entry') step('Expressway entry',

@@ -31,6 +31,10 @@ function median(values) {
 }
 function finite(value) { return Number.isFinite(value); }
 const hasObservedDeparture = drive => drive.departureSource==='observed' && finite(drive.startedAt);
+function removeFirstFixOrigin(drive) {
+  delete drive.firstFixOrigin;
+  delete drive.firstFixZoneId;
+}
 function removeOrigin(drive) {
   if (drive.origin || drive.zoneId) drive.originRemoved=true;
   delete drive.origin;
@@ -173,6 +177,11 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
   drives=Array.isArray(drives) ? drives.filter(drive=>Array.isArray(drive?.events)).map(drive=>({
     id:drive.id ?? 'legacy-'+drive.openedAt+'-'+drive.events[0]?.time,
     ...(drive.originRemoved===true ? {originRemoved:true} : {zoneId:drive.zoneId ?? null,origin:drive.origin ?? null}),
+    ...(Number.isFinite(drive.firstFixOrigin?.latitude) && Math.abs(drive.firstFixOrigin.latitude)<=90 &&
+      Number.isFinite(drive.firstFixOrigin.longitude) && Math.abs(drive.firstFixOrigin.longitude)<=180 &&
+      Number.isFinite(drive.firstFixOrigin.accuracy) && drive.firstFixOrigin.accuracy>0 && drive.firstFixOrigin.accuracy<=100 ?
+      {firstFixOrigin:drive.firstFixOrigin} : {}),
+    ...(settings.zones.some(zone=>zone.id===drive.firstFixZoneId) ? {firstFixZoneId:drive.firstFixZoneId} : {}),
     routeEvidence:drive.events.length ? drive.routeEvidence ?? {checkpoints:[]} : {checkpoints:[]}, routeAssignment:drive.routeAssignment ?? null,
     excluded:drive.excluded===true,
     ...(driveCompletion(drive)!=null?{completion:drive.completion==='open'?'incomplete':driveCompletion(drive)}:{}),
@@ -196,6 +205,8 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
   let active=null, prior=null, departureMode='closed', stationary=null, departureCandidate=null;
   const pending=new Map();
   let historyStored=true, activityFix=null, activity=null, allDriveConsent=false;
+
+  let firstFixConsent=false, firstFixPending=false, firstFixEarliest=-Infinity;
 
   function save() { return historyStored=write(storage,KEY,drives); }
   function changePlace(mutate,includeHistory) {
@@ -246,7 +257,12 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     entryAnchor=null;routeProgress={};
     active={id:crypto.randomUUID(),openedAt:at,startedAt:null,completion:'open',routeEvidence:{checkpoints:[]},vehicle:Object.hasOwn(VEHICLE_CLASSES,vehicle)?vehicle:'car',events:[]};
     departureMode=departure;
-    if (departure==='initial') allDriveConsent=enabled && settings.allDrives;
+    if (departure==='initial') {
+      allDriveConsent=enabled && settings.allDrives;
+      firstFixConsent=enabled && settings.origins && settings.selected!=='none';
+    }
+    firstFixPending=departure!=='closed' && firstFixConsent;
+    firstFixEarliest=departure==='initial' ? at : -Infinity;
     activity={metres:0,seconds:0,gaps:false};
   }
   function observe(tracker,state,fix,now=Date.now(),vehicle='car') {
@@ -278,6 +294,16 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       if (currentFix && fix.accuracy<=20 && speed>3) departureMode='closed';
       gap(true,false);return;
     }
+    if (firstFixPending && time>=firstFixEarliest && settings.origins && settings.selected!=='none') {
+      const point=approximateOrigin(fix);
+      if (point) {
+        firstFixPending=false;
+        const zone=originZone(settings.zones,point,settings.selected==='auto' ? null : settings.selected);
+        if (zone) active.firstFixZoneId=zone;
+        else if (settings.selected==='auto' && !settings.zones.some(zone=>overlapsOriginZone(zone,point)))
+          active.firstFixOrigin=point;
+      }
+    }
     if (departureCandidate && time-departureCandidate.movingAt>GPS_GAP) abandonDepartureCandidate();
     if (departureMode!=='closed' && !active.events.length) {
       const road=state.visualRoad ?? state.road;
@@ -294,6 +320,8 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
         if (departureCandidate && time>departureCandidate.movingAt && time-departureCandidate.movingAt<=GPS_GAP) {
           active.startedAt=departureCandidate.time;
           active.departureSource='observed';
+          firstFixPending=false;
+          removeFirstFixOrigin(active);
           departureMode='closed';
           const origin=departureCandidate.origin;
           if (settings.origins && origin && settings.selected!=='none') {
@@ -498,13 +526,20 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       if ('predict' in values) settings.predict=!!values.predict;
       if ('destinations' in values) settings.destinations=!!values.destinations;
       if ('retention' in values) settings.retention=values.retention===90 ? 90 : 30;
-      if ('selected' in values) settings.selected=values.selected;
+      if ('selected' in values) {
+        settings.selected=values.selected;
+        if (settings.selected==='none') firstFixConsent=firstFixPending=false;
+      }
       if ('origins' in values) {
         settings.origins=!!values.origins;
         settings.originsConfigured=true;
         if (!settings.origins) {
           stationary=null;abandonDepartureCandidate();
-          if (active && !drives.includes(active)) removeOrigin(active);
+          firstFixConsent=firstFixPending=false;
+          if (active && !drives.includes(active)) {
+            removeOrigin(active);
+            removeFirstFixOrigin(active);
+          }
         }
       }
       const stored=storeSettings();
@@ -523,7 +558,11 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       settings.zones=[];
       detachDestination();
       if (settings.selected!=='auto') settings.selected='none';
-      for (const drive of [...drives,active].filter(Boolean)) removeOrigin(drive);
+      firstFixConsent=firstFixPending=false;
+      for (const drive of [...drives,active].filter(Boolean)) {
+        removeOrigin(drive);
+        removeFirstFixOrigin(drive);
+      }
       const stored=save(), preferences=storeSettings();
       notify();return stored && preferences;
     },
@@ -545,8 +584,10 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
         settings.zones=settings.zones.filter(item=>item.id!==updated.id).concat(updated);
         if (move) {
           detachDestination(zone.id);
-          for (const drive of [...drives,active].filter(Boolean))
+          for (const drive of [...drives,active].filter(Boolean)) {
             if (drive.zoneId===zone.id) removeOrigin(drive);
+            if (drive.firstFixZoneId===zone.id) removeFirstFixOrigin(drive);
+          }
         }
         if (record && !move) {
           const key=endpoint==='origin'?'zoneId':'destinationZoneId';
@@ -558,12 +599,18 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
       },move || !!record);
     },
     deleteZone(id){
-      return changePlace(()=>{
+      const selected=settings.selected===id;
+      const changed=changePlace(()=>{
         settings.zones=settings.zones.filter(zone=>zone.id!==id);
         detachDestination(id);
-        if(settings.selected===id) settings.selected='none';
-        for(const drive of [...drives,active].filter(Boolean)) if(drive.zoneId===id) removeOrigin(drive);
+        if(selected) settings.selected='none';
+        for (const drive of [...drives,active].filter(Boolean)) {
+          if (drive.zoneId===id) removeOrigin(drive);
+          if (drive.firstFixZoneId===id) removeFirstFixOrigin(drive);
+        }
       },true);
+      if (changed && selected) firstFixConsent=firstFixPending=false;
+      return changed;
     },
     deleteDrive(id){
       const previous=drives;
@@ -577,14 +624,18 @@ export function createRecentErp(gantries,storage=localStorage,notify=()=>{}) {
     setEnabled(value){
       const stored=write(storage,ENABLED,!!value);
       if (stored || !value) enabled=!!value;
-      if (!enabled) {allDriveConsent=false;this.end();}
+      if (!enabled) {
+        allDriveConsent=firstFixConsent=firstFixPending=false;
+        if (active && !drives.includes(active)) removeFirstFixOrigin(active);
+        this.end();
+      }
       forecastRevision++;notify();return stored;
     },
     clear(){
       const previous=drives;
       drives=[];
       if (!save()) {drives=previous;notify();return false;}
-      dismissed=[];allDriveConsent=false;this.end();
+      dismissed=[];allDriveConsent=firstFixConsent=firstFixPending=false;this.end();
       forecastRevision++;
       const stored=write(storage,DISMISSED,dismissed);
       notify();return stored;
