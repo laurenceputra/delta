@@ -394,6 +394,8 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
       assert.equal(await page.locator('#erpStrip').isVisible(),true);
       assert.match(await page.locator('#erpDetail').innerText(),/rises 08:05 SGT/i);
       await page.clock.runFor(20_000);
+      if (width===412 && process.env.DELTA_CTE_REFERENCE_DIR)
+        await page.clock.pauseAt(await page.evaluate(() => Date.now()+100));
       const strip = page.locator('#erpStrip');
       assert.match(await strip.innerText(),/If you stay on CTE\s*\$2.00–\$3.00/);
       assert.match(await strip.innerText(),/08:05 SGT/);
@@ -422,8 +424,11 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
             afterInstruments:rect('#erpStrip').top>=rect('#instrumentGrid').bottom,
             insets:['#signalText','#erpLabel','#speedValue','#exitsTitle'].map(selector => rect(selector).left),
             numeralTops:['#speedValue','#deltaValue'].map(selector => rect(selector).top),
-            fontSizes:[getComputedStyle(document.querySelector('#erpMetrics')).fontSize,getComputedStyle(detail).fontSize],
-            widthFits:[line,detail].every(el=>el.scrollWidth<=el.clientWidth),
+            metricFontSizes:['.erp-price','.erp-countdown'].map(selector =>
+              parseFloat(getComputedStyle(line.querySelector(selector)).fontSize)),
+            detailFontSize:parseFloat(getComputedStyle(detail).fontSize),
+            metricsSize:[line.scrollWidth,line.clientWidth,line.scrollHeight,line.clientHeight],
+            detailFits:detail.scrollWidth<=detail.clientWidth,
             visibleRows:[...document.querySelectorAll('#exitList li')].map(el=>el.getBoundingClientRect().height) };
         });
         if (width>height && height<=500) {
@@ -445,8 +450,29 @@ test('CTE simulated ERP keeps three exits and both independent preferences in co
           assert.ok(Math.abs(placement.numeralTops[0]-placement.numeralTops[1]) <= 1,
             `Pace numeral baselines align: ${placement.numeralTops}`);
         }
-        assert.deepEqual(placement.fontSizes,['14px','14px']);
-        assert.equal(placement.widthFits,true);
+        assert.ok(placement.metricFontSizes.every(size=>size>placement.detailFontSize));
+        const [scrollWidth,clientWidth,scrollHeight,clientHeight]=placement.metricsSize;
+        assert.ok(scrollWidth<=clientWidth && scrollHeight<=clientHeight,JSON.stringify({width,height,view,placement}));
+        assert.equal(placement.detailFits,true);
+        if (width===320 && view==='pace') {
+          for (const narrowWidth of [320,365,376]) {
+            await page.setViewportSize({width:narrowWidth,height});
+            const longTransition=await page.locator('#erpMetrics').evaluate(line=>{
+              const price=line.querySelector('.erp-price');
+              const countdown=line.querySelector('.erp-countdown');
+              const previousPrice=price.textContent;
+              const previousCountdown=countdown.textContent;
+              price.textContent='$10.00 → $11.00';
+              countdown.textContent='12 min 59 s';
+              const fit={scrollWidth:line.scrollWidth,clientWidth:line.clientWidth};
+              price.textContent=previousPrice;
+              countdown.textContent=previousCountdown;
+              return fit;
+            });
+            assert.ok(longTransition.scrollWidth<=longTransition.clientWidth,JSON.stringify({narrowWidth,...longTransition}));
+          }
+          await page.setViewportSize({width,height});
+        }
         assert.ok(placement.visibleRows.every(h=>h>=16),JSON.stringify({width,height,view,placement}));
       }
       await page.locator('#settingsButton').click();
@@ -619,7 +645,7 @@ test('BKE Dairy Farm hides a verified Saturday free quote in both Drive views', 
   try {
     for (const [day,unverified,width,height] of [
       ['2026-12-12',false,390,844],['2026-12-14',true,320,568],
-      ['2026-12-14',true,568,320],['2028-01-03',false,390,844]
+      ['2026-12-14',true,568,320],['2028-01-03',false,412,915]
     ]) {
       const page = await browser.newPage({ viewport:{width,height},serviceWorkers:'block' });
       const at = Date.parse(day+'T08:10:00+08:00');
@@ -675,13 +701,106 @@ test('BKE Dairy Farm hides a verified Saturday free quote in both Drive views', 
             },along);
           }
         }
-        if (day==='2028-01-03') assert.match(await strip.innerText(),/No ERP estimate available/);
+        if (day==='2028-01-03') {
+          assert.match(await strip.innerText(),/No ERP estimate available/);
+          assert.equal(await page.locator('#erpMetrics').isVisible(),false);
+          const status = await page.locator('#erpLabel').evaluate(label => {
+            const strip = label.closest('#erpStrip');
+            const labelBounds = label.getBoundingClientRect();
+            const stripBounds = strip.getBoundingClientRect();
+            return {
+              centerOffset: labelBounds.top+labelBounds.height/2-stripBounds.top-stripBounds.height/2,
+              fontSize:parseFloat(getComputedStyle(label).fontSize),
+              fits:label.scrollWidth<=label.clientWidth
+            };
+          });
+          assert.ok(Math.abs(status.centerOffset)<=1,JSON.stringify(status));
+          assert.ok(status.fontSize>=17);
+          assert.ok(status.fits);
+          if (process.env.DELTA_CTE_REFERENCE_DIR)
+            await page.screenshot({path:join(process.env.DELTA_CTE_REFERENCE_DIR,'bke-unavailable-'+view.replace('ViewButton','')+'.png')});
+        }
       }
       await page.close();
     }
   } finally {
     await browser.close();
     await new Promise(resolve => http.close(resolve));
+  }
+});
+
+test('live PIE westbound shows readable optional branches before the turn in both dashboard views', async () => {
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568},serviceWorkers:'block'});
+    const at=Date.parse('2026-12-30T17:49:41+08:00');
+    await page.clock.install({time:at-60_000});
+    await page.addInitScript(()=>{
+      navigator.geolocation.watchPosition=(ok,error)=>{ window.geoOk=ok; window.geoError=error; return 1; };
+      navigator.geolocation.clearWatch=()=>{};
+    });
+    await page.goto(url);
+    await page.waitForFunction(()=>document.querySelector('#signalText').textContent.includes('Ready'));
+    await page.locator('#parkedButton').click();
+    await page.waitForFunction(()=>window.geoOk);
+    await page.clock.pauseAt(at);
+    await page.evaluate(async()=>{
+      const {sampleAt}=await import('./engine.js');
+      const {roads}=await (await fetch('./data/roads.json')).json();
+      const road=roads.find(row=>row.id==='osm-way-174552510');
+      for(const [index,along] of [150,166,183,199].entries())
+        window.geoOk({coords:{...sampleAt(road,along),accuracy:5,speed:60/3.6},timestamp:Date.now()+(index-3)*1000});
+    });
+    const branchRows=page.locator('#erpBranches .erp-branch');
+    for(const [width,height] of [[320,568],[568,320]]) {
+      await page.setViewportSize({width,height});
+      for(const view of ['everyday','pace']) {
+        await page.evaluate(view=>document.getElementById(view+'ViewButton').click(),view);
+        assert.deepEqual(await branchRows.locator('.erp-branch-label').allTextContents(),
+          ['If taking CTE southbound','If taking PIE / Serangoon slip']);
+        for(const option of await branchRows.all()) {
+          assert.match(await option.innerText(),/Rate not verified\s+Crossing in/);
+          assert.doesNotMatch(await option.innerText(),/km\/h/);
+        }
+        assert.equal(await page.locator('#exitList li:not(.empty-exits)').count(),3);
+        assert.match(await page.locator('#exitList li').first().innerText(),/CTE/);
+        const layout=await page.evaluate(()=>{
+          const drive=document.getElementById('driveView');
+          const panel=document.getElementById('erpStrip');
+          const instruments=document.getElementById('instrumentGrid');
+          const nav=document.querySelector('.destination-bar');
+          const top=panel.getBoundingClientRect().top;
+          const instrumentBottom=instruments.getBoundingClientRect().bottom;
+          drive.scrollTop=drive.scrollHeight;
+          const fits=[...panel.querySelectorAll('.erp-branch-label,.erp-branch-metrics,.erp-branch-time')]
+            .every(row=>row.scrollWidth<=row.clientWidth);
+          const navTop=nav.getBoundingClientRect().top;
+          const reached=panel.getBoundingClientRect().bottom<=navTop+1;
+          const lastExit=document.querySelector('#exitList li:last-child').getBoundingClientRect();
+          const exitsReached=lastExit.bottom<=navTop+1 && lastExit.height>=16;
+          drive.scrollTop=0;
+          return {fits,reached,exitsReached,afterInstruments:top>=instrumentBottom};
+        });
+        assert.ok(layout.fits,JSON.stringify({width,height,view,layout}));
+        assert.ok(layout.reached,JSON.stringify({width,height,view,layout}));
+        assert.ok(layout.exitsReached,JSON.stringify({width,height,view,layout}));
+        assert.equal(layout.afterInstruments,width>height);
+        if(width===320 && process.env.DELTA_CTE_REFERENCE_DIR)
+          await page.screenshot({path:join(process.env.DELTA_CTE_REFERENCE_DIR,'pie-optional-'+view+'.png')});
+      }
+    }
+    await page.setViewportSize({width:320,height:568});
+    const instrument=page.locator('#instrumentGrid');
+    const instrumentTop=(await instrument.boundingBox()).y;
+    await page.evaluate(()=>window.geoError({code:2,message:'No GPS signal'}));
+    assert.equal(await branchRows.count(),0,'a missed GPS fix does not keep a speculative route visible');
+    assert.match(await page.locator('#erpLabel').innerText(),/Checking GPS/);
+    assert.equal((await instrument.boundingBox()).y,instrumentTop,'the optional-only panel keeps its height during a GPS pause');
+    await page.close();
+  } finally {
+    await browser.close();
+    await new Promise(resolve=>http.close(resolve));
   }
 });
 
@@ -724,14 +843,25 @@ test('both views show a conservative cutoff buffer at a far CTE quote', async ()
     assert.match(await strip.innerText(),/paused/i);
     assert.match(await strip.innerText(),/Rises 08:05 SGT/);
     assert.doesNotMatch(await strip.innerText(),/to spare|km\/h|\(\d+:\d+\)/);
+    await page.setViewportSize({width:320,height:568});
+    const paceInstrumentTop=(await page.locator('#instrumentGrid').boundingBox()).y;
     await page.clock.runFor(1000);
     await page.evaluate(()=>window.bufferFix(148,5,0,0));
     assert.equal(await page.locator('#speedValue').innerText(),'0');
     assert.equal(await page.locator('#speedStatus').innerText(),'STOPPED');
-    assert.match(await strip.innerText(),/ERP estimate resumes when moving/);
+    assert.equal((await page.locator('#instrumentGrid').boundingBox()).y,paceInstrumentTop);
     assert.doesNotMatch(await strip.innerText(),/GPS paused|\d+:\d+|km\/h/);
-    await page.evaluate(()=>document.getElementById('everydayViewButton').click());
-    assert.match(await strip.innerText(),/ERP estimate resumes when moving/);
+    for (const view of ['paceViewButton','everydayViewButton']) {
+      await page.evaluate(id=>document.getElementById(id).click(),view);
+      assert.match(await strip.innerText(),/ERP estimate resumes when moving/);
+      const statusFits=await page.locator('#erpLabel').evaluate(label=>{
+        const status=label.getBoundingClientRect();
+        const strip=label.closest('#erpStrip').getBoundingClientRect();
+        return label.scrollWidth<=label.clientWidth && label.scrollHeight<=label.clientHeight &&
+          status.top>=strip.top && status.bottom<=strip.bottom;
+      });
+      assert.ok(statusFits,`stopped ERP status fits at 320px with ${view}`);
+    }
     await page.clock.runFor(1000);
     await page.evaluate(()=>window.bufferFix(170,5));
     assert.equal(await page.locator('#speedValue').innerText(),'80');

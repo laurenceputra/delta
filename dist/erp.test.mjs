@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Tracker, sampleAt, distanceM, roadLengthM } from './engine.js';
-import { approachLimit, cutoffGuidance, erpNeedsReview, forecastErp, lowerAverage, nextGantry, projectErp, quoteWindow, rateAt } from './erp.js';
+import { approachLimit, cutoffGuidance, erpNeedsReview, forecastBranchErp, forecastErp, lowerAverage, nextGantry, projectErp, quoteWindow, rateAt } from './erp.js';
 import { ERP_SNAPSHOT as snapshot, LIVE_ERP_ENABLED } from './erp-snapshot.js';
 
 const sgt = (clock, day='2026-12-08') => Date.parse(day+'T'+clock+'+08:00');
@@ -518,4 +518,124 @@ test('northbound CTE at 08:44 uses source blanks, dated closures and separate di
   assert.ok(graph.rampGraph.paths.some(path=>path.kind==='transfer' &&
     path.linkIds.includes(ramp.roadId) && graph.roads.find(road=>road.id===path.fromRoadId)?.ref==='PIE' &&
     graph.roads.find(road=>road.id===path.toRoadId)?.ref==='CTE'));
+});
+
+
+function branchDrive(clock, speedKmh, day='2026-12-30') {
+  const graph=JSON.parse(readFileSync(new URL('./data/roads.json',import.meta.url)));
+  const {roads:localRoads}=JSON.parse(readFileSync(new URL('./data/local-roads.json',import.meta.url)));
+  const tracker=new Tracker({...graph,localRoads});
+  let now=sgt(clock,day)-4000;
+  return {
+    fix(segment, alongM, accuracyM=5, reverse=false) {
+      now+=1000;
+      const road=tracker.routeById.get('osm-way-'+segment);
+      const position=sampleAt(road,alongM);
+      if (reverse) position.heading=(position.heading+180)%360;
+      const state=tracker.update({...position,speed:speedKmh/3.6,accuracy:accuracyM,timestamp:now});
+      const request={snapshot,tracker,state,accuracyM,now,speedKmh:state.speedKmh,vehicle:'car'};
+      const primary=forecastErp(request);
+      return {state,primary,branches:forecastBranchErp({...request,primaryQuote:primary})};
+    }
+  };
+}
+
+test('PIE westbound offers two distinct branches from the CTE exit and clears them when it stays on PIE', () => {
+  const drive=branchDrive('17:49:41',60);
+  for(const distance of [150,166,183]) drive.fix('174552510',distance);
+  const atFork=drive.fix('174552510',199);
+  assert.equal(atFork.primary,null);
+  assert.deepEqual(atFork.branches.map(quote=>[quote.gantry.id,quote.branchDestination,quote.price,quote.guidance]),
+    [[31,'CTE southbound',null,null],[68,'PIE / Serangoon slip',null,null]]);
+  assert.ok(Math.abs(atFork.branches[0].approachM-484)<2);
+  assert.equal(atFork.state.exits[0].name,'CTE');
+  for(const [segment,positions] of [
+    ['174552510',[275,336]],['44818696',[30,80]],['479175248',[9]],['479175247',[40,90,155]],['479175770',[14]]
+  ]) for(const position of positions) drive.fix(segment,position);
+  assert.deepEqual(drive.fix('540558349',8).branches,[],'the first fix past the junction removes the optional quotes');
+  drive.fix('540558349',28);
+  const continued=drive.fix('540558349',48);
+  assert.equal(continued.state.status,'tracking');
+  assert.deepEqual(continued.branches,[]);
+});
+
+test('PIE eastbound groups shared ramp gantry 67 and drops speculation on weak GPS', () => {
+  const drive=branchDrive('17:50:00',55);
+  for(const distance of [70,85,100]) drive.fix('649791834',distance);
+  const quote=drive.fix('649791834',115).branches;
+  assert.deepEqual(quote.map(option=>[option.gantry.id,option.branchDestination]),
+    [[67,'Upper Serangoon Road exit']]);
+  assert.ok(quote[0].price.min>0);
+  assert.equal(quote[0].onRamp,false);
+  const entered=drive.fix('22295563',5);
+  assert.deepEqual(entered.branches.map(option=>option.gantry.id),[67]);
+  assert.equal(entered.branches[0].onRamp,true);
+  assert.ok(entered.branches[0].distanceM<quote[0].distanceM);
+  assert.deepEqual(drive.fix('22295563',15,35).branches,[]);
+});
+
+test('Tampines Road conditionally prices KPE before the ramp and hands off without a duplicate', () => {
+  const drive=branchDrive('08:15:00',40);
+  drive.fix('639300352',1,4);
+  drive.fix('639300352',4,4);
+  const local=drive.fix('639300352',8,4);
+  assert.equal(local.state.status,'local');
+  assert.deepEqual(local.branches.map(option=>[option.gantry.id,option.branchDestination,option.price.min]),
+    [[50,'KPE southbound',400]]);
+  for(const distance of [5,15,30,50,70]) drive.fix('32792384',distance,4);
+  drive.fix('703030813',5,4);
+  const ramp=drive.fix('703030813',15,4);
+  assert.equal(ramp.primary.gantry.id,50);
+  assert.ok(ramp.primary.joining.includes('osm-way-703030813'));
+  assert.deepEqual(ramp.branches,[]);
+});
+
+test('a branch forecast leaves the stay-on mainline quote unchanged', () => {
+  const drive=branchDrive('08:20:10',65);
+  for(const distance of [80,98,116]) drive.fix('174552484',distance);
+  const {primary,branches}=drive.fix('174552484',134);
+  assert.equal(primary.gantry.id,35);
+  assert.ok(primary.price.min>0);
+  assert.deepEqual(branches.map(option=>[option.gantry.id,option.branchDestination,option.guidance]),
+    [[68,'PIE / Serangoon slip',null]]);
+});
+
+
+test('Mount Pleasant Road uses the directed approach to the mapped PIE entrance on a two-way way', () => {
+  const toward=branchDrive('08:20:00',40);
+  for(const distance of [105,94,83]) toward.fix('464220062',distance,4,true);
+  const approaching=toward.fix('464220062',72,4,true);
+  assert.equal(approaching.state.matchDirection,-1);
+  assert.deepEqual(approaching.branches.map(option=>[option.gantry.id,option.branchDestination]),
+    [[38,'PIE eastbound']]);
+  assert.ok(Math.abs(approaching.branches[0].approachM-72)<1);
+
+  const away=branchDrive('08:20:00',40);
+  for(const distance of [72,83,94]) away.fix('464220062',distance,4);
+  const departing=away.fix('464220062',105,4);
+  assert.equal(departing.state.matchDirection,1);
+  assert.deepEqual(departing.branches,[]);
+});
+
+
+test('indistinguishable paths to one gantry use one conditional arrival range and its full tariff window', () => {
+  const drive=branchDrive('08:20:00',65);
+  for(const distance of [13,21,27]) drive.fix('786432829',distance);
+  const {branches}=drive.fix('786432829',34);
+  assert.deepEqual(branches.map(option=>[option.gantry.id,option.branchDestination]),[[35,'CTE southbound']]);
+  const option=branches[0];
+  assert.ok(option.latestEtaSeconds>option.etaSeconds);
+  assert.deepEqual(option.price,quoteWindow(snapshot,option.gantry.rateKey,'car',
+    option.arrivalWindow.earliest,option.arrivalWindow.latest));
+  assert.equal(option.nextChange,undefined);
+});
+
+test('the same gantry can have a different crossing rate on a separately signed turn', () => {
+  const drive=branchDrive('08:02:28',42,'2027-01-05');
+  for(const distance of [26,38,50]) drive.fix('477026783',distance);
+  const {primary,branches}=drive.fix('477026783',61);
+  assert.deepEqual([primary.gantry.id,primary.price.min,primary.price.max],[35,250,250]);
+  assert.deepEqual(branches.map(option=>[option.gantry.id,option.branchDestination,option.price.min,option.price.max]),
+    [[35,'Ang Mo Kio Avenue 1 exit',250,300]]);
+  assert.ok(branches[0].etaSeconds>primary.etaSeconds);
 });

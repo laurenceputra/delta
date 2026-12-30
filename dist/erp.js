@@ -12,6 +12,7 @@ const DAY = 24 * 60 * MINUTE;
 const SGT_OFFSET = 8 * 60 * MINUTE;
 const HORIZON_SECONDS = 15 * 60;
 const HORIZON_M = 10_000;
+const JUNCTION_HORIZON_M = 2_000;
 const CLOSE_SECONDS = 120;
 const MATCHED_ENDPOINT_TOLERANCE_M = 0.05;
 export const GPS_HOLD_MS = 5000;
@@ -164,15 +165,20 @@ function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertain
       state.gpsStatus !== 'fresh' || state.inTunnel || state.provisional ||
       state.acceptedFix !== true || !Number.isFinite(state.alongM) ||
       !Number.isFinite(accuracyM) || accuracyM <= 0 || accuracyM > 20)) return null;
-  let road = joining?.road ?? tracker.byId.get(state.road?.id);
+  yield* mainlineGantries(tracker, gantries, joining?.road ?? tracker.byId.get(state.road?.id),
+    joining?.entry ?? state.alongM, joining?.distance ?? 0, accuracyM, allowUncertainCrossing,
+    horizonM, joining);
+}
+
+function* mainlineGantries(tracker, gantries, road, alongM, base, accuracyM,
+  allowUncertainCrossing, horizonM, joining) {
   const ref = road?.ref;
   if (!ref) return null;
   const matchedLength = road.lengthM || roadLengthM(road);
-  const alongM = joining?.entry ?? state.alongM;
   if (!Number.isFinite(matchedLength) || alongM < 0 ||
       alongM > matchedLength + MATCHED_ENDPOINT_TOLERANCE_M) return null;
   const matchedEntry = Math.min(alongM, matchedLength);
-  let entry = matchedEntry, base = joining?.distance ?? 0;
+  let entry = matchedEntry;
   const seen = new Set(), path = [];
   let firstExit = Infinity;
   while (ref && road?.ref === ref && tracker.isMainline(road) && !seen.has(road.id) && base <= horizonM) {
@@ -292,14 +298,18 @@ function canSkipUncertainCrossing(snapshot, {gantry,distanceM}, vehicle, accurac
   return window?.hasVerifiedRate === false && !window.hasUnconfirmedRate;
 }
 
-export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh, smoothedSpeedKmh, vehicle,
-  onUncertainCrossing, onFreeExhaustion }) {
+export function forecastErp(options) {
+  const { tracker, state, snapshot, accuracyM, now } = options;
+  return priceForecast(options, gantriesAhead(tracker,state,snapshot.gantries,accuracyM,now,true));
+}
+
+function priceForecast({ snapshot, accuracyM, now, speedKmh, smoothedSpeedKmh, vehicle,
+  onUncertainCrossing, onFreeExhaustion }, ahead, branch = false) {
   if (!Number.isFinite(now) || !Number.isFinite(speedKmh) || speedKmh < 10) return null;
   if (!hasErpCoverage(snapshot,now) && !hasErpCoverage(snapshot,now+HORIZON_SECONDS*1000)) return null;
   const skippedGantries = [];
   let fallback = null;
   let lastFreeDistance = -Infinity;
-  const ahead = gantriesAhead(tracker, state, snapshot.gantries, accuracyM, now,true);
   let skippedUncertainCrossing = false;
   const etaFor = candidate => candidate.distanceM * 3.6 / speedKmh;
   function arrival(candidate) {
@@ -349,7 +359,7 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
     }
     const cutoff = price && (freeRise || window.changes[0] || nearbyChanges?.[0]);
     const nextChange = cutoff || undefined;
-    const guidance = cutoff && cutoff.time>now && !next.gantry.ramp && !next.joining && !skippedGantries.length &&
+    const guidance = !branch && cutoff && cutoff.time>now && !next.gantry.ramp && !next.joining && !skippedGantries.length &&
       !(price.min===price.max && ((cutoff.after<cutoff.before && arrive>=cutoff.time) ||
       (cutoff.before<cutoff.after && arrive<cutoff.time))) ?
       cutoffGuidance({now,distanceM:next.distanceM,accuracyM,speedKmh,smoothedSpeedKmh,
@@ -357,6 +367,7 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
     const result = { ...next, etaSeconds, close, price, nextChange, guidance, arrivalWindow, observedAt:now,
       skippedGantries:[...skippedGantries] };
     if (price) {
+      if (branch) return result;
       if (skippedGantries.length) {
         if (!skippedUncertainCrossing && skippedGantries.length === 1 &&
             fallback.distanceM > lastFreeDistance && closePair(fallback, next))
@@ -379,4 +390,161 @@ export function forecastErp({ snapshot, tracker, state, accuracyM, now, speedKmh
   }
   if (!skippedUncertainCrossing && !fallback && Number.isFinite(lastFreeDistance)) onFreeExhaustion?.();
   return skippedUncertainCrossing ? null : fallback;
+}
+
+
+function* branchGantries(tracker, gantries, route, linkIds, alongM, approachM, accuracyM) {
+  const links = linkIds.map(id => tracker.routeById.get(id));
+  if (!links.length || links.some(link => !link || !tracker.rampLinks.has(link.id))) return;
+  for (const [index, link] of links.entries()) {
+    const candidates = gantries.filter(g => g.ramp && g.roadId === link.id).sort((a,b) => a.atM-b.atM);
+    for (const gantry of candidates) {
+      // pathTravel rejects a target behind the start; tolerate passed gantries on the current link.
+      const distance = approachM + (index===0 ? gantry.atM-alongM :
+        tracker.pathTravel(links.slice(0,index+1),alongM,gantry.atM));
+      if (!Number.isFinite(distance) || distance > HORIZON_M) return;
+      if (Math.abs(distance)<=accuracyM) return;
+      if (distance>accuracyM) yield {gantry,distanceM:distance,ref:gantry.ref,path:[],
+        branchPath:linkIds.slice(0,index+1).join(',')};
+    }
+  }
+  const road = tracker.byId.get(route.toRoadId);
+  if (!tracker.isMainline(road)) return;
+  const entry = tracker.rampEntryAt(road,route.endCoordinate);
+  if (!Number.isFinite(entry)) return;
+  const path = [...links,road];
+  const mappedEntry = tracker.pathEntryAt(path,links.length,alongM);
+  if (!Number.isFinite(mappedEntry) || !tracker.edges.get(links.at(-1).id)?.has(road.id)) return;
+  // Older joining edges have no stored entry offset. Count only the links in that case.
+  const remaining = mappedEntry===0 && entry>0 ?
+    tracker.pathTravel(links,alongM,links.at(-1).lengthM || roadLengthM(links.at(-1))) :
+    tracker.pathTravel(path,alongM,entry);
+  const distance = approachM + remaining;
+  if (!Number.isFinite(distance) || distance>HORIZON_M) return;
+  for (const candidate of mainlineGantries(tracker,gantries,road,entry,distance,accuracyM,false,HORIZON_M))
+    yield {...candidate,branchPath:[...linkIds,road.id,entry].join(',')};
+}
+
+function branchDestination(tracker, route, gantry) {
+  const target = tracker.routeById.get(route.toRoadId);
+  const direction = {N:'northbound',S:'southbound',E:'eastbound',W:'westbound'};
+  if (tracker.isMainline(target) && target.ref)
+    return [target.ref,direction[target.travelDirection || target.direction]].filter(Boolean).join(' ');
+  return target?.name || tracker.routeById.get(gantry.roadId)?.destination?.split(';')[0] || gantry.location;
+}
+
+function sharedBranchDestination(tracker, route, gantry) {
+  const slip = gantry.location?.match(/\bslip to (.+)$/i)?.[1];
+  if (slip) return slip+' slip';
+  const sign = tracker.routeById.get(gantry.roadId)?.destination?.replaceAll(';',' / ');
+  if (sign) return sign+' slip';
+  return branchExitName(tracker,route);
+}
+
+function branchExitName(tracker, route) {
+  const firstLink = tracker.routeById.get(route.linkIds[0]);
+  const exit = tracker.routeById.get(route.fromRoadId)?.exits?.find(exit=>exit.id===firstLink.id);
+  const exitName = firstLink.destination?.split(';')[0] || exit?.name || exit?.ref || firstLink.name;
+  return exitName ? exitName+' exit' : 'this ramp';
+}
+
+function mergeBranchOptions(options, snapshot, vehicle) {
+  options.sort((a,b)=>a.etaSeconds-b.etaSeconds);
+  const first = options[0];
+  if (options.length===1) return first;
+  const earliest = Math.min(...options.map(option=>option.arrivalWindow.earliest));
+  const latest = Math.max(...options.map(option=>option.arrivalWindow.latest));
+  const latestEtaSeconds = options.at(-1).etaSeconds;
+  return {...first,latestEtaSeconds,close:latestEtaSeconds<=CLOSE_SECONDS,nextChange:undefined,
+    arrivalWindow:{earliest,latest},price:quoteWindow(snapshot,first.gantry.rateKey,vehicle,earliest,latest)};
+}
+
+/** Price the next mapped fork from reliable directed evidence. Each option is its own route. */
+export function forecastBranchErp({snapshot,tracker,state,accuracyM,now,speedKmh,vehicle,primaryQuote}) {
+  const request = {snapshot,accuracyM,now,speedKmh,vehicle};
+  if (state?.acceptedFix !== true || state.gpsStatus!=='fresh' || state.candidateRoad || state.provisional ||
+      state.inTunnel || state.confidence==='low' || state.recovery || !Number.isFinite(speedKmh) || speedKmh<10 ||
+      !Number.isFinite(accuracyM) || accuracyM<=0 || accuracyM>20) return [];
+  const matched = tracker.routeById.get(state.road?.id);
+  if (!matched || state.visualRoad?.id!==matched.id) return [];
+  const forks = new Map();
+  const addRoute = (route, linkIds, alongM, approachM) => {
+    const key = route.fromRoadId+':'+route.linkIds[0];
+    if (!forks.has(key)) forks.set(key,{approachM, routes:[]});
+    forks.get(key).routes.push({route,linkIds,alongM});
+  };
+  const ramp = tracker.lastRampFix;
+  const transition = tracker.rampTransition;
+  const onRamp = tracker.rampLinks.has(matched.id);
+  if (onRamp) {
+    if (ramp?.time!==now || ramp.road.id!==matched.id || ramp.match.distanceM>8 || accuracyM>12 ||
+        matched.tunnel || !transition?.candidatePaths.length) return [];
+    for (const route of transition.candidatePaths) {
+      const index = route.linkIds.indexOf(matched.id);
+      if (index>=0) addRoute(route,route.linkIds.slice(index),ramp.match.alongM,0);
+    }
+  } else {
+    const mainline = tracker.isMainline(matched);
+    if (mainline ? state.status!=='tracking' || state.confidence!=='high' :
+        state.status!=='local' || !state.matchDirection || !(state.matchedDistanceM<=10)) return [];
+    const horizon = Math.min(JUNCTION_HORIZON_M,speedKmh/3.6*HORIZON_SECONDS);
+    const seen = new Set();
+    let road=matched, alongM=state.alongM, distance=0;
+    while (road && Number.isFinite(alongM) && distance<horizon && !seen.has(road.id)) {
+      seen.add(road.id);
+      for (const route of tracker.rampPathsBySource.get(road.id) || []) {
+        if (mainline ? route.kind==='joining' : route.kind!=='joining') continue;
+        const start = tracker.rampEntryAt(road,route.startCoordinate);
+        if (!Number.isFinite(start) || !route.linkIds.length) continue;
+        const direction = mainline ? 1 : state.matchDirection;
+        const toFork = direction*(start-alongM);
+        const approachM = distance+toFork;
+        if (toFork>=0 && approachM>accuracyM && approachM<horizon) addRoute(route,route.linkIds,0,approachM);
+      }
+      if (!mainline) break;
+      const successors = tracker.successors(road).filter(next => next.ref===road.ref &&
+        next.direction===road.direction && tracker.isMainline(next));
+      if (successors.length!==1) break;
+      distance += (road.lengthM || roadLengthM(road))-alongM;
+      alongM = tracker.pathEntryAt([road,successors[0]],1,0);
+      road = successors[0];
+    }
+  }
+  const ordered = [...forks.values()].sort((a,b) => a.approachM-b.approachM);
+  const relevantForks = onRamp ? [{approachM:0,routes:ordered.flatMap(fork=>fork.routes)}] : ordered;
+  for (const {approachM,routes} of relevantForks) {
+    const byCrossing = new Map();
+    for (const {route,linkIds,alongM} of routes) {
+      const candidates = branchGantries(tracker,snapshot.gantries,route,linkIds,alongM,approachM,accuracyM);
+      const quote = priceForecast(request,candidates,true);
+      if (!quote || onRamp && quote.gantry.id===primaryQuote?.gantry.id) continue;
+      const destination = branchDestination(tracker,route,quote.gantry);
+      const crossing = quote.gantry.id+':'+quote.branchPath;
+      const existing = byCrossing.get(crossing);
+      if (existing) {
+        existing.destinations.add(destination);
+      } else {
+        byCrossing.set(crossing,{quote,route,destinations:new Set([destination])});
+      }
+    }
+    if (byCrossing.size) {
+      const byLabel = new Map();
+      for (const {quote,route,destinations} of byCrossing.values()) {
+        const label = quote.gantry.id===primaryQuote?.gantry.id ? branchExitName(tracker,route) :
+          destinations.size===1 ? [...destinations][0] : sharedBranchDestination(tracker,route,quote.gantry);
+        if (!byLabel.has(label)) byLabel.set(label,[]);
+        byLabel.get(label).push({...quote,approachM,onRamp,branchDestination:label});
+      }
+      const options = [];
+      for (const sameLabel of byLabel.values()) {
+        if (sameLabel.some(option=>option.gantry.id!==sameLabel[0].gantry.id)) continue;
+        const option = mergeBranchOptions(sameLabel,snapshot,vehicle);
+        if (option.gantry.id!==primaryQuote?.gantry.id || option.price?.min!==primaryQuote.price?.min ||
+            option.price?.max!==primaryQuote.price?.max) options.push(option);
+      }
+      if (options.length) return options.sort((a,b)=>a.etaSeconds-b.etaSeconds).slice(0,2);
+      if ([...byLabel.values()].some(group=>group.some(option=>option.gantry.id!==group[0].gantry.id))) return [];
+    }
+  }
+  return [];
 }

@@ -166,6 +166,11 @@ export class Tracker {
     this.byId = new Map(this.roads.map(r => [r.id, r]));
     this.rampGraph = data?.rampGraph || { links: [], paths: [] };
     this.rampLinks = new Map(this.rampGraph.links.map(link => [link.id, link]));
+    this.rampPathsBySource = new Map();
+    for (const path of this.rampGraph.paths || []) {
+      if (!this.rampPathsBySource.has(path.fromRoadId)) this.rampPathsBySource.set(path.fromRoadId, []);
+      this.rampPathsBySource.get(path.fromRoadId).push(path);
+    }
     this.edges = new Map();
     this.edgeEntries = new Map();
     const addEdge = (a, b) => {
@@ -581,6 +586,8 @@ export class Tracker {
     this.lastAcceptedFixAt = Date.now();
     return this.decorate({ ...empty('local'), road: this.visualRoad,
       speedKmh, limitKmh: this.visualLimitKmh, limitAssumed: this.visualLimitAssumed,
+      matchedDistanceM: selected.match.distanceM, alongM: selected.match.alongM,
+      matchDirection: selected.matchDirection,
       completedSession, acceptedFix: true, lastAcceptedFixAt: this.lastAcceptedFixAt }, time);
   }
 
@@ -977,14 +984,16 @@ export class Tracker {
       .map(c => {
         const oneWay = c.road.oneway === true || c.road.oneway === 'yes' || c.road.oneway === '1' || c.road.oneway === '-1' ||
           this.byId.has(c.road.id) || this.rampLinks.has(c.road.id);
-        const turn = headingUseful ? Math.min(angleDifference(heading, c.match.bearing),
-          oneWay ? 360 : angleDifference(heading, c.match.bearing + 180)) : 0;
+        const forwardTurn = headingUseful ? angleDifference(heading, c.match.bearing) : 360;
+        const reverseTurn = headingUseful && !oneWay ? angleDifference(heading, c.match.bearing+180) : 360;
+        const turn = headingUseful ? Math.min(forwardTurn,reverseTurn) : 0;
+        const matchDirection = forwardTurn<=45 ? 1 : reverseTurn<=45 ? -1 : 0;
         const same = this.currentRoad && this.currentRoad.id === c.road.id;
         const next = this.connected(this.currentRoad, c.road);
         const progression = same && this.previous ? c.match.alongM - this.previous.alongM : 0;
         const continuityPenalty = same && this.previous && progression < -35 && oneWay ? 120 : 0;
         return { ...c, score: c.match.distanceM + (headingUseful ? turn * 0.7 : 0) +
-          continuityPenalty - (same ? 5 : next ? 3 : 0), turn };
+          continuityPenalty - (same ? 5 : next ? 3 : 0), turn, matchDirection };
       }).sort((a, b) => a.score - b.score);
     this.candidateDiagnostics = candidates.slice(0, 12).map(c => ({ id: c.road.id,
       score: c.score, distanceM: c.match.distanceM, turnDegrees: c.turn,
@@ -1446,6 +1455,7 @@ export class Tracker {
         speedKmh, limitKmh: limitAt(road, match.alongM), limitAssumed: limitAssumedAt(road, match.alongM),
         limitSource: limitSourceAt(road, match.alongM),
         matchedDistanceM: match.distanceM, alongM: match.alongM,
+        matchDirection: selected.matchDirection,
         confidence: accuracy > 30 || match.distanceM > 30 ? 'low' : 'medium',
         completedSession: this.completedSession, rampTransition: this.rampTransition,
         acceptedFix: true,
@@ -1524,7 +1534,7 @@ export class Tracker {
         const forecastSeconds = path && Number.isFinite(speedMps) && speedMps > 1 ? distance / speedMps : null;
         const projectedDeltaSeconds = deltaSeconds != null && forecastSeconds != null && reference != null ?
           deltaSeconds + forecastSeconds - reference : null;
-        return { name: e.name || e.label || 'Unnamed exit', number: e.number ?? null,
+        return { name: e.name || e.label || e.ref || 'Unnamed exit', number: e.number ?? null,
           distanceM: distance, projectedDeltaSeconds, forecast: true, referenceAssumed, referenceInferred, routeUncertain: reference == null };
       });
     this.state = {
