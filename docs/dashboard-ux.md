@@ -1,6 +1,6 @@
 # Dashboard UX standard
 
-This standard covers Delta’s Everyday and Pace dashboards, ERP lookup and journey comparisons.
+This standard covers Delta’s Everyday and Pace dashboards, ERP lookup and journey comparisons. Before changing ERP or Drive, check the [ERP decision record](erp-decisions.md) for rationale, regression coverage and open proposals.
 
 ## Everyday and Pace
 

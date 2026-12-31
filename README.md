@@ -21,7 +21,7 @@ The Sites deployment remains public; the upload API and analysis tools have sepa
 
 ## Product behaviour
 
-See the [dashboard UX standard](docs/dashboard-ux.md) for layout, display states and CTE demo references.
+Before planning a change to ERP or Drive, read the [ERP decision record](docs/erp-decisions.md) for shipped rules and open proposals, and the [dashboard UX standard](docs/dashboard-ux.md) for display states and reference captures. The [Delta workflow](.agents/skills/delta-workflow/SKILL.md) explains how to carry decision IDs through review.
 
 - Identify mapped public motor roads and ramps using a spatial index, heading and recent fixes. Display GPS speed everywhere; change the visible road after two seconds of reliable evidence while independently retaining timing for recovery.
 - From the parked welcome, choose **Start live drive**, **Try demo**, or **Browse ERP**. Of these options, only **Start live drive** requests device sensors. Use **Session** from Drive, Journeys or History to resume or end the drive while parked. If location access is denied, Drive offers permission help and a parked retry.

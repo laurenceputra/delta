@@ -7,6 +7,15 @@ description: Coordinate authorized Delta changes through a planner, a sole imple
 
 Use the planner, implementer, and reviewer workflow by default for Delta implementation tasks under the user's standing instruction, subject to higher-priority instructions. Keep the approved task scope and release authorization explicit throughout the task.
 
+## Read decisions before planning
+
+For ERP or Drive changes, the coordinator reads the [ERP decision record](../../../docs/erp-decisions.md) and [dashboard UX standard](../../../docs/dashboard-ux.md) before dispatch. Include their paths and applicable decision IDs in the handoff. Each role reads the referenced record and standard before making decisions in its role.
+
+- The planner names the shipped behavior to preserve and any authorized decision to change. Flag conflicts and missing evidence in the plan before implementation.
+- The implementer checks the agreed criteria, cites decision IDs with the results and flags any behavior that conflicts with the plan.
+- The reviewer checks the actual diff against those IDs and the affected regression cases. Resolve conflicts through planner arbitration or user authorization as applicable.
+- Record an approved product decision or supersession immediately, even if implementation follows later. Update the record with verification when the change ships. Link the updated IDs in the review and release handoff. Leave unapproved proposals open.
+
 ## Dispatch
 
 The coordinator is the only agent that dispatches work, including fixes and follow-up reviews. Role agents report to the coordinator and do not delegate.
