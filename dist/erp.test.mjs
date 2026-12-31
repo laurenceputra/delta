@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Tracker, sampleAt, distanceM, roadLengthM } from './engine.js';
-import { approachLimit, cutoffGuidance, erpNeedsReview, forecastBranchErp, forecastErp, lowerAverage, nextGantry, projectErp, quoteWindow, rateAt } from './erp.js';
+import { approachLimit, cutoffGuidance, displayErpCountdown, erpClosure, erpNeedsReview, forecastBranchErp, forecastErp, lowerAverage, nextGantry, projectErp, quoteWindow, rateAt } from './erp.js';
 import { ERP_SNAPSHOT as snapshot, LIVE_ERP_ENABLED } from './erp-snapshot.js';
 
 const sgt = (clock, day='2026-12-08') => Date.parse(day+'T'+clock+'+08:00');
@@ -638,4 +638,47 @@ test('the same gantry can have a different crossing rate on a separately signed 
   assert.deepEqual(branches.map(option=>[option.gantry.id,option.branchDestination,option.price.min,option.price.max]),
     [[35,'Ang Mo Kio Avenue 1 exit',250,300]]);
   assert.ok(branches[0].etaSeconds>primary.etaSeconds);
+});
+
+
+test('free exhaustion names a New Year’s Eve closure only over a fully supported window', () => {
+  const way=road('a',12000);
+  const gantries=[51,46].map((id,index)=>({...snapshot.gantries.find(row=>row.id===id),
+    roadId:way.id, direction:'N',atM:1000+500*index}));
+  let closure;
+  const quote=forecastErp({snapshot:{...snapshot,gantries},tracker:graph([way]),state:state(way.id),accuracyM:5,
+    now:sgt('17:29:00','2026-12-31'),speedKmh:80,vehicle:'car',onFreeExhaustion:reason=>{closure=reason;}});
+  assert.equal(quote,null);
+  assert.deepEqual(closure,{reason:'New Year’s Eve after 13:00 SGT',until:sgt('00:00:00','2027-01-01')});
+  assert.equal(erpClosure(snapshot,{earliest:sgt('12:59:59','2026-12-31'),latest:sgt('13:01:00','2026-12-31')}),null);
+  assert.equal(erpClosure(snapshot,{earliest:sgt('23:59:59','2026-12-31'),latest:sgt('00:00:00','2027-01-01')}),null);
+});
+
+test('no mapped gantry requires a fully searched horizon on reliable directed geometry', () => {
+  const full=road('full',12000), short=road('short',100);
+  const cases=[
+    [graph([full]), state(full.id), true],
+    [graph([short]), state(short.id), false],
+    [graph([short,road('b'),road('c')],{short:['b','c']}),state(short.id),false],
+    [graph([full]),{...state(full.id),confidence:'low'},false]
+  ];
+  for (const [tracker,match,expected] of cases) {
+    let searched=false;
+    assert.equal(forecastErp({snapshot:{...snapshot,gantries:[]},tracker,state:match,
+      accuracyM:5,now:sgt('08:10:00'),speedKmh:80,vehicle:'car',
+      onNoGantry:()=>{searched=true;}}),null);
+    assert.equal(searched,expected);
+  }
+});
+
+test('display smoothing reduces same-quote jitter and resets at a tariff or evidence change', () => {
+  const priced={etaSeconds:80,price:{min:300,max:300}};
+  const initial=displayErpCountdown(null,priced,10_000);
+  const jitter=displayErpCountdown(initial,{...priced,etaSeconds:86},11_000);
+  assert.ok(jitter.seconds<86 && jitter.seconds>=82);
+  assert.equal(displayErpCountdown(jitter,{...priced,etaSeconds:86},11_000),jitter);
+  for (const quote of [{...priced,nextChange:{time:20_000}},{...priced,price:null},
+    {...priced,price:{min:400,max:400}},{...priced,projected:true}])
+    assert.equal(displayErpCountdown(jitter,quote,12_000).seconds,80);
+  assert.equal(displayErpCountdown(jitter,priced,13_000).seconds,80);
 });

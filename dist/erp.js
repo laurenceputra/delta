@@ -143,7 +143,7 @@ function joiningApproach(tracker, ramp, transition) {
 }
 
 // Follow a unique directed mainline, optionally from a confirmed joining link.
-function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertainCrossing = false, horizonM=HORIZON_M) {
+function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertainCrossing = false, horizonM=HORIZON_M, onSearched, coverageM=horizonM) {
   const ramp = tracker.lastRampFix;
   let joining;
   if (state?.acceptedFix && state.gpsStatus === 'fresh' && !state.candidateRoad &&
@@ -167,11 +167,11 @@ function* gantriesAhead(tracker, state, gantries, accuracyM, now, allowUncertain
       !Number.isFinite(accuracyM) || accuracyM <= 0 || accuracyM > 20)) return null;
   yield* mainlineGantries(tracker, gantries, joining?.road ?? tracker.byId.get(state.road?.id),
     joining?.entry ?? state.alongM, joining?.distance ?? 0, accuracyM, allowUncertainCrossing,
-    horizonM, joining);
+    horizonM, joining, onSearched, coverageM);
 }
 
 function* mainlineGantries(tracker, gantries, road, alongM, base, accuracyM,
-  allowUncertainCrossing, horizonM, joining) {
+  allowUncertainCrossing, horizonM, joining, onSearched, coverageM=horizonM) {
   const ref = road?.ref;
   if (!ref) return null;
   const matchedLength = road.lengthM || roadLengthM(road);
@@ -204,12 +204,16 @@ function* mainlineGantries(tracker, gantries, road, alongM, base, accuracyM,
         continue;
       }
       if (distanceM < 0) continue;
-      if (distanceM > horizonM || candidates.some(g => g !== gantry && g.atM === gantry.atM)) return null;
+      if (distanceM > coverageM) onSearched?.();
+      if (distanceM > horizonM) return null;
+      if (candidates.some(g => g !== gantry && g.atM === gantry.atM)) return null;
       yield { gantry, distanceM, exitFirst: firstExit < distanceM,
         path:[...path.slice(0,-1), {...path.at(-1),end:gantry.atM}], ref, joining:joining?.links, rampRemainingM:joining?.distance };
     }
     base += length - entry;
     const next = tracker.successors(road).filter(r => r.ref === ref && tracker.isMainline(r));
+    if (base>=coverageM) onSearched?.();
+    if (base>=horizonM) return null;
     if (next.length !== 1) return null;
     const pathRoads = [...path.map(p => p.road), next[0]];
     entry = tracker.pathEntryAt(pathRoads, pathRoads.length - 1, matchedEntry);
@@ -217,6 +221,32 @@ function* mainlineGantries(tracker, gantries, road, alongM, base, accuracyM,
     road = next[0];
   }
   return null;
+}
+
+// Only a fully verified free arrival window can support a named closure.
+export function erpClosure(snapshot, {earliest,latest}) {
+  const {date,start} = singaporeDay(earliest);
+  if (!hasErpCoverage(snapshot,earliest) || !snapshot.shortEves.includes(date) ||
+      earliest < start+780*MINUTE || latest>=start+DAY) return null;
+  const name = date.endsWith('-12-31') ? 'New Year’s Eve' :
+    date.endsWith('-12-24') ? 'Christmas Eve' : 'Scheduled closure';
+  return {reason:name+' after 13:00 SGT', until:start+DAY};
+}
+
+export function displayErpCountdown(previous, quote, sourceTime) {
+  const raw = quote.etaSeconds;
+  const cents = quote.price?.min;
+  const smooth = cents != null && quote.price.min===quote.price.max && !quote.nextChange &&
+    !quote.projected && quote.latestEtaSeconds==null && raw>0;
+  if (!smooth || !previous || previous.cents!==cents || sourceTime<previous.sourceTime)
+    return {seconds:raw,sourceTime,cents:smooth?cents:null};
+  if (sourceTime===previous.sourceTime) return previous;
+  const elapsed = (sourceTime-previous.sourceTime)/1000;
+  if (elapsed>=2) return {seconds:raw,sourceTime,cents};
+  const expected = Math.max(0,previous.seconds-elapsed);
+  const delta = expected-raw;
+  const seconds = raw+Math.max(-4,Math.min(4,delta*Math.exp(-elapsed/2)));
+  return {seconds,sourceTime,cents};
 }
 
 export function nextGantry(tracker, state, gantries, accuracyM, now, horizonM) {
@@ -299,17 +329,22 @@ function canSkipUncertainCrossing(snapshot, {gantry,distanceM}, vehicle, accurac
 }
 
 export function forecastErp(options) {
-  const { tracker, state, snapshot, accuracyM, now } = options;
-  return priceForecast(options, gantriesAhead(tracker,state,snapshot.gantries,accuracyM,now,true));
+  const { tracker, state, snapshot, accuracyM, now, speedKmh } = options;
+  if (!Number.isFinite(speedKmh) || speedKmh<10) return null;
+  let searched = false;
+  const horizon = Math.min(HORIZON_M,speedKmh/3.6*HORIZON_SECONDS);
+  const ahead = gantriesAhead(tracker,state,snapshot.gantries,accuracyM,now,true,HORIZON_M,()=>{ searched=true; },horizon);
+  return priceForecast({...options,onNoGantry:()=>{if (searched) options.onNoGantry?.();}},ahead);
 }
 
 function priceForecast({ snapshot, accuracyM, now, speedKmh, smoothedSpeedKmh, vehicle,
-  onUncertainCrossing, onFreeExhaustion }, ahead, branch = false) {
+  onUncertainCrossing, onFreeExhaustion, onNoGantry }, ahead, branch = false) {
   if (!Number.isFinite(now) || !Number.isFinite(speedKmh) || speedKmh < 10) return null;
   if (!hasErpCoverage(snapshot,now) && !hasErpCoverage(snapshot,now+HORIZON_SECONDS*1000)) return null;
   const skippedGantries = [];
   let fallback = null;
   let lastFreeDistance = -Infinity;
+  const freeClosures = [];
   let skippedUncertainCrossing = false;
   const etaFor = candidate => candidate.distanceM * 3.6 / speedKmh;
   function arrival(candidate) {
@@ -328,6 +363,15 @@ function priceForecast({ snapshot, accuracyM, now, speedKmh, smoothedSpeedKmh, v
     etaFor(second) <= HORIZON_SECONDS;
   for (const next of ahead) {
     if (next.uncertainCrossing) {
+      const center = now+next.distanceM*3600/speedKmh;
+      const margin = Math.max(5000,(Math.abs(next.distanceM)*.15+accuracyM)*3600/speedKmh);
+      const crossingWindow = {earliest:center-margin,latest:center+margin};
+      const closure = next.uniqueCrossing && erpClosure(snapshot,crossingWindow);
+      if (closure && rates(next,crossingWindow)?.price?.max===0) {
+        lastFreeDistance=next.distanceM;
+        freeClosures.push(closure);
+        continue;
+      }
       if (!next.uniqueCrossing || skippedUncertainCrossing ||
           !canSkipUncertainCrossing(snapshot,next,vehicle,accuracyM,now,speedKmh)) {
         onUncertainCrossing?.();
@@ -355,6 +399,7 @@ function priceForecast({ snapshot, accuracyM, now, speedKmh, smoothedSpeedKmh, v
       change.time > arrivalWindow.latest && change.before === 0 && change.after > 0);
     if (price?.max === 0 && !freeRise) {
       lastFreeDistance = next.distanceM;
+      freeClosures.push(erpClosure(snapshot,arrivalWindow));
       continue;
     }
     const cutoff = price && (freeRise || window.changes[0] || nearbyChanges?.[0]);
@@ -388,7 +433,12 @@ function priceForecast({ snapshot, accuracyM, now, speedKmh, smoothedSpeedKmh, v
     if (!window || window.hasVerifiedRate || window.hasUnconfirmedRate) return skippedUncertainCrossing ? null : result;
     skippedGantries.push(next.gantry);
   }
-  if (!skippedUncertainCrossing && !fallback && Number.isFinite(lastFreeDistance)) onFreeExhaustion?.();
+  if (!skippedUncertainCrossing && !fallback) {
+    if (freeClosures.length) {
+      const first = freeClosures[0];
+      onFreeExhaustion?.(first && freeClosures.every(item=>item?.reason===first.reason && item.until===first.until) ? first : null);
+    } else onNoGantry?.();
+  }
   return skippedUncertainCrossing ? null : fallback;
 }
 

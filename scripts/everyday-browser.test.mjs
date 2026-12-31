@@ -639,13 +639,14 @@ for (const width of [320,412]) test(`a silent CTE gap projects ERP after the fiv
 });
 
 
-test('BKE Dairy Farm hides a verified Saturday free quote in both Drive views', async () => {
+test('BKE Dairy Farm and SLE distinguish verified free, unknown, and no mapped gantry in both views', async () => {
   const { http, url } = await preview();
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   try {
-    for (const [day,unverified,width,height] of [
+    for (const [day,unverified,width,height,noGantry] of [
       ['2026-12-12',false,390,844],['2026-12-14',true,320,568],
-      ['2026-12-14',true,568,320],['2028-01-03',false,412,915]
+      ['2026-12-14',true,568,320],['2028-01-03',false,412,915],
+      ['2026-12-14',false,320,568,true],['2026-12-14',false,568,320,true]
     ]) {
       const page = await browser.newPage({ viewport:{width,height},serviceWorkers:'block' });
       const at = Date.parse(day+'T08:10:00+08:00');
@@ -659,19 +660,28 @@ test('BKE Dairy Farm hides a verified Saturday free quote in both Drive views', 
       await page.locator('#parkedButton').click();
       await page.waitForFunction(() => window.geoOk);
       await page.clock.pauseAt(at);
-      await page.evaluate(async () => {
+      await page.evaluate(async noGantry => {
         const { sampleAt } = await import('./engine.js');
         const { roads } = await (await fetch('./data/roads.json')).json();
-        const road = roads.find(row => row.id === 'osm-way-256464657');
-        for (const [index,along] of [30,52,74,96].entries()) {
-          window.geoOk({coords:{...sampleAt(road,along),accuracy:5,speed:80/3.6},timestamp:Date.now()+(index-3)*1000});
+        const road = roads.find(row => row.id === (noGantry?'osm-way-21309187':'osm-way-256464657'));
+        const distances = noGantry ? [45,50,55,60] : [30,52,74,96];
+        for (const [index,along] of distances.entries()) {
+          window.geoOk({coords:{...sampleAt(road,along),accuracy:5,speed:(noGantry?18:80)/3.6},timestamp:Date.now()+(index-3)*1000});
         }
-      });
-      assert.equal((await snapshot(page)).road,'BKE');
+      },noGantry);
+      assert.equal((await snapshot(page)).road,noGantry?'SLE':'BKE');
       const strip = page.locator('#erpStrip');
       for (const view of ['everydayViewButton','paceViewButton']) {
         await page.evaluate(id => document.getElementById(id).click(),view);
-        assert.equal(await strip.isVisible(),day!=='2026-12-12');
+        assert.equal(await strip.isVisible(),true);
+        if (noGantry) {
+          assert.equal(await page.locator('#erpLabel').innerText(),'No mapped ERP gantry ahead');
+          assert.equal(await strip.getAttribute('data-erp-tone'),'unknown');
+        }
+        if (day==='2026-12-12') {
+          assert.equal(await page.locator('#erpLabel').innerText(),'No ERP charge ahead');
+          assert.equal(await strip.getAttribute('data-erp-tone'),'free');
+        }
         if (unverified) {
           const live=await strip.innerText();
           assert.match(live,/BKE after Dairy Farm Rd[\s\S]*Rate not verified · Crossing in/);
@@ -729,6 +739,67 @@ test('BKE Dairy Farm hides a verified Saturday free quote in both Drive views', 
   }
 });
 
+test('live CTE New Year’s Eve closure survives fresh road re-identification in both views', async () => {
+  const {http,url}=await preview();
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try {
+    for (const [view,width,height] of [['everyday',320,568],['pace',568,320]]) {
+      const page=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
+      const at=Date.parse('2026-12-31T17:29:30+08:00');
+      await page.clock.install({time:at-60_000});
+      await page.addInitScript(()=>{
+        navigator.geolocation.watchPosition=(ok,error)=>{ window.geoOk=ok; window.geoError=error; return 1; };
+        navigator.geolocation.clearWatch=()=>{};
+      });
+      await page.goto(url);
+      await page.waitForFunction(()=>document.querySelector('#signalText').textContent.includes('Ready'));
+      await page.locator('#parkedButton').click();
+      await page.waitForFunction(()=>window.geoOk);
+      await page.clock.pauseAt(at);
+      await page.evaluate(async view=>{
+        const {sampleAt,Tracker}=await import('./engine.js');
+        const data=await (await fetch('./data/roads.json')).json();
+        const road=data.roads.find(row=>row.id==='osm-way-652553047');
+        const original=Tracker.prototype.update;
+        Tracker.prototype.update=function(fix) {
+          const state=original.call(this,fix);
+          if (!window.reidentify) return state;
+          return this.state={...state,status:'identifying',roadMatchStatus:'checking',confidence:'low'};
+        };
+        window.cteClosureFix=(along,accuracy=5,offset=0)=>window.geoOk({
+          coords:{...sampleAt(road,along),accuracy,speed:40/3.6},timestamp:Date.now()+offset});
+        document.getElementById(view+'ViewButton').click();
+        for(const [index,along] of [5,12,19,26].entries()) window.cteClosureFix(along,5,(index-3)*1000);
+      },view);
+      const label=page.locator('#erpLabel');
+      const instrument=page.locator('#instrumentGrid');
+      const expected=/ERP not operating · New Year’s Eve after 13:00 SGT/;
+      assert.match(await label.innerText(),expected);
+      const top=(await instrument.boundingBox()).y;
+      for(const duration of [2,4,12,16]) {
+        await page.evaluate(()=>{ window.reidentify=true; });
+        for(let second=1;second<=duration;second++) {
+          await page.clock.runFor(1000);
+          await page.evaluate(()=>window.cteClosureFix(28));
+          if (second<=12) assert.match(await label.innerText(),expected);
+          assert.equal((await instrument.boundingBox()).y,top);
+        }
+        if (duration===16) assert.match(await label.innerText(),/Checking road/);
+        await page.evaluate(()=>{ window.reidentify=false; });
+        await page.clock.runFor(1000);
+        await page.evaluate(()=>window.cteClosureFix(29));
+        assert.match(await label.innerText(),expected);
+      }
+      await page.evaluate(()=>window.geoError({code:2,message:'No GPS signal'}));
+      assert.doesNotMatch(await label.innerText(),expected);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    await new Promise(resolve=>http.close(resolve));
+  }
+});
+
 test('live PIE westbound shows readable optional branches before the turn in both dashboard views', async () => {
   const {http,url}=await preview();
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
@@ -746,11 +817,18 @@ test('live PIE westbound shows readable optional branches before the turn in bot
     await page.waitForFunction(()=>window.geoOk);
     await page.clock.pauseAt(at);
     await page.evaluate(async()=>{
-      const {sampleAt}=await import('./engine.js');
+      const {sampleAt,Tracker}=await import('./engine.js');
       const {roads}=await (await fetch('./data/roads.json')).json();
       const road=roads.find(row=>row.id==='osm-way-174552510');
-      for(const [index,along] of [150,166,183,199].entries())
-        window.geoOk({coords:{...sampleAt(road,along),accuracy:5,speed:60/3.6},timestamp:Date.now()+(index-3)*1000});
+      const original=Tracker.prototype.update;
+      Tracker.prototype.update=function(fix) {
+        const state=original.call(this,fix);
+        if (!window.reidentify) return state;
+        return this.state={...state,status:'identifying',roadMatchStatus:'checking',confidence:'low'};
+      };
+      window.pieFix=(along,offset=0)=>window.geoOk({
+        coords:{...sampleAt(road,along),accuracy:5,speed:60/3.6},timestamp:Date.now()+offset});
+      for(const [index,along] of [150,166,183,199].entries()) window.pieFix(along,(index-3)*1000);
     });
     const branchRows=page.locator('#erpBranches .erp-branch');
     for(const [width,height] of [[320,568],[568,320]]) {
@@ -793,6 +871,27 @@ test('live PIE westbound shows readable optional branches before the turn in bot
     await page.setViewportSize({width:320,height:568});
     const instrument=page.locator('#instrumentGrid');
     const instrumentTop=(await instrument.boundingBox()).y;
+    await page.evaluate(()=>{ window.reidentify=true; });
+    for(let second=1;second<=6;second++) {
+      await page.clock.runFor(1000);
+      await page.evaluate(along=>window.pieFix(along),199+second*16);
+      assert.equal((await instrument.boundingBox()).y,instrumentTop);
+      if (second<=4) {
+        assert.equal(await branchRows.count(),2);
+        for(const option of await branchRows.all()) {
+          assert.match(await option.innerText(),/Checking route/);
+          assert.doesNotMatch(await option.innerText(),/Crossing in/);
+        }
+      }
+    }
+    assert.equal(await branchRows.count(),0,'expired optional context clears');
+    await page.evaluate(()=>{ window.reidentify=false; });
+    await page.clock.runFor(1000);
+    await page.evaluate(()=>{ window.pieFix(311); window.pieFix(312); });
+    assert.equal(await branchRows.count(),0,'a duplicate timestamp cannot confirm recovery');
+    await page.clock.runFor(1000);
+    await page.evaluate(()=>window.pieFix(327));
+    assert.equal(await branchRows.count(),2,'the second distinct reliable fix restores the options');
     await page.evaluate(()=>window.geoError({code:2,message:'No GPS signal'}));
     assert.equal(await branchRows.count(),0,'a missed GPS fix does not keep a speculative route visible');
     assert.match(await page.locator('#erpLabel').innerText(),/Checking GPS/);

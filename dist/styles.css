@@ -1119,6 +1119,24 @@ body:has(.drive-panel:not([hidden])) #erpStrip {
   color:#19392a;
   box-shadow:inset 0 0 0 1px #8fae98;
 }
+body:has(.drive-panel:not([hidden])) #erpStrip[data-erp-tone="free"] {
+  background:#1d3026;color:#c2ddc8;box-shadow:inset 0 0 0 1px #496657
+}
+body:has(.drive-panel:not([hidden])) #erpStrip[data-erp-tone="unknown"] {
+  background:#282e2b;color:#e1e6e2;box-shadow:inset 0 0 0 1px #636e66
+}
+body:has(.drive-panel:not([hidden])) #erpStrip[data-erp-tone="change"] {
+  background:#402f20;color:#fff0d2;box-shadow:inset 0 0 0 1px #947546
+}
+:root[data-theme="light"] body:has(.drive-panel:not([hidden])) #erpStrip[data-erp-tone="free"] {
+  background:#e8f1e9;color:#31563b;box-shadow:inset 0 0 0 1px #9db6a3
+}
+:root[data-theme="light"] body:has(.drive-panel:not([hidden])) #erpStrip[data-erp-tone="unknown"] {
+  background:#eff1ee;color:#353d37;box-shadow:inset 0 0 0 1px #a5ada5
+}
+:root[data-theme="light"] body:has(.drive-panel:not([hidden])) #erpStrip[data-erp-tone="change"] {
+  background:#fff1d6;color:#543812;box-shadow:inset 0 0 0 1px #be9a62
+}
 #erpStrip #erpSummary {display:contents}
 #erpStrip #erpLabel,#erpStrip #erpMetrics,#erpStrip #erpDetail {
   overflow:hidden;
@@ -1155,7 +1173,8 @@ body:has(.drive-panel:not([hidden])) #erpStrip:has(#erpBranches:not([hidden])) {
 body:has(.drive-panel:not([hidden])) #erpStrip:has(#erpBranches:not([hidden])):has(#erpLabel:empty) {
   grid-template-rows:auto;
 }
-body:has(.drive-panel:not([hidden])) #erpStrip.is-branch-reserved {
+body:has(.drive-panel:not([hidden])) #erpStrip.is-branch-reserved,
+body:has(.drive-panel:not([hidden])) #erpStrip.is-branch-reserved:has(#erpBranches:not([hidden])) {
   block-size:var(--erp-reserved-size);
   max-block-size:none;
 }
@@ -1178,6 +1197,8 @@ body:has(.drive-panel:not([hidden])) #erpStrip.is-branch-reserved:has(#erpMetric
 }
 .erp-branch-metrics {grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .5rem}
 .erp-branch-time {grid-area:1/2;text-align:end;font-size:.75rem}
+.erp-branch[data-erp-tone="change"] .erp-branch-time {color:#ffd08a}
+:root[data-theme="light"] .erp-branch[data-erp-tone="change"] .erp-branch-time {color:#715016}
 .familiar-drive {
   flex:none;
   padding:.55rem .7rem;
